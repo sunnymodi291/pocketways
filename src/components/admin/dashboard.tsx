@@ -82,7 +82,7 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
                 <li key={i.key}>
                   <button type="button" onClick={() => go(i.key)} aria-current={i.key === key ? "page" : undefined}
                     className={cn("group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors", i.key === key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}>
-                    {i.key === key && <span className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-primary" />}
+                    {i.key === key && <span aria-hidden className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full bg-primary" />}
                     <i.icon className="size-4" /> <span className="flex-1 text-left">{i.label}</span>
                     {n !== undefined && <span className="rounded-full bg-surface-2 px-2 text-[11px] tabular-nums text-muted-foreground">{n}</span>}
                   </button>
