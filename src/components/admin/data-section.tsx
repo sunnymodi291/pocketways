@@ -119,7 +119,8 @@ export function DataSectionView({ section }: { section: DataSection }) {
       {!shown.length ? (
         <EmptyState icon={Icon} title={rows.length ? "Nothing matches that search" : cfg.empty} text={rows.length ? "Try a different word." : undefined} />
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs text-muted-foreground uppercase">
               <tr>{cfg.cols.map((c) => <th key={c.h} className="px-3 py-2 font-semibold">{c.h}</th>)}<th className="w-24 px-3 py-2"><span className="sr-only">Actions</span></th></tr>
@@ -141,6 +142,28 @@ export function DataSectionView({ section }: { section: DataSection }) {
             </tbody>
           </table>
         </div>
+        {/* on a phone, each row becomes a card with its details underneath */}
+        <ul className="divide-y divide-line md:hidden">
+          {shown.map((r) => (
+            <li key={r.id} className="px-4 py-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <b className="min-w-0 break-words text-sm font-medium">{cfg.cols[0].cell(r)}</b>
+                <span className="flex shrink-0 items-center gap-1">
+                  {cfg.link && <a href={cfg.link(r)} target="_blank" rel="noopener" aria-label="Open" className="grid size-9 place-items-center rounded-md text-muted-foreground active:bg-surface-2 hover:text-primary"><ExternalLink className="size-4" /></a>}
+                  <button type="button" onClick={() => setAsking(r)} disabled={busy === r.id} aria-label={`Delete ${cfg.noun}`} className="grid size-9 place-items-center rounded-md text-muted-foreground active:bg-surface-2 hover:text-bad disabled:opacity-60">
+                    {busy === r.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  </button>
+                </span>
+              </div>
+              <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                {cfg.cols.slice(1).map((c) => (
+                  <div key={c.h} className="contents"><dt className="text-muted-foreground">{c.h}</dt><dd className="min-w-0 break-words">{c.cell(r)}</dd></div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        </>
       )}
       <ConfirmDialog open={!!asking} busy={!!busy} title={`Delete this ${cfg.noun}?`} text={asking ? cfg.confirm(asking) : ""} onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)} />
     </div>

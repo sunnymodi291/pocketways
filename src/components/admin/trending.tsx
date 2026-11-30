@@ -127,9 +127,9 @@ function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; o
   const inSeason = best.includes(now + 1);
   return (
     <li className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-primary/60">
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><TrendingUp className="size-5" /></span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-[12rem] flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <b className="text-sm font-semibold">{t.name}</b>
             <Badge tone={abroad ? "primary" : "muted"}>{abroad ? "Abroad" : "India"}</Badge>
@@ -138,7 +138,7 @@ function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; o
           </span>
           {t.why && <span className="mt-1 block text-[13px] text-muted-foreground">{t.why}</span>}
         </span>
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:pl-[3.25rem]">
           <Button type="button" size="sm" onClick={onAdd}><Plus /> Add</Button>
           <Button type="button" size="sm" variant="outline" onClick={onDismiss} aria-label={`Not now for ${t.name}`} title="Hide this idea. It stays hidden on this device.">Not now</Button>
         </span>
@@ -193,12 +193,12 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
       </div>
       {tr.configured && tr.visible.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-1" role="group" aria-label="Filter">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
             {WHERE.map(([k, label]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className={chip(where === k)}>{label}</button>)}
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Sort by</span>
-            <div className="flex gap-1" role="group" aria-label="Sort">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Sort">
               {ORDER.map(([k, label]) => <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder(k)} className={chip(order === k)}>{label}</button>)}
             </div>
           </div>

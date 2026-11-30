@@ -29,7 +29,7 @@ export function ListEditor({ id, value, onChange, placeholder, rec, badge, bad, 
     <div>
       <ol className="space-y-1.5">
         {rows.map((r, i) => (
-          <li key={i} className="group flex items-center gap-1.5">
+          <li key={i} className="group flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
             <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{i + 1}</span>
             <input id={i === 0 ? id : undefined} ref={(el) => { refs.current[i] = el; }} value={r} placeholder={rowPlaceholders?.[i] ?? (i === 0 ? placeholder : undefined)} aria-label={`Item ${i + 1}`} aria-invalid={bad && !r.trim()}
               onChange={(e) => set(i, e.target.value)}
@@ -41,7 +41,7 @@ export function ListEditor({ id, value, onChange, placeholder, rec, badge, bad, 
                 if (e.key === "Enter") { e.preventDefault(); if (r.trim()) add(i + 1); }
                 else if (e.key === "Backspace" && !r && rows.length > 1) { e.preventDefault(); remove(i); focus(Math.max(0, i - 1)); }
               }}
-              className={cn("h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2.5 text-sm outline-none transition-colors focus:border-primary", bad && !r.trim() && "border-bad")} />
+              className={cn("h-9 min-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-2.5 text-sm outline-none transition-colors focus:border-primary", bad && !r.trim() && "border-bad")} />
             {badge && r.trim() && <span className="shrink-0">{badge(r)}</span>}
             <span className="flex shrink-0 items-center opacity-60 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
               <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move item ${i + 1} up`} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:opacity-30"><ArrowUp className="size-3.5" /></button>

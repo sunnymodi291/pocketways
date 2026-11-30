@@ -80,7 +80,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${n.many}`} aria-label={`Search ${n.many}`} className="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-sm outline-none focus:border-primary" />
         </div>
         {FILTERS[kind].length > 1 && (
-          <div className="flex gap-1" role="group" aria-label="Filter">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
             {FILTERS[kind].map(([k, label]) => (
               <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
                 className={cn("h-9 rounded-full border px-3.5 text-xs font-medium transition-colors", filter === k ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary")}>
@@ -99,7 +99,8 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
           <EmptyState icon={n.icon} title={items.length ? "Nothing matches" : `No ${n.many} yet`} text={items.length ? "Try a different search or filter." : `Add your first ${n.one} to get started.`}
             action={!items.length ? <Button type="button" onClick={() => setEditing({ item: null })}><Plus /> {n.add}</Button> : undefined} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-line bg-surface-2/50 text-[11px] text-muted-foreground">
                 <tr>
@@ -132,6 +133,36 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
               </tbody>
             </table>
           </div>
+          {/* on a phone, each row becomes a card */}
+          <ul className="divide-y divide-line md:hidden">
+            {rows.map((x) => {
+              const g = gaps(kind, x);
+              return (
+                <li key={x.id}>
+                  <button type="button" onClick={() => setEditing({ item: x })} className="flex w-full flex-col gap-2 px-4 py-3.5 text-left transition-colors active:bg-surface-2/60">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <b className="block truncate font-medium">{labelOf(kind, x)}</b>
+                        {kind === "destination" && <span className="block truncate text-xs text-muted-foreground">{regionOf(x)}</span>}
+                        {kind === "origin" && <span className="block text-xs text-muted-foreground">{String(x.iata ?? "") ? `Airport ${x.iata}` : "No airport code"}</span>}
+                        {kind === "vibe" && <span className="block text-xs text-muted-foreground">Used by {used.get(x.id) ?? 0} destination{(used.get(x.id) ?? 0) === 1 ? "" : "s"}</span>}
+                      </span>
+                      {g.length ? <Badge tone="warn" className="max-w-[45%] shrink-0 truncate">{g[0]}{g.length > 1 ? ` +${g.length - 1}` : ""}</Badge> : <Badge tone="good" className="shrink-0">Complete</Badge>}
+                    </span>
+                    {kind === "destination" && (
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                        <Badge tone={x.intl ? "primary" : "muted"}>{x.intl ? "Abroad" : "India"}</Badge>
+                        <span className="tabular-nums">★ {Number(x.rating ?? 0).toFixed(1)}</span>
+                        <span className="tabular-nums">₹{perDay(x).toLocaleString("en-IN")} a day</span>
+                        <MonthStrip best={x.best} avoid={x.avoid} />
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          </>
         )}
         <div className="border-t border-line px-3 py-2 text-xs text-muted-foreground">{rows.length} of {items.length} {n.many}</div>
       </div>
