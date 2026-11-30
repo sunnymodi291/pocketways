@@ -17,6 +17,8 @@ import { SiteFooter } from "./site-footer";
 
 const BUDGETS = [5000, 10000, 15000, 25000, 50000];
 const dateFmt = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+/** "Fri, 25 Dec to Sun, 27 Dec 2026": the year once at the end, on both dates when the break crosses New Year. */
+const rangeFmt = (a: Date, b: Date) => `${dateFmt(a)}${a.getFullYear() !== b.getFullYear() ? ` ${a.getFullYear()}` : ""} to ${dateFmt(b)} ${b.getFullYear()}`;
 
 function BreakCard({ b, from, budget }: { b: Break; from: string; budget: number }) {
   const month = b.start.getMonth() + 1;
@@ -31,7 +33,7 @@ function BreakCard({ b, from, budget }: { b: Break; from: string; budget: number
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">{breakName(b)}</h2>
-          <p className="text-[13px] text-muted-foreground">{dateFmt(b.start)} to {dateFmt(b.end)} · {b.days} days</p>
+          <p className="text-[13px] text-muted-foreground">{rangeFmt(b.start, b.end)} · {b.days} days</p>
         </div>
         <span className={cn("rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium", b.leave.length ? "border-warn/40 bg-warn/10 text-warn" : "border-good/30 bg-good/15 text-good")}>
           {b.leave.length ? `Take ${dateFmt(b.leave[0])} off` : "No leave needed"}
