@@ -20,7 +20,7 @@ const NAV: { group: string; items: { key: Key; label: string; blurb: string; ico
   { group: "", items: [{ key: "overview", label: "Overview", blurb: "How the app is doing and what needs your attention.", icon: LayoutDashboard }] },
   { group: "Content", items: [
     { key: "destinations", label: "Destinations", blurb: "The places people can plan trips to. Add, edit or remove them.", icon: MapPin },
-    { key: "trending", label: "Trending", blurb: "Places travellers are heading to that you have not added yet.", icon: TrendingUp },
+    { key: "trending", label: "Trending", blurb: "Places Indian travellers are heading to around now that you have not added yet. Press Add and the guide is drafted for you to review.", icon: TrendingUp },
     { key: "origins", label: "Home cities", blurb: "The cities people can start their trip from.", icon: Building2 },
     { key: "vibes", label: "Vibes", blurb: "The filter chips people use to pick a kind of trip.", icon: Sparkles },
   ] },

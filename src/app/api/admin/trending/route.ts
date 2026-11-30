@@ -5,7 +5,7 @@ import { ensureCatalog } from "@/lib/catalog-server";
 import { fail, ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 40;
+export const maxDuration = 60;
 
 const TTL = 12 * 3600_000;
 const g = globalThis as unknown as { __twtrend?: { key: string; at: number; list: Trend[]; suggested: number } };

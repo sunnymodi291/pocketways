@@ -87,7 +87,20 @@ export async function draftDestination(input: DraftInput, ctx: { vibeIds: string
   return sanitizeDraft(res.data, { vibeIds: ctx.vibeIds, intl: input.intl });
 }
 
-export interface Trend { name: string; region: string; countryCode: string; why: string; season: string }
+/**
+ * `monthly` is the AI's estimate of how the year's visitors spread over the months (percent, January first, adding
+ * up to 100) and `yearly` its rough count of visits in a year. Both are estimates from general knowledge, not counts.
+ */
+export interface Trend { name: string; region: string; countryCode: string; why: string; season: string; monthly?: number[]; yearly?: number }
+
+/** Twelve non-negative numbers scaled to add up to 100, or undefined when the answer is not usable. */
+export function cleanMonthly(v: unknown): number[] | undefined {
+  if (!Array.isArray(v) || v.length !== 12) return undefined;
+  const n = v.map((x) => (typeof x === "number" ? x : typeof x === "string" ? Number(x) : NaN));
+  if (n.some((x) => !Number.isFinite(x) || x < 0)) return undefined;
+  const sum = n.reduce((a, b) => a + b, 0);
+  return sum > 0 ? n.map((x) => Math.round((x / sum) * 1000) / 10) : undefined;
+}
 
 /** Keeps well-formed suggestions that are not already covered by a destination we have, one per place. */
 export function parseTrending(raw: unknown, existing: { id: string; name: string }[]): Trend[] {
@@ -101,19 +114,20 @@ export function parseTrending(raw: unknown, existing: { id: string; name: string
     const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (!name || isCovered(name, existing) || seen.has(key)) continue;
     seen.add(key);
-    out.push({ name, region: str(o.region, 60), countryCode: str(o.countryCode, 2).toUpperCase(), why: str(o.why, 160), season: str(o.season, 60) });
+    const yearly = num(o.yearlyVisitors, 10_000, 300_000_000);
+    out.push({ name, region: str(o.region, 60), countryCode: str(o.countryCode, 2).toUpperCase(), why: str(o.why, 160), season: str(o.season, 60), monthly: cleanMonthly(o.monthly), ...(yearly !== null ? { yearly: Math.round(yearly) } : {}) });
   }
   return out.slice(0, 15);
 }
 /** Destinations Indian travellers are heading to around now that are not covered yet, and how many ideas were checked. */
 export async function suggestTrending(existing: { id: string; name: string }[], when = new Date()): Promise<{ trends: Trend[]; suggested: number } | { error: string }> {
   const month = when.toLocaleString("en-IN", { month: "long", year: "numeric" });
-  const system = `You are a travel analyst for Pocketways, a budget trip planner for Indian travellers. Reply with one JSON object only: {"destinations":[{"name","region","countryCode","why","season"}]}.
-"name" is the well-known place name on its own (one place, not a bundle), "region" the state or region, "countryCode" the two-letter country code, "why" one short sentence on why Indian travellers are heading there around now (at most 120 characters), "season" the best months to go, like "Nov-Feb".
+  const system = `You are a travel analyst for Pocketways, a budget trip planner for Indian travellers. Reply with one JSON object only: {"destinations":[{"name","region","countryCode","why","season","monthly","yearlyVisitors"}]}.
+"name" is the well-known place name on its own (one place, not a bundle), "region" the state or region, "countryCode" the two-letter country code, "why" one short sentence on why Indian travellers are heading there around now (at most 120 characters), "season" the best months to go, like "Nov-Feb". "monthly" is an array of exactly 12 numbers: your best estimate of the percentage of the year's visitors who come in each month, January first, adding up to about 100. "yearlyVisitors" is your rough estimate of the number of tourist visits in a year, as a plain integer.
 Only real leisure destinations that suit trips of 3 to 7 days. Mix famous places with rising or offbeat ones. Include about 14 in India and 10 abroad.
 Never include any place, or any town or area close to one, from the exclusion list: those are already covered.`;
   const user = `It is ${month}. Which 24 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already covered): ${existing.map((e) => e.name).join("; ")}`;
-  const res = await groqCall(system, user, { maxTokens: 3500 });
+  const res = await groqCall(system, user, { maxTokens: 6000, timeoutMs: 40_000 });
   if ("error" in res) return res;
   const raw = (res.data as { destinations?: unknown })?.destinations;
   return { trends: parseTrending(res.data, existing), suggested: Array.isArray(raw) ? raw.length : 0 };

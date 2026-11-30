@@ -30,3 +30,9 @@ export function monthsOf(text: string): number[] {
   for (const w of used.match(/[A-Za-z]{3,9}/g) ?? []) { const i = idx(w); if (i >= 0 && w.length <= 9) out.add(i + 1); }
   return [...out].sort((a, b) => a - b);
 }
+/** A count the way Indian readers expect it: "1.2 lakh", "3.5 crore", "8,500". */
+export function lakhs(n: number): string {
+  if (n >= 1e7) return `${(n / 1e7).toFixed(n >= 1e8 ? 0 : 1).replace(/\.0$/, "")} crore`;
+  if (n >= 1e5) return `${(n / 1e5).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, "")} lakh`;
+  return Math.round(n).toLocaleString("en-IN");
+}
