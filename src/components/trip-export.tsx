@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCopied } from "@/lib/use-copied";
 import { manageToast } from "@/lib/manage-toast";
@@ -175,7 +176,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
 
       {share && (
         <>
-          <Row icon={<Share2 />} title="Share this plan" hint="Anyone with the link can view it. Manage in Account">
+          <Row icon={<Share2 />} title="Share this plan" hint={<>{copied ? <b className="text-good">Link copied.</b> : "Anyone with the link can view it."} <ManageLink href="/account#shares" /></>}>
             {gated(
               <button type="button" disabled={!!sharing} onClick={shareLink} className={pill}>{sharing === "link" ? <Loader2 className="animate-spin" /> : copied ? <Check /> : <Link2 />} {copied ? "Copied" : "Copy link"}</button>,
               "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
@@ -185,7 +186,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
               "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
             )}
           </Row>
-          <Row icon={<BellRing />} title="Remind me" hint="Email the day before. Manage in Account">
+          <Row icon={<BellRing />} title="Remind me" hint={<>Email the day before. <ManageLink href="/account#reminders" /></>}>
             {gated(
               <button type="button" disabled={reminding} onClick={remind} className={pill}>{reminding ? <Loader2 className="animate-spin" /> : <BellRing />} Set reminder</button>,
               "Get a trip reminder", "Sign in with Google and we'll email you the day before your trip, plus a weather heads-up.",
@@ -202,7 +203,12 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
 }
 
 /** One kind of action: what it does on the left, the ways to do it on the right. */
-function Row({ icon, title, hint, children }: { icon: React.ReactNode; title: string; hint: string; children: React.ReactNode }) {
+/** A small link to where the thing just made can be managed. */
+function ManageLink({ href }: { href: string }) {
+  return <Link href={href} className="font-medium text-primary underline-offset-2 hover:underline">Manage in Account</Link>;
+}
+
+function Row({ icon, title, hint, children }: { icon: React.ReactNode; title: string; hint: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line py-2.5">
       <div className="flex min-w-[170px] flex-1 items-center gap-2.5">
