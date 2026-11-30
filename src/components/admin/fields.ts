@@ -16,6 +16,10 @@ export type Field = {
   rec?: [number, number];
   /** an example shown in the empty first row or box */
   placeholder?: string;
+  /** what switching this on does in the app, shown under a switch */
+  desc?: string;
+  /** a special control: "kids" is a three-way choice built from the kids and noKids switches */
+  ui?: "kids";
   /** a unit shown beside a number, such as "km" */
   unit?: string;
   /** only shown when this is true of the form, such as a country for a place outside India */
@@ -51,6 +55,9 @@ export const SECTION_NOTE: Record<string, string> = {
   "Day-by-day plan": "These build the itinerary: the sights fill each day, in this order.",
   "Food": "These become the breakfast, lunch and dinner suggestions, each with a veg and a non-veg option.",
   "Visitor tips": "Shown on the guide page and in the PDF people download.",
+  "Travel options": "Which ways of travelling Pocketways offers for this place.",
+  "Good to know": "Used by the trip filters, and shown on the guide page.",
+  "Visa for Indians": "Affects the trip cost and the visa filter.",
 };
 
 const CLIMATE = { beach: "Beach or coast", desert: "Desert", gulf: "Gulf or city", high: "High mountains", hill: "Hills", plain: "Plains or city", trop: "Tropical or rainforest" };
@@ -75,14 +82,13 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "avoid", label: "Months to avoid", type: "months", group: TAB.season, section: "Best time to go", hint: "Heavy rain, extreme heat or closed roads." },
     { key: "clim", label: "What kind of place is it?", type: "select", opts: Object.keys(CLIMATE), optLabels: CLIMATE, required: true, group: TAB.season, section: "Type of place" },
     { key: "for", label: "Who it suits", type: "multi", opts: ["friends", "couple", "family", "solo"], group: TAB.season, section: "Type of place" },
-    { key: "modes", label: "How people usually get there", type: "multi", opts: ["flight", "train", "bus", "car"], group: TAB.season, advanced: true, hint: "Leave all off to allow every option." },
-    { key: "kids", label: "Good with kids", type: "bool", group: TAB.season, advanced: true },
-    { key: "noKids", label: "Not suited to young kids", type: "bool", group: TAB.season, advanced: true },
-    { key: "easy", label: "An easy trip", type: "bool", group: TAB.season, advanced: true },
-    { key: "offbeat", label: "An offbeat pick", type: "bool", group: TAB.season, advanced: true },
-    { key: "visaEasy", label: "Visa is easy for Indians", type: "bool", group: TAB.season, advanced: true, showIf: (f) => f.intl === true },
-    { key: "visa", label: "Visa note", type: "text", group: TAB.season, advanced: true, wide: true, placeholder: "e-Visa online in 3 days", showIf: (f) => f.intl === true },
-    { key: "rating", label: "Rating", type: "number", required: true, unit: "of 5", group: TAB.guide, section: "About the place", hint: "Shown on the card and used to rank results." },
+    { key: "modes", label: "Ways people can get there", type: "multi", opts: ["flight", "train", "bus", "car"], group: TAB.season, advanced: true, section: "Travel options", hint: "Switch off any that make no sense, such as flights to a remote valley. With everything on, all four are offered." },
+    { key: "kids", label: "Travelling with kids", type: "bool", ui: "kids", group: TAB.season, advanced: true, section: "Good to know" },
+    { key: "noKids", label: "Not suited to young kids", type: "bool", group: TAB.season, advanced: true, section: "Good to know", showIf: () => false },
+    { key: "easy", label: "An easy trip", type: "bool", group: TAB.season, advanced: true, section: "Good to know", desc: "Low effort and little walking. Shown to travellers who ask for trips that are easy for elders." },
+    { key: "offbeat", label: "Offbeat and less crowded", type: "bool", group: TAB.season, advanced: true, section: "Good to know", desc: "Gets an Offbeat badge, and ranks higher for travellers who ask for offbeat places." },
+    { key: "visaEasy", label: "Visa is easy for Indians", type: "bool", group: TAB.season, advanced: true, section: "Visa for Indians", showIf: (f) => f.intl === true, desc: "No visa fee is added to the trip cost, and it shows for travellers who want an easy visa. Leave it off and ₹3,000 is added for the visa." },
+    { key: "visa", label: "Visa note", type: "text", group: TAB.season, advanced: true, section: "Visa for Indians", wide: true, placeholder: "e-Visa online in 3 days", showIf: (f) => f.intl === true, hint: "Shown on the guide page." },    { key: "rating", label: "Rating", type: "number", required: true, unit: "of 5", group: TAB.guide, section: "About the place", hint: "Shown on the card and used to rank results." },
     { key: "desc", label: "One-line description", type: "long", required: true, group: TAB.guide, section: "About the place", wide: true, placeholder: "Beaches, Portuguese lanes, sunsets and nightlife.", hint: "One sentence, under 140 characters." },
     { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, section: "About the place", required: true, hint: "People find this place through the vibe filters. Pick at least one." },
     { key: "hl", label: "Things to see and do", type: "lines", group: TAB.guide, section: "Day-by-day plan", required: true, min: 3, rec: [6, 9], placeholder: "Fort Aguada sunset and Sinquerim beach", hint: "Real sights, in a sensible order. At least 3." },

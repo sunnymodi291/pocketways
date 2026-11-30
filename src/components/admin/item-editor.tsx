@@ -12,6 +12,7 @@ import type { Destination } from "@/lib/types";
 import { BLANK, FIELDS, SECTION_NOTE, TAB, TAB_NOTE, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
 import { ListEditor } from "./list-editor";
 import { AnimatedTabs } from "@/components/animated-tabs";
+import { Switch } from "@/components/ui/switch";
 import { PlaceFinder } from "./place-finder";
 import type { Prefill } from "./trending";
 import { Badge, ConfirmDialog, MonthStrip } from "./ui";
@@ -165,6 +166,32 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
     const badge = auto.has(f.key) ? <Badge tone="primary" className="ml-2"><Sparkles className="mr-1 size-3" />Filled for you</Badge> : null;
     // vibes are picked from the ones that exist; anything already on the place stays visible so it can be removed
     const opts = f.key === "tags" ? [...new Set([...vibeIds, ...((v as string[]) ?? [])])] : f.opts;
+    if (f.ui === "kids") {
+      const val = form.kids === true ? "yes" : form.noKids === true ? "no" : "none";
+      const choose = (x: string) => { set("kids", x === "yes"); set("noKids", x === "no"); };
+      const KIDS: [string, string][] = [["yes", "Good for kids"], ["none", "No special note"], ["no", "Not for young kids"]];
+      return (
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{f.label}</span>
+          <div role="radiogroup" aria-label={f.label} className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-surface-2/50 p-1">
+            {KIDS.map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={val === k} onClick={() => choose(k)}
+                className={cn("h-8 rounded-lg px-3 text-xs font-medium transition-colors", val === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+            ))}
+          </div>
+          <span className="mt-1.5 block text-[11px] text-muted-foreground">
+            {val === "yes" ? "Shown as kid-friendly on the guide page." : val === "no" ? "Hidden when someone travels with kids, and a 'rest a day to acclimatise' tip is shown. Use it for high places." : "Shown as 'fine for older kids'."}
+          </span>
+        </div>
+      );
+    }
+    if (f.type === "bool" && f.desc)
+      return (
+        <label htmlFor={id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 transition-colors hover:border-primary/60">
+          <Switch id={id} checked={v === true} onCheckedChange={(c) => set(f.key, c)} className="mt-0.5" />
+          <span className="min-w-0"><b className="block text-sm font-medium">{f.label}</b><span className="mt-0.5 block text-xs text-muted-foreground">{f.desc}</span></span>
+        </label>
+      );
     if (f.type === "bool")
       return <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm"><input id={id} type="checkbox" checked={v === true} onChange={(e) => set(f.key, e.target.checked)} className="size-4 accent-[var(--color-primary)]" />{f.label}{badge}</label>;
     return (
@@ -192,8 +219,18 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
           </>
         ) : f.type === "multi" ? (
           <div className="flex flex-wrap gap-1.5">
-            {opts!.map((o) => { const on = (v as string[]).includes(o); return (
-              <button key={o} type="button" aria-pressed={on} onClick={() => set(f.key, on ? (v as string[]).filter((x) => x !== o) : [...(v as string[]), o])}
+            {opts!.map((o) => {
+              // for travel options, nothing chosen means every option is offered, so show them all on
+              const all = f.key === "modes";
+              const cur = all && !(v as string[]).length ? opts! : (v as string[]);
+              const on = cur.includes(o);
+              const toggle = () => {
+                const next = on ? cur.filter((x) => x !== o) : [...cur, o];
+                if (all) { if (!next.length) return void toast("Keep at least one way of getting there"); set(f.key, next.length === opts!.length ? [] : next); }
+                else set(f.key, next);
+              };
+              return (
+              <button key={o} type="button" aria-pressed={on} onClick={toggle}
                 className={cn("h-8 rounded-full border px-3.5 text-xs font-medium capitalize transition-colors", on ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary")}>{o}</button>); })}
           </div>
         ) : f.type === "months" ? (
@@ -252,7 +289,7 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
   const grid = (list: Field[]) => (
     <div className="grid gap-4 sm:grid-cols-2">
       {list.map((f) => (
-        <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi" || f.type === "lines") && "sm:col-span-2")}>{control(f)}</div>
+        <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi" || f.type === "lines" || f.ui === "kids" || (f.type === "bool" && f.desc)) && "sm:col-span-2")}>{control(f)}</div>
       ))}
     </div>
   );
@@ -285,7 +322,19 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
             <span>More options <span className="text-xs font-normal">(optional)</span></span>
             <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
           </summary>
-          <div className="border-t border-line p-3">{grid(more)}</div>
+          <div className="space-y-5 border-t border-line p-4">
+            {[...new Set(more.map((f) => f.section ?? ""))].map((s) => (
+              <fieldset key={s || "extra"}>
+                {s && (
+                  <legend className="mb-2 w-full">
+                    <span className="block text-sm font-semibold text-foreground">{s}</span>
+                    {SECTION_NOTE[s] && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{SECTION_NOTE[s]}</span>}
+                  </legend>
+                )}
+                {grid(more.filter((f) => (f.section ?? "") === s))}
+              </fieldset>
+            ))}
+          </div>
         </details>
       )}
       {error && <p role="alert" className="mt-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
