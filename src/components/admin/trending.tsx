@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, EyeOff, Loader2, Plus, RefreshCw, TrendingUp, Undo2, Users } from "lucide-react";
+import { ChevronDown, Crown, EyeOff, Loader2, Plus, RefreshCw, TrendingUp, Undo2, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -205,27 +205,42 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
         </div>
       )}
       {tr.configured && tr.hidden.length > 0 && (
-        <div className="mb-4">
-          <button type="button" onClick={() => setShowHidden((s) => !s)} aria-expanded={showHidden} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
-            <EyeOff className="size-3.5" /> {showHidden ? "Hide" : "Show"} the {tr.hidden.length} idea{tr.hidden.length === 1 ? "" : "s"} you hid
+        <section className="mb-4 overflow-hidden rounded-xl border border-line bg-surface" aria-label="Hidden ideas">
+          <button type="button" onClick={() => setShowHidden((s) => !s)} aria-expanded={showHidden}
+            className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/60">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted-foreground"><EyeOff className="size-4" /></span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-sm font-semibold">Hidden ideas <Badge tone="muted" className="ml-1 align-middle">{tr.hidden.length}</Badge></b>
+              <span className="block text-xs text-muted-foreground">{showHidden ? "These are kept out of the main list. Bring one back, or add it anyway." : "Ideas you pressed Not now on. Open to bring one back."}</span>
+            </span>
+            <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300", showHidden && "rotate-180")} />
           </button>
           {showHidden && (
-            <div className="mt-2 overflow-hidden rounded-xl border border-dashed border-line">
+            <div className="tw-slide border-t border-line" style={{ "--dx": "0px" } as React.CSSProperties}>
               <ul className="divide-y divide-line">
                 {tr.hidden.map((t) => (
-                  <li key={t.name} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                    <span className="min-w-0 flex-1 text-sm"><b className="font-medium">{t.name}</b> <span className="text-xs text-muted-foreground">{[t.region, t.countryCode && t.countryCode !== "IN" ? countryName(t.countryCode) : ""].filter((x, i, a) => x && a.indexOf(x) === i).join(", ")}</span></span>
-                    <Button type="button" size="sm" variant="outline" onClick={() => tr.restore(t)}><Undo2 /> Bring back</Button>
-                    <Button type="button" size="sm" onClick={() => onAdd({ name: t.name, countryCode: t.countryCode })}><Plus /> Add</Button>
+                  <li key={t.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <b className="text-sm font-medium">{t.name}</b>
+                      <span className="ml-2 text-xs text-muted-foreground">{[t.region, t.countryCode && t.countryCode !== "IN" ? countryName(t.countryCode) : ""].filter((x, i, a) => x && a.indexOf(x) === i).join(", ")}</span>
+                      {t.why && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{t.why}</span>}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => tr.restore(t)}><Undo2 /> Bring back</Button>
+                      <Button type="button" size="sm" onClick={() => onAdd({ name: t.name, countryCode: t.countryCode })}><Plus /> Add</Button>
+                    </span>
                   </li>
                 ))}
               </ul>
-              {tr.hidden.length > 1 && <div className="border-t border-line px-3 py-2"><Button type="button" size="sm" variant="ghost" onClick={tr.restoreAll}>Bring all back</Button></div>}
+              {tr.hidden.length > 1 && (
+                <div className="flex justify-end border-t border-line bg-surface-2/40 px-4 py-2.5">
+                  <Button type="button" size="sm" variant="outline" onClick={tr.restoreAll}><Undo2 /> Bring all {tr.hidden.length} back</Button>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
-      {!tr.configured ? (
+        </section>
+      )}      {!tr.configured ? (
         <EmptyState icon={TrendingUp} title="Turn on AI to see trending places" text="Add GROQ_API_KEY (a free key from console.groq.com) to your settings, then reload this page." />
       ) : !tr.loaded ? (
         <div className="space-y-2"><Skeleton className="h-36 w-full" /><Skeleton className="h-36 w-full" /><Skeleton className="h-36 w-full" /></div>
