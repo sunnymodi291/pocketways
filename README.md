@@ -134,7 +134,7 @@ public/                icons, manifest, borders
 
 ## How the numbers work
 
-Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited at `/admin/destinations`. Home cities and vibes are in the `catalog_items` table, with the same dashboard. Review the content regularly.
+Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited in the dashboard at `/admin`. Home cities and vibes are in the `catalog_items` table, with the same dashboard. Review the content regularly.
 
 ## Testing
 
