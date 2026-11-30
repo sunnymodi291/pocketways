@@ -1,0 +1,57 @@
+/* Pocketways service worker: lets the app open without a connection.
+ *  - Pages: network first, falling back to the last copy, then to /offline.html (your saved trips).
+ *  - Static files (/_next/static, icons): cache first, they never change under the same URL.
+ *  - Everything else on this site: stale while revalidate.
+ *  - Never cached: /api, sign-in, account and poll pages (private or always fresh).
+ */
+const VERSION = "pw-v1";
+const OFFLINE_URL = "/offline.html";
+const SKIP = [/^\/api\//, /^\/signin/, /^\/account/, /^\/poll\//, /^\/sw\.js$/];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll([OFFLINE_URL, "/icons/icon-192.png"])).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+  );
+});
+
+const put = (req, res) => {
+  if (res && res.ok && res.type === "basic") {
+    const copy = res.clone();
+    caches.open(VERSION).then((c) => c.put(req, copy));
+  }
+  return res;
+};
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (SKIP.some((re) => re.test(url.pathname))) return;
+
+  // page loads
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req).then((res) => put(req, res)).catch(async () => (await caches.match(req)) || (await caches.match(OFFLINE_URL))),
+    );
+    return;
+  }
+
+  // files that never change under the same URL
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => put(req, res))));
+    return;
+  }
+
+  // the rest: show the copy we have, refresh it in the background
+  event.respondWith(
+    caches.match(req).then((hit) => {
+      const net = fetch(req).then((res) => put(req, res)).catch(() => hit);
+      return hit || net;
+    }),
+  );
+});

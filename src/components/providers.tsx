@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AccountSync } from "./account-sync";
 import { AnimatedFavicon } from "./animated-favicon";
 import { InstallChip } from "./install";
+import { OfflineSupport } from "./offline-support";
 import { RouteProgress } from "./route-progress";
 import { SignInHost } from "./sign-in";
 
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AccountSync />
       </SessionProvider>
       <RouteProgress />
+      <OfflineSupport />
       <AnimatedFavicon />
       <InstallChip />
       <SignInHost />

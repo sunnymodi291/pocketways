@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline | Pocketways</title>
+<style>
+  :root { --bg:#111; --fg:#fff; --surface:#1a1a1a; --surface2:#242424; --muted:#a0a0a0; --line:#2e2e2e; --primary:#f3652f; --good:#5fbf7a; }
+  :root.light { --bg:#fff3ec; --fg:#111; --surface:#fff; --surface2:#f8e8de; --muted:#77685f; --line:#efd9cb; --good:#2e9d57; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; }
+  .logo { width:36px; height:36px; border-radius:10px; background:var(--primary); display:grid; place-items:center; }
+  .logo svg { width:20px; height:20px; }
+  h1 { font-size:28px; margin:28px 0 6px; letter-spacing:-.4px; }
+  p.lead { margin:0 0 16px; color:var(--muted); }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+  button, a.btn { font:inherit; font-size:14px; font-weight:600; padding:8px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--fg); cursor:pointer; text-decoration:none; }
+  button.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .trip { border:1px solid var(--line); background:var(--surface); border-radius:14px; margin-bottom:10px; overflow:hidden; }
+  .trip > summary { cursor:pointer; list-style:none; padding:14px 16px; display:flex; justify-content:space-between; gap:12px; align-items:center; font-weight:600; }
+  .trip > summary::-webkit-details-marker { display:none; }
+  .trip > summary small { color:var(--muted); font-weight:400; display:block; }
+  .day { border-top:1px solid var(--line); padding:12px 16px; }
+  .day h3 { margin:0 0 6px; font-size:14px; color:var(--primary); }
+  .row { display:grid; grid-template-columns:92px 1fr; gap:10px; padding:3px 0; font-size:13.5px; }
+  .t { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.4px; padding-top:2px; }
+  .v::before { content:"\25CF"; color:var(--good); margin-right:6px; }
+  .n::before { content:"\25CF"; color:#d63f3f; margin-right:6px; }
+  .empty { border:1px dashed var(--line); border-radius:14px; padding:24px; text-align:center; color:var(--muted); }
+  .tag { font-size:11px; border:1px solid var(--line); border-radius:99px; padding:2px 8px; color:var(--muted); white-space:nowrap; }
+  footer { margin-top:28px; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></svg></span>Pocketways</div>
+  <h1>You're offline</h1>
+  <p class="lead">No connection right now. Your saved trips are still here.</p>
+  <div class="bar"><button class="primary" id="retry" type="button">Try again</button><a class="btn" href="/">Home</a></div>
+  <div id="trips"></div>
+  <footer>Showing trips saved on this device. Prices and weather refresh when you are back online.</footer>
+</main>
+<script>
+(function () {
+  try { if (localStorage.getItem("theme") === "light") document.documentElement.classList.add("light"); } catch (e) {}
+  document.getElementById("retry").onclick = function () { location.reload(); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var data = [];
+  try { data = JSON.parse(localStorage.getItem("tw-offline") || "[]"); } catch (e) {}
+  var root = document.getElementById("trips");
+  if (!data.length) { root.innerHTML = '<div class="empty">Nothing saved on this device yet.<br>Tap the heart on a trip while you are online and it will be here next time.</div>'; return; }
+  root.innerHTML = data.map(function (t) {
+    var days = (t.plan || []).map(function (d) {
+      var rows = (d.slots || []).map(function (s) {
+        if (s.meal) return '<div class="row"><div class="t">' + esc(s.time) + '</div><div><div class="v">' + esc(s.meal.veg) + '</div><div class="n">' + esc(s.meal.nonveg) + '</div></div></div>';
+        return '<div class="row"><div class="t">' + esc(s.time) + '</div><div>' + esc(s.text) + '</div></div>';
+      }).join("");
+      return '<div class="day"><h3>Day ' + esc(d.day) + ' · ' + esc(d.title) + '</h3>' + rows + '</div>';
+    }).join("");
+    return '<details class="trip"><summary><span>' + esc(t.name) + '<small>From ' + esc(t.fromName) + ' · ' + esc(t.days) + ' days</small></span>' + (t.edited ? '<span class="tag">Edited by you</span>' : '') + '</summary>' + days + '</details>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

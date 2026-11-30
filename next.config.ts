@@ -6,6 +6,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
+      // the service worker file must never be cached, or updates would not reach people
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       {
         source: "/:path*",
         headers: [
