@@ -20,6 +20,7 @@ import { EditableItinerary } from "./editable-itinerary";
 import { editKey } from "@/lib/edits";
 import { TripExport } from "./trip-export";
 import { DestPhoto } from "./dest-photo";
+import { FareAlert } from "./fare-alert";
 import { WeatherForecast } from "./weather-forecast";
 import { DestIcon, Num, Seg, Stepper, Tag } from "./kit";
 import { WhatsAppIcon } from "./brand-icons";
@@ -283,6 +284,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
           {live?.link && (
             <Button asChild className="mb-2.5 w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored"><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
           )}
+          {typeof live?.price === "number" && <FareAlert from={S.from} destId={d.id} month={S.month} price={live.price} />}
           <div className="flex flex-wrap gap-2">
             {liveLinks(S, d).map(([l, h]) => (
               <Button key={l} asChild variant="outline" size="sm" className="rounded-lg"><a href={h} target="_blank" rel="noopener"><Lbl text={l} className="size-4" /></a></Button>

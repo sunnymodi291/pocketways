@@ -35,6 +35,10 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 - Save trips, compare up to four, and make a share card.
 - "Plan with friends" polls: vote on the trips your group likes.
 - Sign in with Google (Auth.js) to sync saved trips and edited itineraries across devices.
+- Public trip pages: share a read-only link (with a preview image) that anyone can open and copy into their own trips.
+- Long-weekend planner: upcoming holiday breaks, including one-day-off bridges, with trips that fit your city and budget.
+- Email reminders: a note the day before your trip, a weather heads-up, and fare-drop alerts (sent by a daily Vercel Cron job).
+- Works offline: the app caches itself, and saved trips open from an offline page when there is no signal.
 - Statically generated travel guides and "trips under ₹X from your city" pages for SEO.
 
 ## Tech stack
@@ -71,6 +75,8 @@ The app runs with just the defaults. Each service below is optional and switches
 | --- | --- | --- |
 | `DATABASE_URL` | Polls, synced trips | Neon connection string. Tables are created on first use. |
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Sign-in, calendar, account sync | `AUTH_SECRET` is a random string (`npx auth secret`). The Google values come from Google Cloud. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email reminders | From [Resend](https://resend.com). Without them, reminders are saved but no email is sent. |
+| `CRON_SECRET` | Daily reminder job | Any long random string. Vercel Cron sends it, so only Vercel can run the job. |
 | `UNSPLASH_ACCESS_KEY` | Destination photos | Server-side only. Responses are cached for a week. |
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Live flight fares | Without a token, fares are estimates. |
 | `FARE_MOCK=1` | Trying the live-fare UI | Returns fake fares in development. |

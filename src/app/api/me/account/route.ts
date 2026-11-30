@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { DbNotConfigured, getDb } from "@/db";
-import { authUsers, userData } from "@/db/schema";
+import { authUsers, reminders, sharedTrips, userData } from "@/db/schema";
 import { clearGoogleTokens, googleAccess } from "@/lib/google-token";
 import { fail, ok } from "@/lib/http";
 import { unlinkAccountFromPolls } from "@/lib/poll";
@@ -27,6 +27,8 @@ export async function DELETE() {
     await unlinkAccountFromPolls(id);
     const db = await getDb();
     await db.delete(userData).where(eq(userData.userId, id));
+    await db.delete(sharedTrips).where(eq(sharedTrips.userId, id));
+    await db.delete(reminders).where(eq(reminders.userId, id));
     await db.delete(authUsers).where(eq(authUsers.id, id)); // accounts and sessions cascade
     return ok({ deleted: true });
   } catch (e) {

@@ -23,11 +23,12 @@ import { Header } from "./header";
 import { Dropdown } from "./kit";
 import { SavedHost } from "./saved-host";
 import { SignInButton } from "./sign-in";
+import { RemindersList } from "./reminders-list";
 import { SectionNav } from "./section-nav";
 import { SharedLinks } from "./shared-links";
 import { SiteFooter } from "./site-footer";
 
-const NAV = [["profile", "Profile"], ["preferences", "Preferences"], ["connections", "Connected accounts"], ["polls", "My polls"], ["shares", "Shared links"], ["data", "Your data"], ["danger", "Danger zone"]] as const;
+const NAV = [["profile", "Profile"], ["preferences", "Preferences"], ["connections", "Connected accounts"], ["polls", "My polls"], ["reminders", "Reminders"], ["shares", "Shared links"], ["data", "Your data"], ["danger", "Danger zone"]] as const;
 const input = "h-9 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none transition-colors focus:border-primary";
 
 /** One settings group: title and description on top, rows below separated by dividers. */
@@ -261,6 +262,10 @@ export function AccountPage() {
 
                 <Section id="polls" title="My polls" desc="Polls you've created or voted in.">
                   <MyPolls />
+                </Section>
+
+                <Section id="reminders" title="Email reminders" desc="Trip reminders and fare alerts you asked for.">
+                  <RemindersList email={user.email} />
                 </Section>
 
                 <Section id="shares" title="Shared links" desc="Public links to trips you shared. Anyone with a link can view that plan.">

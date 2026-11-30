@@ -1,7 +1,7 @@
 "use client";
 
 import { useAccount } from "@/lib/use-account";
-import { CalendarCheck, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, LogIn, Printer } from "lucide-react";
+import { BellRing, CalendarCheck, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, LogIn, Printer } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { DayPlan } from "@/lib/engine";
@@ -86,6 +86,25 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
       setSharing(false);
     }
   };
+  const [reminding, setReminding] = useState(false);
+  const remind = async () => {
+    if (!share) return;
+    setReminding(true);
+    try {
+      const r = await fetch("/api/me/reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "trip", destId: share.destId, from: share.from, startDate: start, days: days.length }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) throw new Error(j.error || "Couldn't set the reminder");
+      toast(`Reminder set. We'll email you the day before ${fmtDate(start, 0)}.`);
+    } catch (e) {
+      toast((e as Error).message || "Couldn't set the reminder. Try again");
+    } finally {
+      setReminding(false);
+    }
+  };
   const savePdf = () => {
     const meta: PrintMeta = doc ?? { title: `${destName} itinerary`, subtitle: `${days.length} days`, facts: [] };
     if (!printItinerary(days, meta, startDate())) toast("Couldn't open the print dialog. Try again");
@@ -132,6 +151,15 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
         ) : (
           <SignInButton title="Share this trip" description="Sign in with Google to create a link anyone can open, with your edits included.">
             <button type="button" title="Sign in to create a shareable link" className={pill}><Link2 /> Share link</button>
+          </SignInButton>
+        ))}
+        {share && (isSignedIn ? (
+          <button type="button" disabled={reminding} onClick={remind} title="Email me the day before, and a weather heads-up if the forecast turns bad" className={pill}>
+            {reminding ? <Loader2 className="animate-spin" /> : <BellRing />} Remind me
+          </button>
+        ) : (
+          <SignInButton title="Get a trip reminder" description="Sign in with Google and we'll email you the day before your trip, plus a weather heads-up.">
+            <button type="button" title="Sign in to get an email reminder" className={pill}><BellRing /> Remind me</button>
           </SignInButton>
         ))}
         <button type="button" onClick={savePdf} title="Open a clean itinerary to print or save as PDF" className={pill}><Printer /> PDF</button>

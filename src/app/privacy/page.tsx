@@ -42,6 +42,8 @@ export default function Page() {
             ["Sessions", "A session token and its expiry so you stay signed in.", "Only if you sign in"],
             ["Google Calendar access", "An access token and refresh token, and the permission granted, so we can add events when you ask.", "Only if you allow calendar access"],
             ["Your plans", "Saved trips and itineraries you edited (as you changed them).", "Stored on your device; synced to your account if you sign in"],
+            ["Reminders", "Trip reminders and fare alerts you ask for: the destination, trip dates or fare limit, and your account email so we can send them.", "Only if you ask for one"],
+            ["Shared trips", "The itinerary you choose to share through a public link (destination, length and your edits). The link shows no name or email.", "Only if you create a link"],
             ["Polls", "Poll title, the trips offered, when voting closes, votes, optional display names, and a random voter ID kept in your browser. When you are signed in, polls you create and votes you cast are also linked to your account, so they appear under My polls, and your first name is shown on polls you create and next to votes you cast.", "Only if you create or vote in a poll"],
             ["Technical data", "IP address, browser type and pages requested, in hosting logs. Hourly request counters tied to an IP address, used only to limit abuse.", "Automatically, when you use the site"],
             ["Messages to us", "Whatever you send if you contact us.", "Only if you contact us"],
@@ -80,6 +82,7 @@ export default function Page() {
             ["Neon", "Database", "Account, session, saved trip, edit and poll data"],
             ["Google", "Sign-in and Calendar", "Your sign-in; calendar events you ask us to create"],
             ["Unsplash", "Destination photos", "We ask for photos by destination name. Your browser then loads images from Unsplash, so Unsplash can see your IP address"],
+            ["Resend", "Reminder emails", "Your email address and the text of the reminder"],
             ["Open-Meteo", "Weather forecasts", "Destination coordinates only. Nothing about you"],
             ["Travelpayouts", "Live flight fares", "A route and month. Nothing about you"],
           ]}
@@ -107,6 +110,8 @@ export default function Page() {
           <li><b>Account, saved trips and edits:</b> until you delete your account.</li>
           <li><b>Sessions:</b> until they expire or you sign out.</li>
           <li><b>Calendar tokens:</b> until you disconnect calendar access or delete your account. Disconnecting asks Google to revoke them.</li>
+          <li><b>Reminders:</b> until the trip or fare month has passed, or until you delete them.</li>
+          <li><b>Shared trip links:</b> until you delete them on your account page or delete your account.</li>
           <li><b>Polls and votes:</b> around {LEGAL.pollRetentionDays} days after the poll is created, after which they are removed.</li>
           <li><b>Hosting logs:</b> kept by our hosting provider for a short period under its own retention settings.</li>
         </ul>
@@ -118,6 +123,8 @@ export default function Page() {
           <li><b>Export:</b> use <i>Export my data</i> on the <Link href="/account">account page</Link>.</li>
           <li><b>Correct:</b> change your display name on the account page.</li>
           <li><b>Delete:</b> use <i>Delete account</i> on the account page. It removes your profile, sessions, synced data and Google access.</li>
+          <li><b>Stop emails:</b> every reminder email has a one-click link that removes all your reminders. You can also delete them on the account page.</li>
+          <li><b>Remove a shared link:</b> delete it on the account page and it stops opening.</li>
           <li><b>Withdraw calendar consent:</b> use <i>Disconnect</i> next to Google Calendar on the account page.</li>
           <li><b>Polls:</b> to remove a poll before it expires, contact us with its link.</li>
         </ul>
