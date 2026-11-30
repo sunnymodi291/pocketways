@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { manageToast } from "@/lib/manage-toast";
 import { useAccount } from "@/lib/use-account";
-import { BellRing, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, Printer, Share2 } from "lucide-react";
+import { BellRing, Check, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, Printer, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { DayPlan } from "@/lib/engine";
@@ -72,6 +72,8 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
     }
   };
   const [sharing, setSharing] = useState<"link" | "wa" | null>(null);
+  const [copied, setCopied] = useState(false); // the button itself says "Copied", no toast
+  useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(false), 2500); return () => clearTimeout(t); }, [copied]);
   /** Creates the public link for this plan (with the traveller's edits) and returns its full address. */
   const createLink = async () => {
     if (!share) return null;
@@ -89,7 +91,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
     try {
       const url = await createLink();
       if (!url) return;
-      try { await navigator.clipboard.writeText(url); manageToast("Link copied. Anyone with it can view this plan.", "shares", router.push); }
+      try { await navigator.clipboard.writeText(url); setCopied(true); }
       catch { window.prompt("Copy this link", url); }
     } catch (e) { toast((e as Error).message || "Couldn't create the link. Try again"); }
     finally { setSharing(null); }
@@ -173,9 +175,9 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
 
       {share && (
         <>
-          <Row icon={<Share2 />} title="Share this plan" hint="A link anyone can open. Manage links in Account">
+          <Row icon={<Share2 />} title="Share this plan" hint="Anyone with the link can view it. Manage in Account">
             {gated(
-              <button type="button" disabled={!!sharing} onClick={shareLink} className={pill}>{sharing === "link" ? <Loader2 className="animate-spin" /> : <Link2 />} Copy link</button>,
+              <button type="button" disabled={!!sharing} onClick={shareLink} className={pill}>{sharing === "link" ? <Loader2 className="animate-spin" /> : copied ? <Check /> : <Link2 />} {copied ? "Copied" : "Copy link"}</button>,
               "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
             )}
             {gated(
