@@ -10,8 +10,8 @@ const TONE: Record<Tone, string> = {
   good: "bg-good/15 text-good", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", muted: "bg-surface-2 text-muted-foreground", primary: "bg-primary/15 text-primary",
 };
 
-export function Badge({ tone = "muted", children, className }: { tone?: Tone; children: React.ReactNode; className?: string }) {
-  return <span className={cn("inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap", TONE[tone], className)}>{children}</span>;
+export function Badge({ tone = "muted", children, className, title }: { tone?: Tone; children: React.ReactNode; className?: string; title?: string }) {
+  return <span title={title} className={cn("inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap", TONE[tone], className)}>{children}</span>;
 }
 
 export function StatCard({ icon: Icon, label, value, note, onClick }: { icon: React.ElementType; label: string; value: React.ReactNode; note?: React.ReactNode; onClick?: () => void }) {

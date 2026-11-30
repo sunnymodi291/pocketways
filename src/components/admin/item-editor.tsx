@@ -16,10 +16,10 @@ const input = "h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-
 const WHAT: Record<Kind, string> = { destination: "destination", origin: "city", vibe: "vibe" };
 export const labelOf = (kind: Kind, x: Item) => String(kind === "vibe" ? x.label : x.name);
 
-type Props = { kind: Kind; item: Item | null; prefill?: Prefill; taken: string[]; onSaved: (item: Item) => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
+type Props = { kind: Kind; item: Item | null; prefill?: Prefill; vibeIds?: string[]; taken: string[]; onSaved: (item: Item) => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
 
 /** The form for one destination, city or vibe. For a new destination or city it starts by finding the place. */
-export function ItemEditor({ kind, item, prefill, taken, onSaved, onDeleted, registerDirty, requestClose }: Props) {
+export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, onDeleted, registerDirty, requestClose }: Props) {
   const fields = FIELDS[kind];
   const isNew = item === null;
   const [step, setStep] = useState<"find" | "auto" | "form">(isNew && kind !== "vibe" ? (prefill ? "auto" : "find") : "form");
@@ -149,7 +149,14 @@ export function ItemEditor({ kind, item, prefill, taken, onSaved, onDeleted, reg
     const v = form[f.key];
     const id = `f-${f.key}`;
     const bad = tried && missing(f);
-    const badge = auto.has(f.key) ? <Badge tone="primary" className="ml-2"><Sparkles className="mr-1 size-3" />Filled for you</Badge> : null;
+    const badge = (
+      <>
+        {f.important && <Badge tone="warn" className="ml-2" title={f.important}>Important</Badge>}
+        {auto.has(f.key) && <Badge tone="primary" className="ml-2"><Sparkles className="mr-1 size-3" />Filled for you</Badge>}
+      </>
+    );
+    // vibes are picked from the ones that exist; anything already on the place stays visible so it can be removed
+    const opts = f.key === "tags" ? [...new Set([...vibeIds, ...((v as string[]) ?? [])])] : f.opts;
     if (f.type === "bool")
       return <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm"><input id={id} type="checkbox" checked={v === true} onChange={(e) => set(f.key, e.target.checked)} className="size-4 accent-[var(--color-primary)]" />{f.label}{badge}</label>;
     return (
@@ -163,7 +170,7 @@ export function ItemEditor({ kind, item, prefill, taken, onSaved, onDeleted, reg
           <textarea id={id} value={(v as string[]).join("\n")} onChange={(e) => set(f.key, e.target.value.split("\n"))} rows={5} className={cn(input, "h-auto py-2")} />
         ) : f.type === "multi" ? (
           <div className="flex flex-wrap gap-1.5">
-            {f.opts!.map((o) => { const on = (v as string[]).includes(o); return (
+            {opts!.map((o) => { const on = (v as string[]).includes(o); return (
               <button key={o} type="button" aria-pressed={on} onClick={() => set(f.key, on ? (v as string[]).filter((x) => x !== o) : [...(v as string[]), o])}
                 className={cn("h-8 rounded-full border px-3.5 text-xs font-medium capitalize transition-colors", on ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary")}>{o}</button>); })}
           </div>
@@ -178,7 +185,7 @@ export function ItemEditor({ kind, item, prefill, taken, onSaved, onDeleted, reg
             disabled={f.key === "id" && !isNew} aria-invalid={bad} maxLength={f.key === "iata" ? 3 : undefined} onChange={(e) => set(f.key, f.key === "iata" ? e.target.value.toUpperCase().replace(/[^A-Z]/g, "") : e.target.value)} className={cn(input, bad && "border-bad")} />
         )}
         {bad && <span role="alert" className="mt-1 block text-[11px] text-bad">This is needed</span>}
-        {!bad && f.hint && <span className="mt-1 block text-[11px] text-muted-foreground">{f.hint}</span>}
+        {!bad && (f.important || f.hint) && <span className="mt-1 block text-[11px] text-muted-foreground">{[f.important, f.hint].filter(Boolean).join(". ")}</span>}
       </div>
     );
   };

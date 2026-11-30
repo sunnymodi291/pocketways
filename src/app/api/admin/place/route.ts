@@ -61,5 +61,5 @@ export async function POST(req: Request) {
       if (n.every((x) => x > 0)) climate = { temp: temp.map((s, i) => s / n[i]), rain };
     }
   }
-  return ok(suggestDestination(place, climate, known, cat.destinations.map((x) => x.id), within));
+  return ok(suggestDestination(place, climate, known, cat.destinations.map((x) => x.id), within, { vibeIds: cat.vibes.map((v) => v.id), destinations: cat.destinations }));
 }

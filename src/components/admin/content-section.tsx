@@ -24,7 +24,7 @@ const FILTERS: Record<Kind, [string, string][]> = {
 const perDay = (x: Item) => Math.round(Number(x.stay ?? 0) / 2 + Number(x.food ?? 0) + Number(x.act ?? 0));
 
 /** A table of destinations, cities or vibes. Click a row to edit it in a panel that slides in. */
-export function ContentSection({ kind, items, destinations, onChange, initialFilter, prefill }: { kind: Kind; items: Item[]; destinations: Item[]; onChange: (next: Item[]) => void; initialFilter?: string; prefill?: Prefill }) {
+export function ContentSection({ kind, items, destinations, onChange, initialFilter, prefill, vibeIds }: { kind: Kind; items: Item[]; destinations: Item[]; onChange: (next: Item[]) => void; initialFilter?: string; prefill?: Prefill; vibeIds?: string[] }) {
   const n = NAMES[kind];
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState(initialFilter && FILTERS[kind].some(([k]) => k === initialFilter) ? initialFilter : "all");
@@ -139,7 +139,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
             <SheetDescription>{editing?.item ? "Change anything, then save. The site updates within a few minutes." : "Fill in the details and add it. Required fields are marked."}</SheetDescription>
           </div>
           {editing && (
-            <ItemEditor key={editing.item?.id ?? "new"} kind={kind} item={editing.item} prefill={editing.prefill} taken={items.map((x) => x.id)} onSaved={saved} onDeleted={deleted} onClose={close} registerDirty={setDirty} requestClose={requestClose} />
+            <ItemEditor key={editing.item?.id ?? "new"} kind={kind} item={editing.item} prefill={editing.prefill} vibeIds={vibeIds} taken={items.map((x) => x.id)} onSaved={saved} onDeleted={deleted} onClose={close} registerDirty={setDirty} requestClose={requestClose} />
           )}
         </SheetContent>
       </Sheet>

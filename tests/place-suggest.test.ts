@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessClimate, km, nearestAirport, seasons, slugify, suggestDestination, suggestOrigin, uniqueId, type MonthlyClimate, type PlaceCandidate } from "@/lib/place-suggest";
+import { guessClimate, km, nearestAirport, seasons, slugify, suggestDestination, suggestOrigin, suggestTags, uniqueId, type MonthlyClimate, type PlaceCandidate } from "@/lib/place-suggest";
 import { TEST_DESTINATIONS, TEST_ORIGINS } from "./fixtures/destinations";
 
 const known = [...TEST_ORIGINS, ...TEST_DESTINATIONS];
@@ -78,6 +78,26 @@ describe("suggestions for a new place", () => {
     expect(s.notes.join(" ")).toMatch(/Hubli/);
     // the same list with a tighter reach only mentions it
     expect(suggestDestination(hampi, monsoon, airports, [], 30).fill.iata).toBeUndefined();
+  });
+
+  it("suggests vibes from height, climate and what the neighbours are known for", () => {
+    const vibes = ["beach", "mountains", "snow", "heritage", "nature", "adventure"];
+    const goaLike = [
+      { lat: 15.5, lng: 73.8, tags: ["beach", "nature"] },
+      { lat: 15.0, lng: 74.0, tags: ["beach", "heritage"] },
+      { lat: 14.5, lng: 74.3, tags: ["beach"] },
+      { lat: 28.6, lng: 77.2, tags: ["heritage"] }, // far away, ignored
+    ];
+    expect(suggestTags({ lat: 15.2, lng: 73.9 }, "beach", goaLike, vibes)).toEqual(["beach"]);
+    expect(suggestTags({ lat: 32.2, lng: 77.2, elevation: 2800 }, "hill", [], vibes)).toEqual(["mountains", "nature", "snow"]);
+    expect(suggestTags({ lat: 0, lng: 0 }, "plain", [], vibes)).toEqual(["nature"]); // never empty when a fallback exists
+    expect(suggestTags({ lat: 0, lng: 0, elevation: 3000 }, "high", [], ["heritage"])).toEqual([]); // only vibes that exist
+  });
+
+  it("puts vibes into a new destination when it is given the neighbours", () => {
+    const s = suggestDestination(hampi, monsoon, known, [], 60, { vibeIds: ["heritage", "nature", "beach"], destinations: TEST_DESTINATIONS });
+    expect(Array.isArray(s.fill.tags) && (s.fill.tags as string[]).length).toBeGreaterThan(0);
+    expect(s.notes.join(" ")).toMatch(/Vibes set to/);
   });
 
   it("still works when the weather could not be looked up", () => {

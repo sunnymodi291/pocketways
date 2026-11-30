@@ -73,6 +73,26 @@ export function guessClimate(elevation: number | undefined, c: MonthlyClimate | 
   return "plain";
 }
 
+/**
+ * Vibes for a new place: what its height and climate say (hills, snow, beach), plus what the places around it are
+ * known for. A vibe is kept when two of the three closest destinations within 300 km share it. Only vibes that exist.
+ */
+export function suggestTags(p: { lat: number; lng: number; elevation?: number }, clim: Climate, destinations: Pick<Destination, "lat" | "lng" | "tags">[], vibeIds: string[]): string[] {
+  const out: string[] = [];
+  const add = (t: string) => { if (vibeIds.includes(t) && !out.includes(t)) out.push(t); };
+  const e = p.elevation ?? 0;
+  if (e >= 1200) { add("mountains"); add("nature"); }
+  if (e >= 2500) add("snow");
+  if (clim === "beach") add("beach");
+  if (clim === "desert") add("adventure");
+  const near = destinations.map((d) => ({ d, km: km(p, d) })).filter((x) => x.km <= 300).sort((a, b) => a.km - b.km).slice(0, 3);
+  const count = new Map<string, number>();
+  for (const { d } of near) for (const t of d.tags) count.set(t, (count.get(t) ?? 0) + 1);
+  for (const [t] of [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])) add(t);
+  if (!out.length) add("nature");
+  return out.slice(0, 4);
+}
+
 /** Starting costs in INR for the budget stay style, to be reviewed by a person. */
 export const costDefaults = (intl: boolean) =>
   intl ? { stay: 3500, food: 1000, local: 2000, act: 1200 } : { stay: 1800, food: 600, local: 1200, act: 500 };
@@ -86,7 +106,7 @@ export interface Suggestion {
 
 /** Everything we can work out about a new destination from where it is. */
 /** `fillWithin`: an airport this close (km) is filled in automatically; further away it is only mentioned. */
-export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | null, known: AirportLike[], takenIds: string[], fillWithin = 60): Suggestion {
+export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | null, known: AirportLike[], takenIds: string[], fillWithin = 60, extra?: { vibeIds: string[]; destinations: Pick<Destination, "lat" | "lng" | "tags">[] }): Suggestion {
   const intl = p.countryCode.toUpperCase() !== "IN";
   const notes: string[] = [];
   const fill: Record<string, unknown> = {
@@ -101,6 +121,10 @@ export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | 
     ...Object.fromEntries(Object.entries(costDefaults(intl)).map(([k, v]) => [k, String(v)])),
   };
   if (intl) fill.country = p.country;
+  if (extra) {
+    const tags = suggestTags(p, fill.clim as Climate, extra.destinations, extra.vibeIds);
+    if (tags.length) { fill.tags = tags; notes.push(`Vibes set to ${tags.join(", ")} from the place and its neighbours. Check them: they decide which filters show this place.`); }
+  }
   if (climate) {
     const s = seasons(climate);
     fill.best = s.best;
