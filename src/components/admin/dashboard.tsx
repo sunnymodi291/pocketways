@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { Catalog } from "@/lib/catalog-store";
 import { useAccount } from "@/lib/use-account";
+import { Logo } from "@/components/header";
 import { cn } from "@/lib/utils";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
@@ -93,10 +94,11 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4">
           <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 md:hidden"><Menu className="size-5" /></button>
-          <span className="flex items-center gap-2">
-            <b className="text-[15px] font-semibold">Pocketways</b>
-            <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">Admin</span>
-          </span>
+          <Link href="/" aria-label="Pocketways home" className="group/brand flex items-center gap-2.5">
+            <Logo />
+            <b className="text-lg font-bold tracking-tight transition-colors duration-200 group-hover/brand:text-primary">Pocketways</b>
+          </Link>
+          <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">Admin</span>
           <span className="ml-auto flex items-center gap-3">
             <Link href="/" target="_blank" className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:inline-flex">View the site <ExternalLink className="size-3.5" /></Link>
             {user && (
