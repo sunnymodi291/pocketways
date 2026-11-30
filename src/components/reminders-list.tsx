@@ -3,6 +3,7 @@
 import { BellRing, Plane, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DeleteAll } from "@/components/delete-all";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
 
@@ -23,6 +24,13 @@ export function RemindersList({ email }: { email: string }) {
     if (!r.ok) return toast("Couldn't delete it. Try again");
     setList((l) => (l ?? []).filter((x) => x.id !== id));
     toast("Reminder deleted");
+  };
+
+  const removeAll = async () => {
+    const r = await fetch("/api/me/reminders?all=1", { method: "DELETE" });
+    if (!r.ok) return void toast("Couldn't delete them. Try again");
+    setList([]);
+    toast("All reminders and fare alerts deleted");
   };
 
   if (list === null) return <div className="px-5 py-4"><Skeleton className="h-9 w-full" /></div>;
@@ -48,6 +56,7 @@ export function RemindersList({ email }: { email: string }) {
           ))}
         </ul>
       )}
+      {list.length > 1 && <DeleteAll what="reminder" count={list.length} onConfirm={removeAll} />}
       <p className="border-t border-line px-5 py-3 text-xs text-muted-foreground">Emails go to {email}. Every email has a link that stops all reminders in one click.</p>
     </>
   );

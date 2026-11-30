@@ -70,11 +70,19 @@ export async function POST(req: Request) {
   } catch (e) { return failDb(e); }
 }
 
-/** ?id=... removes one reminder. */
+/** ?id=... removes one reminder, ?all=1 removes all of them. */
 export async function DELETE(req: Request) {
   const uid = await userId();
   if (!uid) return fail(401, "sign in required");
-  const rid = new URL(req.url).searchParams.get("id") ?? "";
+  const q = new URL(req.url).searchParams;
+  if (q.get("all") === "1") {
+    try {
+      const db = await getDb();
+      await db.delete(reminders).where(eq(reminders.userId, uid));
+      return ok({ deleted: true });
+    } catch (e) { return failDb(e); }
+  }
+  const rid = q.get("id") ?? "";
   if (!/^[a-f0-9]{12}$/.test(rid)) return fail(400, "bad id");
   try {
     const db = await getDb();

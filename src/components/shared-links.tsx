@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DeleteAll } from "@/components/delete-all";
 import { Skeleton } from "@/components/ui/skeleton";
 import { destOf, originOf } from "@/lib/engine";
 import { cn } from "@/lib/utils";
@@ -31,9 +32,17 @@ export function SharedLinks() {
     toast("Link deleted. It no longer opens.");
   };
 
+  const removeAll = async () => {
+    const r = await fetch("/api/trips/share?all=1", { method: "DELETE" });
+    if (!r.ok) return void toast("Couldn't delete the links. Try again");
+    setList([]);
+    toast("All links deleted. None of them open any more.");
+  };
+
   if (list === null) return <div className="px-5 py-4"><Skeleton className="h-9 w-full" /></div>;
   if (!list.length) return <div className="px-5 py-4 text-[13px] text-muted-foreground">You haven&apos;t shared any trips yet. Use <b className="text-foreground">Share link</b> on an itinerary to make one.</div>;
   return (
+    <>
     <ul className="divide-y divide-line">
       {list.map((s) => (
         <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
@@ -49,5 +58,7 @@ export function SharedLinks() {
         </li>
       ))}
     </ul>
+    {list.length > 1 && <DeleteAll what="link" count={list.length} onConfirm={removeAll} />}
+    </>
   );
 }

@@ -36,6 +36,9 @@ const body = z.object({
   plan: z.array(day).max(15).optional(),
 });
 
+/** Same content whatever the key order jsonb gives back. */
+const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [c]) => a.localeCompare(c))) : x));
+
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
 const now = () => Math.floor(Date.now() / 1000);
 const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
@@ -53,6 +56,14 @@ export async function POST(req: Request) {
 
   try {
     const db = await getDb();
+    // the same trip, dates and plan again: hand back the link that already exists
+    const same = await db.select().from(sharedTrips).where(and(
+      eq(sharedTrips.userId, userId), eq(sharedTrips.destId, b.destId), eq(sharedTrips.fromId, b.from), eq(sharedTrips.days, b.days),
+      eq(sharedTrips.travelers, b.travelers), eq(sharedTrips.stay, b.stay), eq(sharedTrips.month, b.month),
+    ));
+    const dup = same.find((r) => canon(r.plan ?? null) === canon(b.plan ?? null));
+    if (dup) return ok({ id: dup.id, path: `/t/${dup.id}`, existing: true });
+
     const bucket = `share:${userId}:${new Date().toISOString().slice(0, 13)}`;
     const [row] = await db.select().from(rateLimits).where(eq(rateLimits.key, bucket));
     if ((row?.count ?? 0) >= SHARES_PER_HOUR) return fail(429, "too many links this hour, try again later");
@@ -82,11 +93,19 @@ export async function GET() {
   } catch (e) { return failDb(e); }
 }
 
-/** Remove one of my links: ?id=abcd1234 */
+/** Remove one of my links (?id=abcd1234), or all of them (?all=1). */
 export async function DELETE(req: Request) {
   const userId = (await auth())?.user?.id;
   if (!userId) return fail(401, "sign in required");
-  const id = new URL(req.url).searchParams.get("id") ?? "";
+  const q = new URL(req.url).searchParams;
+  if (q.get("all") === "1") {
+    try {
+      const db = await getDb();
+      await db.delete(sharedTrips).where(eq(sharedTrips.userId, userId));
+      return ok({ deleted: true });
+    } catch (e) { return failDb(e); }
+  }
+  const id = q.get("id") ?? "";
   if (!ID.test(id)) return fail(400, "bad id");
   try {
     const db = await getDb();
