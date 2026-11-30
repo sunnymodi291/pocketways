@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeOff, Loader2, Plus, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { Loader2, Plus, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -97,7 +97,7 @@ function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; o
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <Button type="button" size="sm" onClick={onAdd}><Plus /> Add</Button>
-          <button type="button" onClick={onDismiss} aria-label={`Hide ${t.name}, not interested`} title="Hide this idea" className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"><EyeOff className="size-4" /></button>
+          <Button type="button" size="sm" variant="ghost" onClick={onDismiss} aria-label={`Not now for ${t.name}`} title="Hide this idea. It stays hidden on this device." className="text-muted-foreground hover:text-foreground">Not now</Button>
         </span>
       </div>
 
