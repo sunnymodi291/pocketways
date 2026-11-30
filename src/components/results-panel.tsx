@@ -345,18 +345,23 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
               <p className="mt-2 text-xs text-muted-foreground">Pick one and the trip cost updates. Fares marked LIVE are the cheapest return per adult for that month.</p>
             </Section>
 
-            <Section title="Check live prices">
-              {live?.link && (
-                <Button asChild className="mb-2.5 w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored"><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
+            <Section title="Prices and booking">
+              {live?.link ? (
+                <div className="mb-2.5">
+                  <Button asChild className="w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored"><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
+                  <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Cheapest return found for {MONTHS[S.month - 1]}{live.fetched_at ? `, checked ${agoLabel(live.fetched_at)}` : ""}. Opens the booking site.</p>
+                </div>
+              ) : (
+                <p className="mb-2.5 rounded-xl border border-dashed border-line p-3 text-[13px] text-muted-foreground">No live fare for this route right now, so the cost above is an estimate. Check the sites below for today&apos;s prices.</p>
               )}
               {typeof live?.price === "number" && <FareAlert from={S.from} destId={d.id} month={S.month} price={live.price} />}
-              <div className="flex flex-wrap gap-2">
+              <h4 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Compare on other sites</h4>
+              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                 {liveLinks(S, d).map(([l, h]) => (
-                  <Button key={l} asChild variant="outline" size="sm"><a href={h} target="_blank" rel="noopener"><Lbl text={l} className="size-4" /></a></Button>
+                  <Button key={l} asChild variant="outline" size="sm" className="h-9 justify-start px-3 text-xs"><a href={h} target="_blank" rel="noopener"><Lbl text={l} className="size-4 shrink-0" /></a></Button>
                 ))}
               </div>
-            </Section>
-          </>
+            </Section>          </>
         )}
 
         {tab === "stay" && (
