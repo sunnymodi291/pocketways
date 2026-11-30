@@ -252,8 +252,20 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
         <button type="button" onClick={() => select(null)} className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-primary">
           <ArrowLeft className="size-4" /> All trips
         </button>
-        <span className="min-w-0 truncate text-[13px] font-semibold"><span className="text-muted-foreground">{d.name} · </span><span className="tabular-nums text-primary">{fmt(c.total)}</span></span>
-        <HeartBtn id={d.id} label />
+        {/* quick actions, so they are one tap away on every tab */}
+        <div className="flex items-center gap-1.5">
+          <CompareBtn id={d.id} label />
+          <button
+            type="button"
+            onClick={() => window.open(waUrl(text()), "_blank", "noopener")}
+            title="Share this trip on WhatsApp"
+            aria-label="Share this trip on WhatsApp"
+            className="grid size-8 place-items-center rounded-lg border border-line text-whatsapp transition-colors hover:border-whatsapp hover:bg-whatsapp/10"
+          >
+            <WhatsAppIcon />
+          </button>
+          <HeartBtn id={d.id} label />
+        </div>
       </div>
       <div className="border-b border-line px-5 pt-4 pb-4">
         <DestPhoto d={d} className="mb-3 h-36 rounded-xl" />
