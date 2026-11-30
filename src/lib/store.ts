@@ -66,6 +66,26 @@ export function hashFor(S: TripState, trip: string | null) {
   if (trip) p.set("trip", trip);
   return "#" + p.toString();
 }
+// ---------- short address: the bar shows only the trip, settings are remembered on this device ----------
+const SESSION_KEY = "tw-session";
+/** What the address bar shows: `#goa` for an open trip, `#results` for the list. */
+export const shortHash = (trip: string | null) => "#" + (trip ?? "results");
+/** The trip id in a short address, or "results"; null for anything else. */
+export function parseShortHash(h: string): string | null {
+  const m = /^#([a-z0-9-]+)$/.exec(h);
+  return m && (m[1] === "results" || destOf(m[1])) ? m[1] : null;
+}
+/** Remembers the planner settings so a refresh or Back can rebuild what the short address leaves out. */
+export function saveSession(S: TripState) {
+  try { localStorage.setItem(SESSION_KEY, hashFor(S, null)); } catch { /* private mode: the address still opens the trip with default settings */ }
+}
+/** A full hash (settings and trip) rebuilt from the remembered settings and a short address. */
+export function sessionHash(trip: string) {
+  let base = "";
+  try { base = localStorage.getItem(SESSION_KEY) ?? ""; } catch { /* ignore */ }
+  if (!base.startsWith("#")) base = "#from=" + DEFAULTS.from;
+  return trip === "results" ? base : `${base}&trip=${trip}`;
+}
 export const savedHash = (list: SavedTrip[]) =>
   "#saved=" + list.map((s) => [s.id, s.from, s.days].join(".")).join("~");
 export function parseSavedHash(h: string): SavedTrip[] {

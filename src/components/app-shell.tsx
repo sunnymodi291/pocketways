@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSignInPrompt } from "@/lib/sign-in-prompt";
 import { destOf, evaluate, originOf, type Result } from "@/lib/engine";
-import { hashFor, parseSavedHash, useResults, useTrip, type SavedTrip } from "@/lib/store";
+import { parseShortHash, saveSession, sessionHash, shortHash, parseSavedHash, useResults, useTrip, type SavedTrip } from "@/lib/store";
 import type { CardInput } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
 import { CompareDialog, CompareTray, ShareCardDialog } from "./dialogs";
@@ -94,11 +94,13 @@ export function AppShell() {
       const list = parseSavedHash(h);
       return list.length ? st.openSaved(list) : toast("That shared list is empty");
     }
-    if (h.length > 1 && /(^#|&)(from|budget|days|month|trip)=/.test(h)) {
+    const short = parseShortHash(h);
+    const full = h.length > 1 && /(^#|&)(from|budget|days|month|trip)=/.test(h);
+    if (short || full) {
       if (h === lastHash.current) return;
       lastHash.current = h;
       setLeaving(false);
-      st.openFromHash(h);
+      st.openFromHash(short ? sessionHash(short) : h);
       setAnimateKey((k) => k + 1);
     }
   }, [router, storeActions]);
@@ -122,8 +124,9 @@ export function AppShell() {
   }, []);
   useEffect(() => {
     if (started) {
-      const h = hashFor(S, selectedId);
+      const h = shortHash(selectedId);
       lastHash.current = h; // our own address, not a link to act on
+      saveSession(S);
       history.replaceState(null, "", h);
     }
   }, [started, S, selectedId]);
