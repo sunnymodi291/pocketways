@@ -352,7 +352,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
 
       <Sec id="plan" title={`${days}-day itinerary`} icon={Route}>
         {c ? <CuratedPlan c={c} days={days} /> : <EditableItinerary base={plan} storeKey={editKey(d.id, from, days)} onChange={setLive} />}
-        {!c && <TripExport days={live ?? plan} destName={d.name} month={d.best[0]} doc={{
+        {!c && <TripExport days={live ?? plan} destName={d.name} month={d.best[0]} share={{ destId: d.id, from, travelers: 2, stay: "budget" }} doc={{
           title: `${d.name} trip plan`,
           subtitle: `${originOf(from)?.name ?? "Home"} to ${d.name} · ${days} days · ${MONTHS[d.best[0] - 1]}`,
           facts: [

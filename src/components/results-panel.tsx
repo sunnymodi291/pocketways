@@ -305,7 +305,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
 
         <Section title={`Your ${S.days}-day itinerary`}>
           <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days)} onChange={setLivePlan} />
-          <TripExport days={livePlan ?? days} destName={d.name} month={S.month} doc={{
+          <TripExport days={livePlan ?? days} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
             title: `${d.name} trip plan`,
             subtitle: `${originOf(S.from)?.name ?? "Home"} to ${d.name} · ${S.days} days · ${MONTHS[S.month - 1]} · ${S.travelers} ${S.travelers === 1 ? "traveller" : "travellers"}`,
             facts: [

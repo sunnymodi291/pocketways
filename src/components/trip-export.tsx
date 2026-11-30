@@ -1,7 +1,7 @@
 "use client";
 
 import { useAccount } from "@/lib/use-account";
-import { CalendarCheck, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Loader2, LogIn, Printer } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, LogIn, Printer } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { DayPlan } from "@/lib/engine";
@@ -28,7 +28,9 @@ function fmtDate(start: string, add: number) {
   return new Date(y, m - 1, d + add).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
-export function TripExport({ days, destName, month, doc }: { days: DayPlan[]; destName: string; month: number; doc?: PrintMeta }) {
+export interface ShareInfo { destId: string; from: string; travelers: number; stay: string }
+
+export function TripExport({ days, destName, month, doc, share }: { days: DayPlan[]; destName: string; month: number; doc?: PrintMeta; share?: ShareInfo }) {
   const [start, setStart] = useState(() => defaultStart(month));
   const [gOpen, setGOpen] = useState(false);
   const startDate = () => { const [y, m, d] = start.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -61,6 +63,27 @@ export function TripExport({ days, destName, month, doc }: { days: DayPlan[]; de
       toast(msg?.longMessage || msg?.message || "Couldn't reach Google Calendar. Use the links below instead");
     } finally {
       setAdding(false);
+    }
+  };
+  const [sharing, setSharing] = useState(false);
+  const shareLink = async () => {
+    if (!share) return;
+    setSharing(true);
+    try {
+      const r = await fetch("/api/trips/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ destId: share.destId, from: share.from, days: days.length, travelers: share.travelers, stay: share.stay, month, plan: days }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { path?: string; error?: string };
+      if (!r.ok || !j.path) throw new Error(j.error || "Couldn't create the link");
+      const url = location.origin + j.path;
+      try { await navigator.clipboard.writeText(url); toast("Link copied. Anyone with it can view this plan."); }
+      catch { window.prompt("Copy this link", url); }
+    } catch (e) {
+      toast((e as Error).message || "Couldn't create the link. Try again");
+    } finally {
+      setSharing(false);
     }
   };
   const savePdf = () => {
@@ -102,6 +125,15 @@ export function TripExport({ days, destName, month, doc }: { days: DayPlan[]; de
           <GoogleCalendarIcon /> Day links <ChevronDown className={cn("!text-muted-foreground transition-transform duration-200", gOpen && "rotate-180")} />
         </button>
         <button type="button" onClick={calendar} title="Download an .ics file for Apple Calendar or Outlook" className={pill}><CalendarPlus /> .ics</button>
+        {share && (isSignedIn ? (
+          <button type="button" disabled={sharing} onClick={shareLink} title="Create a public link to this plan, with your edits" className={pill}>
+            {sharing ? <Loader2 className="animate-spin" /> : <Link2 />} Share link
+          </button>
+        ) : (
+          <SignInButton title="Share this trip" description="Sign in with Google to create a link anyone can open, with your edits included.">
+            <button type="button" title="Sign in to create a shareable link" className={pill}><Link2 /> Share link</button>
+          </SignInButton>
+        ))}
         <button type="button" onClick={savePdf} title="Open a clean itinerary to print or save as PDF" className={pill}><Printer /> PDF</button>
       </div>
 

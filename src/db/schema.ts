@@ -100,3 +100,35 @@ export const authVerificationTokens = pgTable(
   },
   (v) => [primaryKey({ columns: [v.identifier, v.token] })],
 );
+
+/** A trip shared as a public read-only page (/t/:id). The plan is the sharer's edited itinerary, if they edited it. */
+export const sharedTrips = pgTable("shared_trips", {
+  id: text("id").primaryKey(), // 8 hex chars
+  userId: text("user_id").notNull(),
+  destId: text("dest_id").notNull(),
+  fromId: text("from_id").notNull(),
+  days: integer("days").notNull(),
+  travelers: integer("travelers").notNull().default(2),
+  stay: text("stay").notNull().default("budget"),
+  month: integer("month").notNull(),
+  plan: jsonb("plan").$type<DayPlan[] | null>(),
+  created: integer("created").notNull(),
+});
+
+/** Email reminders a signed-in user asked for: a trip start date, or a fare to watch. */
+export const reminders = pgTable("reminders", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  kind: text("kind").$type<"trip" | "fare">().notNull(),
+  destId: text("dest_id").notNull(),
+  fromId: text("from_id").notNull(),
+  /** trip reminders: first day of the trip, YYYY-MM-DD */
+  startDate: text("start_date"),
+  days: integer("days"),
+  /** fare alerts: month to fly (1-12) and the return price (INR) to beat */
+  month: integer("month"),
+  threshold: integer("threshold"),
+  created: integer("created").notNull(),
+  /** what has already been emailed, so nothing is sent twice */
+  sent: jsonb("sent").$type<Record<string, string>>().notNull().default({}),
+});

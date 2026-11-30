@@ -11,9 +11,13 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS "session" ("sessionToken" TEXT PRIMARY KEY, "userId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE, "expires" TIMESTAMP NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS "verificationToken" ("identifier" TEXT NOT NULL, "token" TEXT NOT NULL, "expires" TIMESTAMP NOT NULL, PRIMARY KEY ("identifier", "token"))`,
   "CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, saved JSONB NOT NULL DEFAULT '[]', edits JSONB NOT NULL DEFAULT '{}', updated INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS shared_trips (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, days INTEGER NOT NULL, travelers INTEGER NOT NULL DEFAULT 2, stay TEXT NOT NULL DEFAULT 'budget', month INTEGER NOT NULL, plan JSONB, created INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, start_date TEXT, days INTEGER, month INTEGER, threshold INTEGER, created INTEGER NOT NULL, sent JSONB NOT NULL DEFAULT '{}')",
 ];
 
-const TABLE_COUNT = DDL.length;
+/** Every table created above. Keep in step with DDL. */
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders"];
+const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.
 const MIGRATE = [
@@ -41,7 +45,9 @@ function init() {
   // instead of nine. If any is missing, all are created in one batched request.
   const ready = (async () => {
     const rows = (await client.query(
-      "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('polls','votes','rate_limits','user','account','session','verificationToken','user_data'))::int AS n, " +
+      "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (" +
+        TABLE_NAMES.map((t) => `'${t}'`).join(",") +
+        "))::int AS n, " +
         "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes')) OR (table_name = 'votes' AND column_name = 'user_id')))::int AS c",
     )) as { n: number; c: number }[];
     if (rows[0]?.n === TABLE_COUNT && rows[0]?.c === MIGRATED_COLUMNS) return;
