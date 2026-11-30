@@ -4,9 +4,11 @@ import {
   ArrowLeft, ArrowLeftRight, BookOpen, Ban, Check, Copy, Dices, ExternalLink, Heart, Image as ImageIcon, Info,
   Minus, Plane, Plus, Star, TriangleAlert,
   Share2,
+  ChevronRight,
+  Lightbulb,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -167,13 +169,14 @@ const ExtLink = ({ href, children, sub }: { href: string; children: React.ReactN
   </a>
 );
 
-/** Scrolls the panel to the calendar / share / reminder card and flashes its border so the eye finds it. */
-function jumpToActions() {
-  const el = document.getElementById("trip-actions");
-  if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "start" });
-  el.animate([{ borderColor: "var(--primary)" }, { borderColor: "var(--primary)", offset: 0.6 }, { borderColor: "var(--line)" }], { duration: 1600 });
-}
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "plan", label: "Plan" },
+  { id: "travel", label: "Travel" },
+  { id: "stay", label: "Stay & eat" },
+  { id: "share", label: "Share" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void }) {
   const id = useTrip((s) => s.selectedId)!;
@@ -188,6 +191,14 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
   useEffect(() => { fetchFare(id); }, [id, S.from, S.month, fetchFare]);
   const [livePlan, setLivePlan] = useState<DayPlan[] | null>(null);
   const days = useMemo(() => (r ? itinerary(S, r) : []), [S, r]);
+  const [tab, setTab] = useState<TabId>("overview");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setTab("overview"), [id]); // a different trip starts at its overview
+  const pick = (t: TabId) => {
+    setTab(t);
+    // when the tab bar is stuck to the top, bring the new tab's content into view
+    requestAnimationFrame(() => { const el = tabsRef.current; if (el && el.getBoundingClientRect().top <= 60) el.nextElementSibling?.scrollIntoView({ block: "start" }); });
+  };
   if (!r) return null;
   const d = r.d;
   const c = r.cost;
@@ -219,15 +230,6 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
           <ArrowLeft className="size-4" /> All trips
         </button>
         <span className="min-w-0 truncate text-[13px] font-semibold"><span className="text-muted-foreground">{d.name} · </span><span className="tabular-nums text-primary">{fmt(c.total)}</span></span>
-        <button
-          type="button"
-          onClick={jumpToActions}
-          title="Calendar, share, reminder and PDF"
-          aria-label="Jump to calendar, share, reminder and PDF"
-          className="grid size-8 shrink-0 place-items-center rounded-lg border border-line text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-        >
-          <Share2 className="size-4" />
-        </button>
         <HeartBtn id={d.id} label />
       </div>
       <div className="border-b border-line px-5 pt-4 pb-4">
@@ -249,120 +251,165 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
         </div>
       </div>
 
-      <div className="px-5 pt-1 pb-8">
-        {r.flags.map((f, i) => (
-          <div key={i} className={cn("mt-3 flex items-start gap-2 rounded-xl border p-3 text-[13px]", f.t === "warn" ? "border-warn/40 text-warn" : "border-blue/40 text-blue")}>
-            {f.t === "warn" ? <TriangleAlert className="mt-0.5 size-4 shrink-0" /> : <Info className="mt-0.5 size-4 shrink-0" />}
-            <span><Lbl text={f.m} /></span>
-          </div>
-        ))}
+      <div ref={tabsRef} role="tablist" aria-label="Trip sections" className="sticky top-12 z-10 flex border-b border-line bg-surface/95 px-3 backdrop-blur">
+        {TABS.map((t) => {
+          const on = tab === t.id;
+          return (
+            <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={on} aria-controls={`panel-${t.id}`} onClick={() => pick(t.id)}
+              className={cn("relative flex-1 px-1 py-3 text-[13px] font-medium whitespace-nowrap transition-colors", on ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
+              {t.label}
+              {on && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary" />}
+            </button>
+          );
+        })}
+      </div>
 
-        <Section title="Where your money goes">
-          <div className="flex h-3 overflow-hidden rounded-full bg-surface-2">
-            {parts.map(([n, v, col]) => <div key={n} style={{ flex: Math.max(v, 1), background: col }} />)}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
-            {parts.map(([n, v, col]) => (
-              <div key={n} className="flex items-center gap-2"><i className="size-2.5 rounded-full" style={{ background: col }} />{n}<b className="ml-auto tabular-nums">{fmt(v)}</b></div>
+      <div key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tw-fade scroll-mt-[104px] px-5 pt-1 pb-8">
+        {tab === "overview" && (
+          <>
+            {r.flags.map((f, i) => (
+              <div key={i} className={cn("mt-3 flex items-start gap-2 rounded-xl border p-3 text-[13px]", f.t === "warn" ? "border-warn/40 text-warn" : "border-blue/40 text-blue")}>
+                {f.t === "warn" ? <TriangleAlert className="mt-0.5 size-4 shrink-0" /> : <Info className="mt-0.5 size-4 shrink-0" />}
+                <span><Lbl text={f.m} /></span>
+              </div>
             ))}
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {c.nights} night{c.nights > 1 ? "s" : ""} · {S.stay === "hostel" ? "hostel beds" : S.stay === "luxury" ? "luxury stays" : S.stay === "mid" ? "3★–4★ hotels" : "budget hotels"} · {r.season === "peak" ? "peak-season pricing" : r.season === "off" ? "off-season discount applied" : "regular pricing"}
-          </p>
-        </Section>
 
-        <Section title="Weather forecast">
-          <WeatherForecast lat={d.lat} lng={d.lng} name={d.name} days={7} />
-        </Section>
+            <Section title="Where your money goes">
+              <div className="flex h-3 overflow-hidden rounded-full bg-surface-2">
+                {parts.map(([n, v, col]) => <div key={n} style={{ flex: Math.max(v, 1), background: col }} />)}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                {parts.map(([n, v, col]) => (
+                  <div key={n} className="flex items-center gap-2"><i className="size-2.5 rounded-full" style={{ background: col }} />{n}<b className="ml-auto tabular-nums">{fmt(v)}</b></div>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {c.nights} night{c.nights > 1 ? "s" : ""} · {S.stay === "hostel" ? "hostel beds" : S.stay === "luxury" ? "luxury stays" : S.stay === "mid" ? "3★–4★ hotels" : "budget hotels"} · {r.season === "peak" ? "peak-season pricing" : r.season === "off" ? "off-season discount applied" : "regular pricing"}
+              </p>
+            </Section>
 
-        <Section title="How to get there">
-          <div className="space-y-2">
-            {r.opts.length ? r.opts.map((o) => {
-              const I = iconByName(o.icon);
-              const on = r.mode?.mode === o.mode;
-              return (
-                <button key={o.mode} type="button" onClick={() => setMode(d.id, o.mode)} aria-pressed={on}
-                  className={cn("tw-bar flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors", on ? "border-primary bg-primary/10" : "border-line bg-surface hover:border-primary/60")} data-active={on}>
-                  <I className="size-5 shrink-0 text-primary" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-                      {o.name}
-                      {o.live ? <Tag tone="good">{o.live.mock ? "DEMO" : "LIVE"}</Tag> : o.mode === "flight" && loading ? <Tag>checking live fare…</Tag> : o.mode === "flight" && !fareDisabled ? <Tag>estimate</Tag> : null}
-                    </div>
-                    <div className="text-xs text-muted-foreground">{hrsLabel(o.hrs)} one way · {o.note}{o.live ? ` · updated ${agoLabel(o.live.fetched_at)}` : ""}</div>
-                  </div>
-                  <div className="text-right text-sm font-bold tabular-nums">{fmt(o.cost)}<small className="block text-[10px] font-normal text-muted-foreground">return / person</small></div>
-                </button>
-              );
-            }) : <p className="text-sm text-muted-foreground">Too close to need long-distance travel.</p>}
-          </div>
-        </Section>
+            <Section title="Weather forecast">
+              <WeatherForecast lat={d.lat} lng={d.lng} name={d.name} days={7} />
+            </Section>
 
-        <Section title="Check live prices">
-          {live?.link && (
-            <Button asChild className="mb-2.5 w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored"><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
-          )}
-          {typeof live?.price === "number" && <FareAlert from={S.from} destId={d.id} month={S.month} price={live.price} />}
-          <div className="flex flex-wrap gap-2">
-            {liveLinks(S, d).map(([l, h]) => (
-              <Button key={l} asChild variant="outline" size="sm" className="rounded-lg"><a href={h} target="_blank" rel="noopener"><Lbl text={l} className="size-4" /></a></Button>
-            ))}
-          </div>
-        </Section>
+            <Section title="Good to know">
+              <ul className="space-y-1.5 text-[13px] text-muted-foreground">
+                {d.tips.map((t) => <li key={t} className="flex gap-2"><Lightbulb className="mt-0.5 size-3.5 shrink-0 text-good" />{t}</li>)}
+                {d.skip.map((t) => <li key={t} className="flex gap-2"><Ban className="mt-0.5 size-3.5 shrink-0 text-bad" />{t}</li>)}
+              </ul>
+            </Section>
+            <p className="mt-6 text-xs text-muted-foreground">Costs are estimates based on typical {new Date().getFullYear()} prices and distances. Always confirm before booking.</p>
+          </>
+        )}
 
-        <Section title="Where to stay">
-          <div className="space-y-2">
-            {stayLinks(S, d).map(([l, site, h]) => <ExtLink key={l + site} href={h} sub={`Live prices on ${site}`}><Lbl text={l} className="mr-2 inline size-4 text-primary" /></ExtLink>)}
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Your plan budgets about {fmt(c.stay / c.nights)} per person per night for stay.</p>
-        </Section>
+        {tab === "plan" && (
+          <Section title={`Your ${S.days}-day plan`}>
+            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days)} onChange={setLivePlan} />
+            <TripExport days={livePlan ?? days} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
+              title: `${d.name} trip plan`,
+              subtitle: `${originOf(S.from)?.name ?? "Home"} to ${d.name} · ${S.days} days · ${MONTHS[S.month - 1]} · ${S.travelers} ${S.travelers === 1 ? "traveller" : "travellers"}`,
+              facts: [
+                ["Per person", fmt(c.total)],
+                [`Group of ${S.travelers}`, fmt(c.total * S.travelers)],
+                ["Getting there", r.mode ? `${r.mode.name}, ~${hrsLabel(r.mode.hrs)}` : "Local"],
+                ["Weather", `${r.wx.label} in ${MONTHS[S.month - 1]}`],
+              ],
+              eat: d.eat, tips: d.tips, skip: d.skip, link: typeof location === "undefined" ? undefined : location.href,
+            }} />
+          </Section>
+        )}
 
-        <Section title="Things to do & travel extras">
-          <div className="space-y-2">
-            {extrasLinks(d).map(([l, sub, h]) => <ExtLink key={l} href={h} sub={sub}><Lbl text={l} className="mr-2 inline size-4 text-primary" /></ExtLink>)}
-          </div>
-        </Section>
+        {tab === "travel" && (
+          <>
+            <Section title="How to get there">
+              <div className="space-y-2">
+                {r.opts.length ? r.opts.map((o) => {
+                  const I = iconByName(o.icon);
+                  const on = r.mode?.mode === o.mode;
+                  return (
+                    <button key={o.mode} type="button" onClick={() => setMode(d.id, o.mode)} aria-pressed={on}
+                      className={cn("tw-bar flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors", on ? "border-primary bg-primary/10" : "border-line bg-surface hover:border-primary/60")} data-active={on}>
+                      <I className="size-5 shrink-0 text-primary" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                          {o.name}
+                          {o.live ? <Tag tone="good">{o.live.mock ? "DEMO" : "LIVE"}</Tag> : o.mode === "flight" && loading ? <Tag>checking live fare…</Tag> : o.mode === "flight" && !fareDisabled ? <Tag>estimate</Tag> : null}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{hrsLabel(o.hrs)} one way · {o.note}{o.live ? ` · updated ${agoLabel(o.live.fetched_at)}` : ""}</div>
+                      </div>
+                      <div className="text-right text-sm font-bold tabular-nums">{fmt(o.cost)}<small className="block text-[10px] font-normal text-muted-foreground">return / person</small></div>
+                    </button>
+                  );
+                }) : <p className="text-sm text-muted-foreground">Too close to need long-distance travel.</p>}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">Pick one and the trip cost updates. Fares marked LIVE are the cheapest return per adult for that month.</p>
+            </Section>
 
-        <Section title={`Your ${S.days}-day itinerary`}>
-          <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days)} onChange={setLivePlan} />
-          <TripExport days={livePlan ?? days} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
-            title: `${d.name} trip plan`,
-            subtitle: `${originOf(S.from)?.name ?? "Home"} to ${d.name} · ${S.days} days · ${MONTHS[S.month - 1]} · ${S.travelers} ${S.travelers === 1 ? "traveller" : "travellers"}`,
-            facts: [
-              ["Per person", fmt(c.total)],
-              [`Group of ${S.travelers}`, fmt(c.total * S.travelers)],
-              ["Getting there", r.mode ? `${r.mode.name}, ~${hrsLabel(r.mode.hrs)}` : "Local"],
-              ["Weather", `${r.wx.label} in ${MONTHS[S.month - 1]}`],
-            ],
-            eat: d.eat, tips: d.tips, skip: d.skip, link: typeof location === "undefined" ? undefined : location.href,
-          }} />
-        </Section>
+            <Section title="Check live prices">
+              {live?.link && (
+                <Button asChild className="mb-2.5 w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored"><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
+              )}
+              {typeof live?.price === "number" && <FareAlert from={S.from} destId={d.id} month={S.month} price={live.price} />}
+              <div className="flex flex-wrap gap-2">
+                {liveLinks(S, d).map(([l, h]) => (
+                  <Button key={l} asChild variant="outline" size="sm"><a href={h} target="_blank" rel="noopener"><Lbl text={l} className="size-4" /></a></Button>
+                ))}
+              </div>
+            </Section>
+          </>
+        )}
 
-        <Section title="Must eat">
-          <DishCards d={d} />
-        </Section>
-        <Section title="Pro tips">
-          <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">{d.tips.map((t) => <li key={t}>{t}</li>)}</ul>
-        </Section>
-        <Section title="Avoid this">
-          <ul className="space-y-1 text-[13px] text-muted-foreground">{d.skip.map((t) => <li key={t} className="flex gap-2"><Ban className="mt-0.5 size-3.5 shrink-0 text-bad" />{t}</li>)}</ul>
-        </Section>
+        {tab === "stay" && (
+          <>
+            <Section title="Where to stay">
+              <div className="space-y-2">
+                {stayLinks(S, d).map(([l, site, h]) => <ExtLink key={l + site} href={h} sub={`Live prices on ${site}`}><Lbl text={l} className="mr-2 inline size-4 text-primary" /></ExtLink>)}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">Your plan budgets about {fmt(c.stay / c.nights)} per person per night for stay.</p>
+            </Section>
 
-        <Section title="Split with friends">
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <div className="flex items-center justify-between text-sm"><span>How many people?</span><div className="w-32"><Stepper label="people" value={S.travelers} min={1} max={20} onChange={(v) => set({ travelers: v })} /></div></div>
-            <div className="mt-3 flex justify-between border-t border-line pt-3 text-sm"><span>Each person pays</span><b className="tabular-nums">{fmt(c.total)}</b></div>
-            <div className="mt-1 flex justify-between text-sm"><span>Total trip cost</span><b className="tabular-nums">{fmt(c.total * S.travelers)}</b></div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button className="rounded-lg bg-whatsapp text-[#04321a] hover:bg-whatsapp/85" onClick={() => window.open(waUrl(text()), "_blank", "noopener")}><WhatsAppIcon /> Share on WhatsApp</Button>
-            <Button variant="outline" className="rounded-lg" onClick={async () => { try { await navigator.clipboard.writeText(text()); toast("Plan copied! Paste it anywhere"); } catch { toast("Couldn't copy. Select & copy manually"); } }}><Copy /> Copy plan &amp; link</Button>
-            <Button variant="outline" className="rounded-lg" onClick={() => onShareCard(d.id)}><ImageIcon /> Share card</Button>
-            <CompareBtn id={d.id} label className="h-9" />
-            <Button asChild variant="outline" className="rounded-lg"><Link href={`/guides/${d.id}`}><BookOpen /> Full guide</Link></Button>
-          </div>
-        </Section>
-        <p className="mt-6 text-xs text-muted-foreground">Fares marked LIVE are the cheapest round trip per adult found for that month; everything else is an estimate based on typical {new Date().getFullYear()} costs and distances. Always confirm prices before booking.</p>
+            <Section title="Must eat">
+              <DishCards d={d} />
+            </Section>
+
+            <Section title="Things to do & extras">
+              <div className="space-y-2">
+                {extrasLinks(d).map(([l, sub, h]) => <ExtLink key={l} href={h} sub={sub}><Lbl text={l} className="mr-2 inline size-4 text-primary" /></ExtLink>)}
+              </div>
+            </Section>
+          </>
+        )}
+
+        {tab === "share" && (
+          <>
+            <Section title="Split with friends">
+              <div className="rounded-xl border border-line bg-surface p-4">
+                <div className="flex items-center justify-between text-sm"><span>How many people?</span><div className="w-32"><Stepper label="people" value={S.travelers} min={1} max={20} onChange={(v) => set({ travelers: v })} /></div></div>
+                <div className="mt-3 flex justify-between border-t border-line pt-3 text-sm"><span>Each person pays</span><b className="tabular-nums">{fmt(c.total)}</b></div>
+                <div className="mt-1 flex justify-between text-sm"><span>Total trip cost</span><b className="tabular-nums">{fmt(c.total * S.travelers)}</b></div>
+              </div>
+            </Section>
+
+            <Section title="Send it">
+              <div className="flex flex-wrap gap-2">
+                <Button className="bg-whatsapp text-[#04321a] hover:bg-whatsapp/85" onClick={() => window.open(waUrl(text()), "_blank", "noopener")}><WhatsAppIcon /> Share on WhatsApp</Button>
+                <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(text()); toast("Plan copied! Paste it anywhere"); } catch { toast("Couldn't copy. Select & copy manually"); } }}><Copy /> Copy plan &amp; link</Button>
+                <Button variant="outline" onClick={() => onShareCard(d.id)}><ImageIcon /> Share card</Button>
+              </div>
+              <button type="button" onClick={() => pick("plan")} className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:border-primary/60">
+                <span className="min-w-0"><b className="block text-sm font-semibold">Link to your edited plan, calendar, reminder, PDF</b><span className="block text-xs text-muted-foreground">They live at the bottom of the Plan tab</span></span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </Section>
+
+            <Section title="Go further">
+              <div className="flex flex-wrap gap-2">
+                <CompareBtn id={d.id} label className="h-9" />
+                <Button asChild variant="outline"><Link href={`/guides/${d.id}`}><BookOpen /> Full {d.name} guide</Link></Button>
+              </div>
+            </Section>
+          </>
+        )}
       </div>
     </div>
   );
