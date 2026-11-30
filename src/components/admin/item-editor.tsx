@@ -14,6 +14,7 @@ import { BLANK, FIELDS, SECTION_NOTE, TAB, TAB_NOTE, fromForm, gaps, toForm, typ
 import { ListEditor } from "./list-editor";
 import { AnimatedTabs } from "@/components/animated-tabs";
 import { Switch } from "@/components/ui/switch";
+import { Dropdown } from "@/components/kit";
 import { PlaceFinder } from "./place-finder";
 import type { Prefill } from "./trending";
 import { Badge, ConfirmDialog, MonthStrip } from "./ui";
@@ -203,7 +204,7 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
       <div>
         <label htmlFor={id} className="mb-1.5 flex items-center text-xs font-medium text-muted-foreground">{f.label}{f.required && <span className="ml-0.5 text-bad">*</span>}{badge}</label>
         {f.type === "select" ? (
-          <select id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} className={input}>{f.opts!.map((o) => <option key={o} value={o}>{f.optLabels?.[o] ?? o}</option>)}</select>
+          <Dropdown label={f.label} value={String(v)} onChange={(x) => set(f.key, x)} options={f.opts!.map((o) => ({ v: o, label: f.optLabels?.[o] ?? o }))} triggerClassName="h-10 bg-surface-2" />
         ) : f.type === "nnumber" ? (
           <div className="flex items-center gap-3">
             <div className="relative flex-1">
