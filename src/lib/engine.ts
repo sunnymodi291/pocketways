@@ -405,8 +405,8 @@ export interface DayPlan {
   spend: number;
 }
 
-const SWEET_OR_DRINK = /tea|coffee|lassi|laddoo|bebinca|malpua|petha|jalebi|chikki|jam\b|chocolate|mithai|luqaimat|cr[êe]pes|pancake|honey|bakery|maggi|bhutta|vada pav|dabeli|chaat|sweet/i;
-const NONVEG = /fish|prawn|pork|pandi|lobster|crab|chicken|mutton|lamb|laal maas|biryani|kebab|shawarma|trout|omelette|\begg|pho\b|bun cha|machboos|mas huni|garudhiya|seafood|meat|kottu|balch[ãa]o|vindaloo|skyu|phagshapa|jadoh|dohneiiong/i;
+const SWEET_OR_DRINK = /tea|coffee|lassi|laddoo|bebinca|malpua|petha|jalebi|chikki|jam\b|chocolate|mithai|luqaimat|cr[êe]pes|pancake|honey|bakery|maggi|bhutta|vada pav|dabeli|chaat|sweet|chai|kahwa|payasam|unniyappam|halwa|kulfi|rasgulla|gulab|barfi|peda\b|kheer|ladoo|sandesh|mishti|cake|ice cream|juice|shake\b|smoothie|falooda|dessert|sticky rice|toddy/i;
+const NONVEG = /fish|prawn|pork|pandi|lobster|crab|chicken|mutton|lamb|laal maas|biryani|kebab|shawarma|trout|omelette|\begg|pho\b|bun cha|machboos|mas huni|garudhiya|seafood|meat|kottu|balch[ãa]o|vindaloo|skyu|phagshapa|jadoh|dohneiiong|beef|bacon|sausage|squid|shrimp|oyster|duck|steak|salmon|tuna|hilsa|ilish|mussel|clam|babi|rendang|satay|gosht|keema|rogan josh|gushtaba|wazwan|karimeen|nandu|kozhi/i;
 const EITHER = /momo|thukpa|thenthuk|tingmo|curry|rice & curry|thali|platter|set\b|dabeli/i;
 
 /** Classify the destination's signature food into veg / non-veg mains and snacks. */

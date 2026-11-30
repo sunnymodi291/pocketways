@@ -37,6 +37,9 @@ describe("dishType", () => {
   it.each([
     ["Goan fish thali", "nonveg"], ["Pork vindaloo", "nonveg"], ["Rajasthani thali", "veg"],
     ["Bebinca", "snack"], ["Momos & thukpa", "both"], ["Dal baati", "veg"],
+    ["Kahwa", "snack"], ["Palada payasam", "snack"], ["Masala chai", "snack"], ["Fresh fruit juice", "snack"], ["Mango sticky rice", "snack"],
+    ["Wazwan: rogan josh & gushtaba", "nonveg"], ["Kerala parotta & beef fry", "nonveg"], ["Babi guling", "nonveg"], ["Karimeen pollichathu", "nonveg"],
+    ["Egg coffee", "nonveg"], ["Steak and chips", "nonveg"], ["Garhwali thali", "veg"], ["Aloo bedai with sabzi", "veg"], ["Idli sambar", "veg"],
   ])("%s -> %s", (dish, want) => expect(dishType(dish)).toBe(want));
 });
 
