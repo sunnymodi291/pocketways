@@ -3,7 +3,7 @@
 import { useAccount } from "@/lib/use-account";
 import { SignInButton } from "./sign-in";
 import { UserMenu } from "./user-menu";
-import { ArrowUpRight, BookOpen, Heart, MapPin, Menu, Moon, PlaneTakeoff, Route, Sun, UserRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, PlaneTakeoff, Route, Sun, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -154,6 +154,10 @@ export function Header({ onHome, transparent }: { onHome?: () => void; transpare
           <Route className="size-4" />
           <span className="hidden md:inline">Multi-city</span>
         </Link>
+        <Link href="/long-weekends" className={cn(btn, "max-lg:hidden")}>
+          <CalendarRange className="size-4" />
+          <span>Long weekends</span>
+        </Link>
         <Link href="/guides" className={cn(btn, "max-sm:hidden")}>
           <BookOpen className="size-4" />
           <span className="hidden sm:inline">Guides</span>
@@ -198,6 +202,7 @@ export function Header({ onHome, transparent }: { onHome?: () => void; transpare
               {[
                 { icon: <Heart className="size-[18px]" />, label: "My trips", count: saved.length, onClick: () => openSaved() },
                 { icon: <Route className="size-[18px]" />, label: "Multi-city", href: "/multi-city" },
+                { icon: <CalendarRange className="size-[18px]" />, label: "Long weekends", href: "/long-weekends" },
                 { icon: <BookOpen className="size-[18px]" />, label: "Guides", href: "/guides" },
               ].map((it, i) => {
                 const row = "tw-rise flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors duration-200 hover:bg-surface-2 hover:text-primary";

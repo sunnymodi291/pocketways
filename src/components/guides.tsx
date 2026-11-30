@@ -180,6 +180,9 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
   const ev = evaluate(st, d);
   const o = originOf(from)!;
   const cheap = (n: number) => evaluate(guideState({ from, days: n, month: d.best[0], stay: "budget" }), d).cost.total;
+  const monthCosts = useMemo(() => Array.from({ length: 12 }, (_, i) => Math.round(evaluate(guideState({ from, days, month: i + 1, stay: "budget" }), d).cost.total)), [from, days, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const maxMonthCost = Math.max(...monthCosts);
+  const cheapestMonth = monthCosts.indexOf(Math.min(...monthCosts)) + 1;
   const tierCost = (t: (typeof TIERS)[number][0]) => evaluate(guideState({ from, days, month: d.best[0], stay: t }), d).cost.total;
   const plan = useMemo(() => itinerary(st, ev), [from, days, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [live, setLive] = useState<DayPlan[] | null>(null);
@@ -307,6 +310,25 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
           ) : null}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">Estimates based on typical prices, reviewed {DATA_UPDATED}. Live fares and room rates change daily: confirm before booking. <Link href="/terms" className="underline underline-offset-2 hover:text-primary">Details</Link></p>
+        {ev.mode && (
+          <>
+            <h3 className="mt-6 mb-2 text-sm font-semibold">Cost by month <span className="font-normal text-muted-foreground">({days} days, budget stay, per person)</span></h3>
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <div className="flex h-28 items-end gap-1.5" role="img" aria-label={`Trip cost by month. Cheapest is ${MONTHS[cheapestMonth - 1]} at ${fmt(monthCosts[cheapestMonth - 1])}.`}>
+                {monthCosts.map((v, i) => (
+                  <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${MONTHS[i]}: ${fmt(v)}`}>
+                    <div className={cn("w-full rounded-sm transition-colors", i + 1 === cheapestMonth ? "bg-good" : d.best.includes(i + 1) ? "bg-primary" : "bg-surface-2")} style={{ height: `${Math.max(12, (v / maxMonthCost) * 100)}%` }} />
+                    <span className="text-[10px] text-muted-foreground">{MONTHS[i].slice(0, 1)}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span><i className="mr-1 inline-block size-2 rounded-full bg-good align-middle" />Cheapest: <b className="text-foreground">{MONTHS[cheapestMonth - 1]}</b> ({fmt(monthCosts[cheapestMonth - 1])})</span>
+                <span><i className="mr-1 inline-block size-2 rounded-full bg-primary align-middle" />Best weather months</span>
+              </p>
+            </div>
+          </>
+        )}
         <h3 className="mt-6 mb-2 text-sm font-semibold">By travel style ({days} days, per person)</h3>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {TIERS.map(([t, label, sub]) => (

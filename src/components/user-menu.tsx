@@ -2,7 +2,7 @@
 
 import { signOut } from "next-auth/react";
 import { useAccount } from "@/lib/use-account";
-import { BookOpen, ChevronDown, Heart, LogOut, Route, Settings, Vote } from "lucide-react";
+import { BookOpen, CalendarRange, ChevronDown, Heart, LogOut, Route, Settings, Vote } from "lucide-react";
 import Link from "next/link";
 import { DropdownMenu } from "radix-ui";
 import { useTrip } from "@/lib/store";
@@ -72,6 +72,9 @@ export function UserMenu() {
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={item}>
             <Link href="/multi-city"><Route className="size-4 text-primary" /> Multi-city trips</Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={item}>
+            <Link href="/long-weekends"><CalendarRange className="size-4 text-primary" /> Long weekends</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={item}>
             <Link href="/guides"><BookOpen className="size-4 text-primary" /> Travel guides</Link>
