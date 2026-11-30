@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { PlaceCandidate, Suggestion } from "@/lib/place-suggest";
 import { cn } from "@/lib/utils";
 import { BLANK, FIELDS, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
+import { AnimatedTabs } from "@/components/animated-tabs";
 import { PlaceFinder } from "./place-finder";
 import type { Prefill } from "./trending";
 import { Badge, ConfirmDialog, MonthStrip } from "./ui";
@@ -198,6 +199,23 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
   const inTab = fields.filter((f) => f.group === tab);
   const sections = [...new Set(inTab.map((f) => f.section ?? ""))];
 
+  // what is on the current tab: its fields, and any error from the server
+  const body = (
+    <>
+        {sections.map((s) => (
+          <fieldset key={s || "main"} className="mb-6 last:mb-0">
+            {s && <legend className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{s}</legend>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {inTab.filter((f) => (f.section ?? "") === s).map((f) => (
+                <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi") && "sm:col-span-2", f.type === "bool" && "sm:col-span-1")}>{control(f)}</div>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
+    </>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* preview: how this shows up */}
@@ -235,30 +253,15 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
         )}
       </div>
 
-      {tabs.length > 1 && (
-        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line px-4">
-          {tabs.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}
-              className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors", t === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-              {t}{tried && tabMissing(t) && <span className="size-1.5 rounded-full bg-bad" aria-label="needs attention" />}
-            </button>
-          ))}
+      {tabs.length > 1 ? (
+        <AnimatedTabs tabs={tabs.map((x) => ({ id: x, label: x, alert: tried && tabMissing(x) }))} value={tab} onChange={setTab} label={`${WHAT[kind]} sections`} panelClassName="px-6 py-5">
+          {body}
+        </AnimatedTabs>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          {body}
         </div>
       )}
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        {sections.map((s) => (
-          <fieldset key={s || "main"} className="mb-6 last:mb-0">
-            {s && <legend className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{s}</legend>}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {inTab.filter((f) => (f.section ?? "") === s).map((f) => (
-                <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi") && "sm:col-span-2", f.type === "bool" && "sm:col-span-1")}>{control(f)}</div>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        {error && <p role="alert" className="mt-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
-      </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-6 py-3">
         <Button type="button" onClick={save} disabled={busy || (!isNew && !dirty)}>{busy ? <Loader2 className="animate-spin" /> : <Save />} {isNew ? "Add" : "Save changes"}</Button>
