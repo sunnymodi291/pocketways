@@ -8,6 +8,8 @@ export interface Origin {
   name: string;
   lat: number;
   lng: number;
+  /** nearest airport code, used for flight fares */
+  iata?: string;
 }
 
 export interface Vibe {
@@ -45,6 +47,8 @@ export interface Destination {
   rail: number | null;
   air: number | null;
   modes?: Mode[];
+  /** nearest airport code, used for flight fares */
+  iata?: string;
   rating: number;
   easy?: boolean;
   kids?: boolean;

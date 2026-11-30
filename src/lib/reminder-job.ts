@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { authUsers, reminders, userData } from "@/db/schema";
 import { sendEmail } from "./email";
-import { ensureDestinations } from "./destinations-server";
+import { ensureCatalog } from "./catalog-server";
 import { IATA, destOf, evaluate, guideState, itinerary, originOf, type DayPlan } from "./engine";
 import { getFare } from "./fares";
 import { addDaysStr, diffDays, todayIST } from "./reminder-dates";
@@ -25,7 +25,7 @@ export interface JobResult { checked: number; sent: number; removed: number; ski
 
 /** Sends the reminders that are due today. Safe to run more than once a day: nothing is sent twice. */
 export async function runReminders(): Promise<JobResult> {
-  await ensureDestinations();
+  await ensureCatalog();
   const db = await getDb();
   const out: JobResult = { checked: 0, sent: 0, removed: 0, skipped: [] };
   const today = todayIST();

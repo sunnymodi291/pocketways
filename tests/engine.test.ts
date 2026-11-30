@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ORIGINS } from "@/lib/cities";
-import { DESTINATIONS } from "@/lib/destinations-store";
+import { ORIGINS } from "@/lib/catalog-store";
+import { DESTINATIONS } from "@/lib/catalog-store";
 import { computeResults, defaultState, destOf, evaluate, itinerary, type TripState } from "@/lib/engine";
 
 const base = (over: Partial<TripState> = {}): TripState => ({
@@ -12,7 +12,7 @@ const total = (from: string, id: string, over: Partial<TripState> = {}) =>
 
 describe("data", () => {
   it("has the home cities and the test destinations", () => {
-    expect(ORIGINS.length).toBe(22);
+    expect(ORIGINS.length).toBe(4);
     expect(DESTINATIONS.length).toBe(4);
     expect(new Set(DESTINATIONS.map((d) => d.id)).size).toBe(4);
   });

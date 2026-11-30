@@ -13,11 +13,12 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, saved JSONB NOT NULL DEFAULT '[]', edits JSONB NOT NULL DEFAULT '{}', updated INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS shared_trips (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, days INTEGER NOT NULL, travelers INTEGER NOT NULL DEFAULT 2, stay TEXT NOT NULL DEFAULT 'budget', month INTEGER NOT NULL, plan JSONB, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS destinations (id TEXT PRIMARY KEY, position INTEGER NOT NULL DEFAULT 0, data JSONB NOT NULL, updated INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS catalog_items (kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, data JSONB NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (kind, id))",
   "CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, start_date TEXT, days INTEGER, month INTEGER, threshold INTEGER, created INTEGER NOT NULL, sent JSONB NOT NULL DEFAULT '{}')",
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.

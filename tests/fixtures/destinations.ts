@@ -1,8 +1,9 @@
-import type { Destination } from "@/lib/types";
+import type { Catalog } from "@/lib/catalog-store";
+import type { Destination, Origin, Vibe } from "@/lib/types";
 
 // A small, fixed set of destinations for the unit tests, so tests never depend on the live database content.
 // Goa (beach), Manali and Shimla (hills, close together for multi-city), and one international place.
-export const TEST_DESTINATIONS: Destination[] = [
+const RAW: Destination[] = [
   {
     "id": "goa",
     "name": "Goa",
@@ -280,3 +281,21 @@ export const TEST_DESTINATIONS: Destination[] = [
     "near": "Krabi or Pattaya"
   }
 ];
+
+const AIRPORT: Record<string, string> = { goa: "GOI", manali: "KUU", shimla: "SLV", thailand: "BKK" };
+export const TEST_DESTINATIONS: Destination[] = RAW.map((d) => ({ ...d, iata: AIRPORT[d.id] }));
+
+export const TEST_ORIGINS: Origin[] = [
+  { id: "delhi", name: "Delhi", lat: 28.6139, lng: 77.209, iata: "DEL" },
+  { id: "mumbai", name: "Mumbai", lat: 19.076, lng: 72.8777, iata: "BOM" },
+  { id: "bengaluru", name: "Bengaluru", lat: 12.9716, lng: 77.5946, iata: "BLR" },
+  { id: "chennai", name: "Chennai", lat: 13.0827, lng: 80.2707, iata: "MAA" },
+];
+
+export const TEST_VIBES: Vibe[] = [
+  { id: "beach", label: "Beach", icon: "🏖️" },
+  { id: "mountains", label: "Mountains", icon: "🏔️" },
+  { id: "heritage", label: "Heritage", icon: "🏰" },
+];
+
+export const TEST_CATALOG: Catalog = { destinations: TEST_DESTINATIONS, origins: TEST_ORIGINS, vibes: TEST_VIBES };

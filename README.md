@@ -44,7 +44,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 - Copy buttons confirm on the button itself ("Copied"), with no toast.
 - Clean address bar: it shows only the trip (`/#goa`). Your settings are remembered on the device, so refresh and Back still work.
 - Works offline: the app caches itself, and saved trips open from an offline page when there is no signal.
-- Destination content (costs, highlights, tips) lives in the database. Admins edit it at `/admin/destinations`, with checks before saving. There is no built-in copy: a fresh database starts empty, so add destinations in the admin page first. If the database cannot be reached, the app keeps the list it loaded last.
+- All content lives in the database: destinations (costs, highlights, tips), home cities and trip vibes. Admins edit it at `/admin/destinations`, with checks before saving. Reads are one batched query kept in a shared cache for 5 minutes, so pages almost never wait on the database. There is no built-in copy: a fresh database starts empty, so add destinations in the admin page first. If the database cannot be reached, the app keeps the list it loaded last.
 - Statically generated travel guides and "trips under ₹X from your city" pages for SEO.
 
 ## Tech stack
@@ -123,8 +123,9 @@ src/
   lib/
     engine.ts          pure trip engine: costs, travel modes, scoring, itinerary
     multicity.ts       multi-city legs, costs and combined plan
-    cities.ts          home cities and vibe filters
-    destinations-*.ts  destination list: store, database loader, schema
+    catalog-store.ts   live destinations, home cities, vibes and airport codes
+    catalog-server.ts  loads them from the database (one batched query, cached)
+    destination-schema.ts  checks for destinations, cities and vibes
     store.ts, edits.ts client state (trips, saved list, itinerary edits)
     export.ts, print.ts calendar, .ics and PDF output
 tests/                 unit tests (engine, itinerary, multi-city, exports)
@@ -133,7 +134,7 @@ public/                icons, manifest, borders
 
 ## How the numbers work
 
-Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited at `/admin/destinations`. The home cities and vibe filters are in `src/lib/cities.ts`. Review the content regularly.
+Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited at `/admin/destinations`. Home cities and vibes are in the `catalog_items` table, with the same admin page. Review the content regularly.
 
 ## Testing
 
@@ -141,7 +142,7 @@ Costs are estimates built from typical prices and distances, not quotes. Flights
 npm test
 ```
 
-Tests live in `tests/`, away from the source, and use a small fixed set of destinations from `tests/fixtures/destinations.ts` instead of the database. They cover the cost engine, itinerary generation for every destination and trip length, veg and non-veg meal rules, multi-city planning, share text and calendar files. If `vitest` complains about a missing `vite` package, install it with `npm install -D vite`.
+Tests live in `tests/`, away from the source, and use a small fixed catalog (4 destinations, 4 cities, 3 vibes) from `tests/fixtures/destinations.ts` instead of the database. They cover the cost engine, itinerary generation for every destination and trip length, veg and non-veg meal rules, multi-city planning, share text and calendar files. If `vitest` complains about a missing `vite` package, install it with `npm install -D vite`.
 
 ## Deploying to Vercel
 

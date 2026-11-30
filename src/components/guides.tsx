@@ -4,7 +4,7 @@ import { ArrowRight, Backpack, Ban, CalendarDays, Check, Compass, Lightbulb, Map
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DESTINATIONS } from "@/lib/destinations-store";
+import { DESTINATIONS } from "@/lib/catalog-store";
 import { MONTHS, computeResults, evaluate, fmt, guideState, hrsLabel, itinerary, originOf, weather, type DayPlan } from "@/lib/engine";
 import { iconByName } from "@/lib/icons";
 import { useTrip } from "@/lib/store";
@@ -227,7 +227,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
       <SectionNav items={nav} className="sticky top-[68px] z-10 -mx-4 mt-4 bg-background/90 px-4 py-2 backdrop-blur" />
 
       <div className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-[200px_160px_auto]">
-        <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Starting from</span><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions} triggerClassName="border-transparent bg-surface-2" /></label>
+        <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Starting from</span><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions()} triggerClassName="border-transparent bg-surface-2" /></label>
         <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Trip length</span><Dropdown label="Trip length" value={String(days)} onChange={(v) => setDays(Number(v))} options={[2, 3, 4, 5, 7, 10].map((n) => ({ v: String(n), label: `${n} days` }))} triggerClassName="border-transparent bg-surface-2" /></label>
         <Button asChild className="h-10 rounded-lg"><PlannerLink href={`/#from=${from}&days=${days}&trip=${d.id}`}>Plan this trip <ArrowRight /></PlannerLink></Button>
       </div>

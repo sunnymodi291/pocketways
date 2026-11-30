@@ -2,7 +2,7 @@ import {
   costsFor, evaluate, guideState, hav, hrsLabel, itinerary, originOf, pickMode, travelOptions,
   type DayPlan, type TravelOption, type TripState,
 } from "./engine";
-import { DESTINATIONS } from "./destinations-store";
+import { DESTINATIONS } from "./catalog-store";
 import type { Destination, Origin } from "./types";
 
 export interface Stop { id: string; days: number }

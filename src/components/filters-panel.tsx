@@ -3,7 +3,7 @@
 import { Bus, Car, Flag, Globe, Heart, Plane, TrainFront, User, Users, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
-import { VIBES, ORIGINS } from "@/lib/cities";
+import { VIBES, ORIGINS } from "@/lib/catalog-store";
 import { MONTHS, defaultState, fmt, fmtK, type TripState } from "@/lib/engine";
 import { useTrip } from "@/lib/store";
 import { Chip, Dropdown, Field, Num, Seg, Stepper, Toggle, VibeIcon } from "./kit";
@@ -26,7 +26,8 @@ export function monthOptions(now = new Date()) {
     return { v: String(m), label: `${MONTHS[m - 1]} ${y}${i === 0 ? " (this month)" : i === 1 ? " (next month)" : ""}` };
   });
 }
-export const originOptions = ORIGINS.map((o) => ({ v: o.id, label: o.name }));
+/** Read when rendering, because the home cities come from the database and load after startup. */
+export const originOptions = () => ORIGINS.map((o) => ({ v: o.id, label: o.name }));
 
 /** Slider position glides to the target (same easing as the counting number). */
 function useGlide(target: number, ms = 650) {
@@ -106,7 +107,7 @@ export function FiltersBody() {
   return (
     <div>
       <Field label="Starting from">
-        <Dropdown label="Starting from" value={S.from} onChange={(v) => set({ from: v })} options={originOptions} />
+        <Dropdown label="Starting from" value={S.from} onChange={(v) => set({ from: v })} options={originOptions()} />
       </Field>
       <BudgetControl />
       <div className="grid grid-cols-2 gap-3">

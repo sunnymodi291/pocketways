@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESTINATIONS } from "@/lib/destinations-store";
+import { DESTINATIONS } from "@/lib/catalog-store";
 import { dishType, evaluate, guideState, itinerary, destOf } from "@/lib/engine";
 import { buildIcs } from "@/lib/export";
 import { planText } from "@/lib/links";

@@ -238,7 +238,7 @@ export function AccountPage() {
 
                 <Section id="preferences" title="Preferences" desc="Defaults used when you plan a trip.">
                   <Row title="Starting city" desc="Where trips begin unless you change it in the planner.">
-                    <div className="w-full sm:w-52"><Dropdown label="Starting city" value={home} onChange={(v) => { setTrip({ from: v }); toast("Starting city updated"); }} options={originOptions} /></div>
+                    <div className="w-full sm:w-52"><Dropdown label="Starting city" value={home} onChange={(v) => { setTrip({ from: v }); toast("Starting city updated"); }} options={originOptions()} /></div>
                   </Row>
                 </Section>
 

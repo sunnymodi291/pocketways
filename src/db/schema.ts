@@ -142,3 +142,16 @@ export const destinations = pgTable("destinations", {
   data: jsonb("data").$type<Destination>().notNull(),
   updated: integer("updated").notNull(),
 });
+
+/** Home cities and trip vibes: `kind` is "origin" or "vibe". */
+export const catalogItems = pgTable(
+  "catalog_items",
+  {
+    kind: text("kind").notNull(),
+    id: text("id").notNull(),
+    position: integer("position").notNull().default(0),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+    updated: integer("updated").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.id] })],
+);

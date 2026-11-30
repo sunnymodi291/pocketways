@@ -98,7 +98,7 @@ export function LongWeekends() {
         <p className="mt-2 max-w-[60ch] text-muted-foreground">The next holiday breaks, including ones where a single day off gives you four. Each shows the trips that fit from your city and budget.</p>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-[220px_200px]">
-          <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Starting from</span><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions} /></label>
+          <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Starting from</span><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions()} /></label>
           <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Budget per person</span>
             <Dropdown label="Budget per person" value={String(budget)} onChange={(v) => setBudget(Number(v))} options={BUDGETS.map((b) => ({ v: String(b), label: fmt(b) }))} />
           </label>

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DESTINATIONS } from "@/lib/destinations-store";
+import { DESTINATIONS } from "@/lib/catalog-store";
 import { MONTHS, fmt, hrsLabel, originOf, defaultState, guideState, type TripState } from "@/lib/engine";
 import { iconByName } from "@/lib/icons";
 import { waUrl } from "@/lib/links";
@@ -125,7 +125,7 @@ export function MultiCityPlanner() {
           <div className="min-w-0">
             <Card>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label><Label>Starting from</Label><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions} triggerClassName="border-transparent bg-surface-2" /></label>
+                <label><Label>Starting from</Label><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions()} triggerClassName="border-transparent bg-surface-2" /></label>
                 <label><Label>Month</Label><Dropdown label="Month" value={String(month)} onChange={(v) => setMonth(Number(v))} options={MONTHS.map((m, i) => ({ v: String(i + 1), label: m }))} triggerClassName="border-transparent bg-surface-2" /></label>
                 <div><Label>Travellers</Label><Stepper label="travellers" value={travelers} min={1} max={20} onChange={setTravelers} /></div>
                 <div><Label>Stay style</Label>

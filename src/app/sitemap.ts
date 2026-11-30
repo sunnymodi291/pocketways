@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 import { UNDER_AMOUNTS, UNDER_CITIES } from "@/lib/guide-config";
-import { ensureDestinations } from "@/lib/destinations-server";
+import { ensureCatalog } from "@/lib/catalog-server";
 
 const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const destinations = await ensureDestinations();
+  const { destinations } = await ensureCatalog();
   return [
     { url: base, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/guides`, changeFrequency: "weekly", priority: 0.8 },

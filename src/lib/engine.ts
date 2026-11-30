@@ -1,5 +1,4 @@
-import { ORIGINS } from "./cities";
-import { DESTINATIONS } from "./destinations-store";
+import { DESTINATIONS, IATA, ORIGINS } from "./catalog-store";
 import type { Destination, Group, Mode, Origin, Tier } from "./types";
 export type { Mode };
 
@@ -108,19 +107,7 @@ export function bearing(a: [number, number], b: [number, number]) {
 }
 
 // ---------- fares ----------
-export const IATA: Record<string, string> = {
-  delhi: "DEL", mumbai: "BOM", bengaluru: "BLR", chennai: "MAA", kolkata: "CCU", hyderabad: "HYD",
-  pune: "PNQ", ahmedabad: "AMD", jaipur: "JAI", chandigarh: "IXC", lucknow: "LKO", kochi: "COK",
-  indore: "IDR", bhopal: "BHO", patna: "PAT", guwahati: "GAU", nagpur: "NAG", bhubaneswar: "BBI",
-  surat: "STV", coimbatore: "CJB", dehradun: "DED", vizag: "VTZ",
-  goa: "GOI", manali: "KUU", rishikesh: "DED", udaipur: "UDR", jaisalmer: "JSA", kasol: "KUU",
-  shimla: "SLV", mussoorie: "DED", ladakh: "IXL", varanasi: "VNS", amritsar: "ATQ", agra: "AGR",
-  darjeeling: "IXB", gangtok: "IXB", meghalaya: "GAU", andaman: "IXZ", munnar: "COK", alleppey: "COK",
-  varkala: "TRV", pondicherry: "MAA", ooty: "CJB", coorg: "IXE", gokarna: "GOI", hampi: "HBX",
-  lonavala: "PNQ", kutch: "BHJ", ranthambore: "JAI", corbett: "PGH", mcleodganj: "DHM", auli: "DED",
-  kashmir: "SXR", thailand: "BKK", dubai: "DXB", vietnam: "HAN", bali: "DPS", nepal: "KTM",
-  srilanka: "CMB", maldives: "MLE", singapore: "SIN",
-};
+export { IATA };
 export const LAST_KM: Record<string, number> = { gangtok: 125, coorg: 140 };
 
 export interface LiveFare {

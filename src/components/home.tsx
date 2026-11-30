@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { VIBES } from "@/lib/cities";
+import { VIBES } from "@/lib/catalog-store";
 import {
   MONTHS,
   fmt,
@@ -150,7 +150,7 @@ export const Hero = forwardRef<
             label="From"
             value={S.from}
             onChange={(v) => set({ from: v })}
-            options={originOptions}
+            options={originOptions()}
             triggerClassName={sbTrigger}
           />
         </SbField>

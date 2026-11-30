@@ -1,5 +1,5 @@
-import { setDestinations } from "@/lib/destinations-store";
-import { TEST_DESTINATIONS } from "./fixtures/destinations";
+import { setCatalog } from "@/lib/catalog-store";
+import { TEST_CATALOG } from "./fixtures/destinations";
 
-// every test file starts with the same small, fixed list of destinations
-setDestinations(TEST_DESTINATIONS);
+// every test file starts with the same small, fixed catalog: a few destinations, home cities and vibes
+setCatalog(TEST_CATALOG);
