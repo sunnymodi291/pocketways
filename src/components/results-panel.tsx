@@ -290,6 +290,8 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
             style={{ width: Math.max(0, ind.width - 16), transform: `translateX(${ind.left + 8}px)` }} />
         )}
       </div>
+      {/* the content slides in sideways: clip that so the panel never shows a horizontal scrollbar */}
+      <div className="scroll-mt-[104px] overflow-x-clip">
       <div key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tw-slide scroll-mt-[104px] px-5 pt-1 pb-8" style={{ "--dx": `${dir.current * 18}px` } as React.CSSProperties}>
         {tab === "overview" && (
           <>
@@ -441,6 +443,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
             </Section>
           </>
         )}
+      </div>
       </div>
     </div>
   );
