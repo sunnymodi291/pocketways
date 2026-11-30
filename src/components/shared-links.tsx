@@ -1,24 +1,28 @@
 "use client";
 
-import { Copy, ExternalLink, Trash2 } from "lucide-react";
+import { copyText, useCopied } from "@/lib/use-copied";
+import { Check, Copy, ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { destOf, originOf } from "@/lib/engine";
+import { cn } from "@/lib/utils";
 
 interface Share { id: string; destId: string; from: string; days: number; created: number }
 
 /** The signed-in user's public trip links, with copy and delete. */
 export function SharedLinks() {
   const [list, setList] = useState<Share[] | null>(null);
+  const [copied, flashCopied] = useCopied<string>();
   const load = useCallback(() => {
     fetch("/api/trips/share").then((r) => (r.ok ? r.json() : { shares: [] })).then((d) => setList(d.shares ?? [])).catch(() => setList([]));
   }, []);
   useEffect(load, [load]);
 
   const copy = async (id: string) => {
-    try { await navigator.clipboard.writeText(`${location.origin}/t/${id}`); toast("Link copied"); } catch { toast("Couldn't copy. Open the link and copy it from the address bar"); }
+    if (await copyText(`${location.origin}/t/${id}`)) flashCopied(id);
+    else toast("Couldn't copy. Open the link and copy it from the address bar");
   };
   const remove = async (id: string) => {
     const r = await fetch(`/api/trips/share?id=${id}`, { method: "DELETE" });
@@ -39,7 +43,7 @@ export function SharedLinks() {
           </div>
           <div className="flex items-center gap-1">
             <Link href={`/t/${s.id}`} target="_blank" aria-label="Open link" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-primary"><ExternalLink className="size-4" /></Link>
-            <button type="button" onClick={() => copy(s.id)} aria-label="Copy link" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-primary"><Copy className="size-4" /></button>
+            <button type="button" onClick={() => copy(s.id)} aria-label={copied === s.id ? "Copied" : "Copy link"} title={copied === s.id ? "Copied" : "Copy link"} className={cn("grid size-8 place-items-center rounded-md hover:bg-surface-2", copied === s.id ? "text-good" : "text-muted-foreground hover:text-primary")}>{copied === s.id ? <Check className="size-4" /> : <Copy className="size-4" />}</button>
             <button type="button" onClick={() => remove(s.id)} aria-label="Delete link" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-bad"><Trash2 className="size-4" /></button>
           </div>
         </li>

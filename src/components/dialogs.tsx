@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeftRight, Copy, Download, Heart, Share2, Star, Users, X, CircleAlert } from "lucide-react";
+import { useCopied } from "@/lib/use-copied";
+import { ArrowLeftRight, Check, Copy, Download, Heart, Share2, Star, Users, X, CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { DestIcon, Tag } from "./kit";
 
 /* ------------------------------------------------------------ share card */
 export function ShareCardDialog({ input, onClose }: { input: CardInput | null; onClose: () => void }) {
+  const [imgCopied, flashImg] = useCopied();
   const holder = useRef<HTMLDivElement>(null);
   const cvRef = useRef<HTMLCanvasElement | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -67,7 +69,7 @@ export function ShareCardDialog({ input, onClose }: { input: CardInput | null; o
         navigator.share({ files: [file], title: "Pocketways", text: input?.kind === "trip" ? `${name} on Pocketways` : "My Pocketways shortlist", url: location.origin }).catch(() => {});
       else toast("Image sharing isn't available in this browser. Use Download.");
     } else if (navigator.clipboard && typeof ClipboardItem !== "undefined") {
-      navigator.clipboard.write([new ClipboardItem({ "image/png": b })]).then(() => toast("Image copied")).catch(() => toast("Couldn't copy the image"));
+      navigator.clipboard.write([new ClipboardItem({ "image/png": b })]).then(() => flashImg()).catch(() => toast("Couldn't copy the image"));
     } else toast("Copying images isn't available here. Use Download.");
   };
 
@@ -87,7 +89,7 @@ export function ShareCardDialog({ input, onClose }: { input: CardInput | null; o
           <DialogFooter className="flex-row flex-wrap gap-2 border-t border-line px-3.5 pt-3 pb-3.5 sm:justify-start">
             <Button onClick={() => act("download")}><Download /> Download image</Button>
             <Button variant="outline" onClick={() => act("share")}><Share2 /> Share</Button>
-            <Button variant="outline" onClick={() => act("copy")}><Copy /> Copy image</Button>
+            <Button variant="outline" onClick={() => act("copy")}>{imgCopied ? <Check /> : <Copy />} {imgCopied ? "Copied" : "Copy image"}</Button>
           </DialogFooter>
         )}
       </DialogContent>

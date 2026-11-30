@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText, useCopied } from "@/lib/use-copied";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, ChevronDown, CircleAlert, Clock, Flag, Link2, Loader2, Pencil, Trash2, Trophy, Users } from "lucide-react";
 import Link from "next/link";
@@ -101,6 +102,7 @@ export function PollSkeleton() {
 }
 
 export function PollView({ id }: { id: string }) {
+  const [linkCopied, flashLink] = useCopied();
   const qc = useQueryClient();
   const router = useRouter();
   const [voter, setVoter] = useState("");
@@ -375,7 +377,7 @@ export function PollView({ id }: { id: string }) {
             <section aria-label="Invite friends" className="tw-fade">
               <div className="flex flex-wrap gap-2">
                 <Button className="flex-1 rounded-lg bg-whatsapp text-[#04321a] hover:bg-whatsapp/85" onClick={() => window.open(waUrl(`Where should we go? Vote for the trips you like ⬇\n${data.options.slice(0, 5).map((o, i) => `${i + 1}. ${destOf(o.id)?.name} (${o.days} days)`).join("\n")}\n\n${url}`), "_blank", "noopener")}><WhatsAppIcon /> Invite on WhatsApp</Button>
-                <Button variant="outline" className="rounded-lg" onClick={() => navigator.clipboard.writeText(url).then(() => toast("Poll link copied")).catch(() => toast("Couldn't copy"))}><Link2 /> Copy link</Button>
+                <Button variant="outline" className="rounded-lg" onClick={async () => { if (await copyText(url)) flashLink(); else toast("Couldn't copy"); }}>{linkCopied ? <Check /> : <Link2 />} {linkCopied ? "Copied" : "Copy link"}</Button>
               </div>
             </section>
             )}

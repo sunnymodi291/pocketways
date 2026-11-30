@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText, useCopied } from "@/lib/use-copied";
 import { ArrowDown, ArrowUp, Check, Copy, MapPin, Plus, Route, Shuffle, Trash2, TriangleAlert, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -51,6 +52,7 @@ function LegRow({ leg, last }: { leg: Leg; last?: boolean }) {
 }
 
 export function MultiCityPlanner() {
+  const [planCopied, flashPlan] = useCopied();
   const [from, setFrom] = useState("delhi");
   const [month, setMonth] = useState(((new Date().getMonth() + 1) % 12) + 1);
   const [stay, setStay] = useState<Tier>("budget");
@@ -233,7 +235,7 @@ export function MultiCityPlanner() {
                 ))}
                 <div className="flex flex-wrap gap-2">
                   <Button className="rounded-lg bg-whatsapp text-[#04321a] hover:bg-whatsapp/85" onClick={() => window.open(waUrl(text()), "_blank", "noopener")}><WhatsAppIcon /> WhatsApp</Button>
-                  <Button variant="outline" className="rounded-lg" onClick={async () => { try { await navigator.clipboard.writeText(text()); toast("Plan copied!"); } catch { toast("Couldn't copy. Select and copy manually"); } }}><Copy /> Copy</Button>
+                  <Button variant="outline" className="rounded-lg" onClick={async () => { if (await copyText(text())) flashPlan(); else toast("Couldn't copy. Select and copy manually"); }}>{planCopied ? <Check /> : <Copy />} {planCopied ? "Copied" : "Copy"}</Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground">Estimates from typical prices and distances. Legs use the best-value mode for the distance. Confirm fares before booking.</p>
               </Card>

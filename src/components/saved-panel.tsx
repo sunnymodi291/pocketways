@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeftRight, Heart, ImageIcon, Link2, Trash2, Users } from "lucide-react";
+import { copyText, useCopied } from "@/lib/use-copied";
+import { ArrowLeftRight, Check, Heart, ImageIcon, Link2, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export function SavedPanel({
   onCard: (items: SavedTrip[]) => void;
   onCompare: (items: SavedTrip[]) => void;
 }) {
+  const [linkCopied, flashLink] = useCopied();
   const open = useTrip((s) => s.savedOpen);
   const shared = useTrip((s) => s.sharedList);
   const saved = useTrip((s) => s.saved);
@@ -117,7 +119,7 @@ export function SavedPanel({
             ) : (
               <>
                 <Button className="rounded-lg bg-whatsapp text-[#04321a] hover:bg-whatsapp/85" onClick={() => window.open(waUrl(shareText()), "_blank", "noopener")}><WhatsAppIcon /> Share on WhatsApp</Button>
-                <Button variant="outline" className="rounded-lg" onClick={() => navigator.clipboard.writeText(url()).then(() => toast("Link copied")).catch(() => toast("Couldn't copy the link"))}><Link2 /> Copy link</Button>
+                <Button variant="outline" className="rounded-lg" onClick={async () => { if (await copyText(url())) flashLink(); else toast("Couldn't copy the link"); }}>{linkCopied ? <Check /> : <Link2 />} {linkCopied ? "Copied" : "Copy link"}</Button>
                 <Button variant="outline" className="rounded-lg" onClick={() => { close(); onCard(items); }}><ImageIcon /> Share card</Button>
                 <Button variant="outline" className="rounded-lg" onClick={compare}><ArrowLeftRight /> Compare</Button>
                 <Button variant="outline" className="rounded-lg" onClick={() => gate(POLL_WHY, () => openPollDraft(items))}><Users /> Plan with friends</Button>

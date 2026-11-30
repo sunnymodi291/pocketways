@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText, useCopied } from "@/lib/use-copied";
 import {
   ArrowLeft, ArrowLeftRight, BookOpen, Ban, Check, Copy, Dices, ExternalLink, Heart, Image as ImageIcon, Info,
   Minus, Plane, Plus, Star, TriangleAlert,
@@ -179,6 +180,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void }) {
+  const [planCopied, flashPlan] = useCopied();
   const id = useTrip((s) => s.selectedId)!;
   const S = useTrip((s) => s.S);
   const set = useTrip((s) => s.set);
@@ -438,7 +440,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
             <Section title="Send it">
               <div className="flex flex-wrap gap-2">
                 <Button className="bg-whatsapp text-[#04321a] hover:bg-whatsapp/85" onClick={() => window.open(waUrl(text()), "_blank", "noopener")}><WhatsAppIcon /> Share on WhatsApp</Button>
-                <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(text()); toast("Plan copied! Paste it anywhere"); } catch { toast("Couldn't copy. Select & copy manually"); } }}><Copy /> Copy plan &amp; link</Button>
+                <Button variant="outline" onClick={async () => { if (await copyText(text())) flashPlan(); else toast("Couldn't copy. Select & copy manually"); }}>{planCopied ? <Check /> : <Copy />} {planCopied ? "Copied" : "Copy plan & link"}</Button>
                 <Button variant="outline" onClick={() => onShareCard(d.id)}><ImageIcon /> Share card</Button>
               </div>
               <button type="button" onClick={() => pick("plan")} className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:border-primary/60">
