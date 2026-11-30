@@ -3,11 +3,12 @@ import { and, eq } from "drizzle-orm";
 import NextAuth, { type DefaultSession } from "next-auth";
 import Google from "next-auth/providers/google";
 import { getDb } from "@/db";
+import { isAdminEmail } from "@/lib/admin-emails";
 import { authAccounts, authSessions, authUsers, authVerificationTokens } from "@/db/schema";
 
 declare module "next-auth" {
   interface Session {
-    user: { id: string; createdAt?: string } & DefaultSession["user"];
+    user: { id: string; createdAt?: string; /** only ever about the signed-in person themselves */ isAdmin?: boolean } & DefaultSession["user"];
   }
 }
 
@@ -31,6 +32,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
     callbacks: {
       session({ session, user }) {
         session.user.id = user.id;
+        if (isAdminEmail(user.email)) session.user.isAdmin = true; // a yes for this person only, never the list of admins
         const created = (user as { createdAt?: Date }).createdAt;
         if (created) session.user.createdAt = new Date(created).toISOString();
         return session;

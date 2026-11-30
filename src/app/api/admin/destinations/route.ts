@@ -20,7 +20,7 @@ const kindOf = (req: Request): Kind | null => {
 
 /** Everything in the catalog, as stored. */
 export async function GET() {
-  if (!(await isAdmin())) return fail(403, "admins only");
+  if (!(await isAdmin())) return fail(404, "not found");
   try {
     return ok(await loadCatalogFresh());
   } catch (e) { return failDb(e); }
@@ -28,7 +28,7 @@ export async function GET() {
 
 /** Create or replace one item (?kind=destination|origin|vibe). The body is the item itself. */
 export async function PUT(req: Request) {
-  if (!(await isAdmin())) return fail(403, "admins only");
+  if (!(await isAdmin())) return fail(404, "not found");
   const kind = kindOf(req);
   if (!kind) return fail(400, "bad kind");
   let body: unknown;
@@ -67,7 +67,7 @@ export async function PUT(req: Request) {
 
 /** ?kind=...&id=goa removes one item. */
 export async function DELETE(req: Request) {
-  if (!(await isAdmin())) return fail(403, "admins only");
+  if (!(await isAdmin())) return fail(404, "not found");
   const kind = kindOf(req);
   if (!kind) return fail(400, "bad kind");
   const id = new URL(req.url).searchParams.get("id") ?? "";

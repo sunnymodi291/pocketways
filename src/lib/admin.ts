@@ -1,11 +1,13 @@
 import { auth } from "@/auth";
+import { isAdminEmail } from "./admin-emails";
 
-/** Admins are the emails listed in ADMIN_EMAILS (comma separated). It is set in Vercel or .env, never committed. */
-export const adminEmails = () =>
-  (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-
-/** True when the signed-in user is an admin. */
+/** True when the signed-in user is an admin. For pages and API routes. */
 export async function isAdmin() {
-  const email = (await auth())?.user?.email?.toLowerCase();
-  return !!email && adminEmails().includes(email);
+  return isAdminEmail((await auth())?.user?.email);
+}
+
+/** The signed-in admin's user id, or null for everyone else. */
+export async function adminId() {
+  const s = await auth();
+  return isAdminEmail(s?.user?.email) ? (s?.user?.id ?? null) : null;
 }

@@ -2,11 +2,11 @@
  *  - Pages: network first, falling back to the last copy, then to /offline.html (your saved trips).
  *  - Static files (/_next/static, icons): cache first, they never change under the same URL.
  *  - Everything else on this site: stale while revalidate.
- *  - Never cached: /api, sign-in, account and poll pages (private or always fresh).
+ *  - Never cached: /api, sign-in, account, admin and poll pages (private or always fresh).
  */
-const VERSION = "pw-v1";
+const VERSION = "pw-v2";
 const OFFLINE_URL = "/offline.html";
-const SKIP = [/^\/api\//, /^\/signin/, /^\/account/, /^\/poll\//, /^\/sw\.js$/];
+const SKIP = [/^\/api\//, /^\/signin/, /^\/account/, /^\/admin/, /^\/poll\//, /^\/sw\.js$/];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll([OFFLINE_URL, "/icons/icon-192.png"])).then(() => self.skipWaiting()));

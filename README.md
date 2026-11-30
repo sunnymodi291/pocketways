@@ -44,7 +44,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 - Copy buttons confirm on the button itself ("Copied"), with no toast.
 - Clean address bar: it shows only the trip (`/#goa`). Your settings are remembered on the device, so refresh and Back still work.
 - Works offline: the app caches itself, and saved trips open from an offline page when there is no signal.
-- All content lives in the database: destinations (costs, highlights, tips), home cities and trip vibes. Admins edit it at `/admin/destinations`, with checks before saving. Reads are one batched query kept in a shared cache for 5 minutes, so pages almost never wait on the database. There is no built-in copy: a fresh database starts empty, so add destinations in the admin page first. If the database cannot be reached, the app keeps the list it loaded last.
+- All content lives in the database: destinations (costs, highlights, tips), home cities and trip vibes. Admins manage it in the dashboard at `/admin`: edit, add and delete destinations, home cities and vibes with a form (or raw JSON), and look at or delete users, polls, share links and reminders, so nobody has to open the database. Saves are checked before they are stored. Reads are one batched query kept in a shared cache for 5 minutes, so pages almost never wait on the database. There is no built-in copy: a fresh database starts empty, so add destinations in the admin dashboard first. If the database cannot be reached, the app keeps the list it loaded last.
 - Statically generated travel guides and "trips under ₹X from your city" pages for SEO.
 
 ## Tech stack
@@ -82,7 +82,7 @@ The app runs with just the defaults. Each service below is optional and switches
 | `DATABASE_URL` | Polls, synced trips | Neon connection string. Tables are created on first use. |
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Sign-in, calendar, account sync | `AUTH_SECRET` is a random string (`npx auth secret`). The Google values come from Google Cloud. |
 | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Email reminders | From [Brevo](https://www.brevo.com): an API key and a verified sender address. Without them, reminders are saved but no email is sent. |
-| `ADMIN_EMAILS` | Editing destinations | Comma-separated Google emails allowed to open `/admin/destinations`. Set it in Vercel, never in the repo. |
+| `ADMIN_EMAILS` | Admin dashboard | Comma-separated Google emails allowed to open `/admin`. Read on the server only and never sent to the browser. Set it in Vercel, never in the repo. Admins get an "Admin dashboard" item in their account menu; everyone else gets a normal "page not found". |
 | `CRON_SECRET` | Daily reminder job | Any long random string. Vercel Cron sends it, so only Vercel can run the job. |
 | `UNSPLASH_ACCESS_KEY` | Destination photos | Server-side only. Responses are cached for a week. |
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Live flight fares | Without a token, fares are estimates. |
@@ -134,7 +134,7 @@ public/                icons, manifest, borders
 
 ## How the numbers work
 
-Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited at `/admin/destinations`. Home cities and vibes are in the `catalog_items` table, with the same admin page. Review the content regularly.
+Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited at `/admin/destinations`. Home cities and vibes are in the `catalog_items` table, with the same dashboard. Review the content regularly.
 
 ## Testing
 
