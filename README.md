@@ -44,6 +44,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 - Copy buttons confirm on the button itself ("Copied"), with no toast.
 - Clean address bar: it shows only the trip (`/#goa`). Your settings are remembered on the device, so refresh and Back still work.
 - Works offline: the app caches itself, and saved trips open from an offline page when there is no signal.
+- Destination content (costs, highlights, tips) lives in the database. Admins edit it at `/admin/destinations`, with checks before saving. The built-in list seeds an empty database and is the fallback if the database is unreachable.
 - Statically generated travel guides and "trips under ₹X from your city" pages for SEO.
 
 ## Tech stack
@@ -81,6 +82,7 @@ The app runs with just the defaults. Each service below is optional and switches
 | `DATABASE_URL` | Polls, synced trips | Neon connection string. Tables are created on first use. |
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Sign-in, calendar, account sync | `AUTH_SECRET` is a random string (`npx auth secret`). The Google values come from Google Cloud. |
 | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Email reminders | From [Brevo](https://www.brevo.com): an API key and a verified sender address. Without them, reminders are saved but no email is sent. |
+| `ADMIN_EMAILS` | Editing destinations | Comma-separated Google emails allowed to open `/admin/destinations`. Set it in Vercel, never in the repo. |
 | `CRON_SECRET` | Daily reminder job | Any long random string. Vercel Cron sends it, so only Vercel can run the job. |
 | `UNSPLASH_ACCESS_KEY` | Destination photos | Server-side only. Responses are cached for a week. |
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Live flight fares | Without a token, fares are estimates. |
@@ -130,7 +132,7 @@ public/                icons, manifest, borders
 
 ## How the numbers work
 
-Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) lives in `src/lib/data.ts` and should be reviewed regularly.
+Costs are estimates built from typical prices and distances, not quotes. Flights use live fares when available, and everything else comes from per-destination daily costs, a stay-tier multiplier and a season factor. The engine in `src/lib/engine.ts` is pure and unit-tested. Destination content (highlights, dishes, tips, costs) is stored in the `destinations` table and edited at `/admin/destinations`. `src/lib/data.ts` holds the built-in list that seeds it. Review the content regularly.
 
 ## Testing
 
@@ -157,7 +159,6 @@ One radius scale (containers 20px, cards 14px, controls 10px, pills full), seman
 - Price alerts on WhatsApp
 - Live hotel and bus prices
 - Hindi and other regional languages
-- Move destination data to a database or CMS
 
 ## Notes
 

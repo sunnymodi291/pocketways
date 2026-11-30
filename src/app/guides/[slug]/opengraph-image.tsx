@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { ensureDestinations } from "@/lib/destinations-server";
 import { destOf, fmt, originOf } from "@/lib/engine";
 
 export const alt = "Pocketways travel guide";
@@ -7,6 +8,7 @@ export const contentType = "image/png";
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await ensureDestinations();
   const d = destOf(slug);
   const m = /^under-(\d+)-from-([a-z]+)$/.exec(slug);
   const o = m ? originOf(m[2]) : null;

@@ -1,5 +1,6 @@
 import { boolean, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { DayPlan } from "@/lib/engine";
+import type { Destination } from "@/lib/types";
 
 export interface PollOption {
   id: string;
@@ -131,4 +132,13 @@ export const reminders = pgTable("reminders", {
   created: integer("created").notNull(),
   /** what has already been emailed, so nothing is sent twice */
   sent: jsonb("sent").$type<Record<string, string>>().notNull().default({}),
+});
+
+/** Destination content (costs, highlights, tips). Seeded from the built-in list the first time the table is empty. */
+export const destinations = pgTable("destinations", {
+  id: text("id").primaryKey(),
+  /** order in lists and the sitemap */
+  position: integer("position").notNull().default(0),
+  data: jsonb("data").$type<Destination>().notNull(),
+  updated: integer("updated").notNull(),
 });

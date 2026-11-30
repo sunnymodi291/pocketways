@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sharedTrips } from "@/db/schema";
+import { ensureDestinations } from "@/lib/destinations-server";
 import { destOf, evaluate, guideState, itinerary, originOf, type DayPlan } from "@/lib/engine";
 
 export const SHARE_ID = /^[a-f0-9]{8}$/;
@@ -25,6 +26,7 @@ export interface SharedTripData {
 /** Loads a shared trip and works out its costs and itinerary on the server. Null when it does not exist. */
 export async function loadSharedTrip(id: string): Promise<SharedTripData | null> {
   if (!SHARE_ID.test(id)) return null;
+  await ensureDestinations();
   let row;
   try {
     const db = await getDb();

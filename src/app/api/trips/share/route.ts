@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { DbNotConfigured, getDb } from "@/db";
 import { rateLimits, sharedTrips } from "@/db/schema";
+import { ensureDestinations } from "@/lib/destinations-server";
 import { destOf, originOf } from "@/lib/engine";
 import { fail, ok } from "@/lib/http";
 
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }
   if (!parsed.success) return fail(400, "bad data");
   const b = parsed.data;
+  await ensureDestinations();
   if (!destOf(b.destId) || !originOf(b.from)) return fail(400, "unknown destination or city");
   if (b.plan && b.plan.length !== b.days) return fail(400, "plan does not match the trip length");
 

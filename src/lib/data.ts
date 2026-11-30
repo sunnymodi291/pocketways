@@ -46,7 +46,8 @@ export const VIBES: Vibe[] = [
   { id: "desert", label: "Desert", icon: "🐪" },
 ];
 
-export const DESTINATIONS: Destination[] = [
+/** The built-in destinations. They seed the database the first time it is empty, and are used when the database is not reachable. */
+export const SEED_DESTINATIONS: Destination[] = [
   {
     id: "goa",
     name: "Goa",
@@ -1799,3 +1800,12 @@ export const DESTINATIONS: Destination[] = [
     near: "Malaysia (Johor, 1 h)",
   },
 ];
+
+/**
+ * The destinations the app uses right now. This one array is shared by everything that reads it, and the app swaps
+ * its contents for the database list (see `setDestinations`), so every `DESTINATIONS.find(...)` sees live data.
+ */
+export const DESTINATIONS: Destination[] = [...SEED_DESTINATIONS];
+export function setDestinations(list: Destination[]) {
+  if (list.length) DESTINATIONS.splice(0, DESTINATIONS.length, ...list);
+}

@@ -2,23 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GuideDetail, UnderList } from "@/components/guides";
 import { UNDER_AMOUNTS, UNDER_CITIES } from "@/lib/guide-config";
-import { DESTINATIONS } from "@/lib/data";
+import { ensureDestinations } from "@/lib/destinations-server";
 import { destOf, fmt, originOf } from "@/lib/engine";
 
-export const dynamicParams = false;
+export const dynamicParams = true; // a destination added in the admin page gets its guide on first visit
 export const revalidate = 86400; // "this month" figures refresh daily
 
 const UNDER = /^under-(\d+)-from-([a-z]+)$/;
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return [
-    ...DESTINATIONS.map((d) => ({ slug: d.id })),
+    ...(await ensureDestinations()).map((d) => ({ slug: d.id })),
     ...UNDER_CITIES.flatMap((c) => UNDER_AMOUNTS.map((a) => ({ slug: `under-${a}-from-${c}` }))),
   ];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  await ensureDestinations();
   const d = destOf(slug);
   if (d) {
     const title = `${d.name} travel guide`;
@@ -33,6 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await ensureDestinations();
   const d = destOf(slug);
   if (d) {
     const jsonLd = [
