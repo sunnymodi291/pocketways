@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Backpack, Ban, Bed, HelpCircle, CalendarDays, Check, Compass, Lightbulb, MapPin, Plane, Route, Search, Star, Utensils, Wallet } from "lucide-react";
+import { ArrowRight, Backpack, Ban, CalendarDays, Check, Compass, Lightbulb, MapPin, Plane, Route, Search, Star, Utensils, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,6 @@ import { SiteFooter } from "./site-footer";
 import { DishCards } from "./itinerary-view";
 import { EditableItinerary } from "./editable-itinerary";
 import { editKey } from "@/lib/edits";
-import { CuratedPlan, GuideAreas, GuideFood, GuideMore, GuideSights, GuideStory } from "./guide-extras";
-import { guideContent } from "@/lib/guides-store";
 import { originOptions } from "./filters-panel";
 
 import { DATA_UPDATED, UNDER_AMOUNTS, UNDER_CITIES } from "@/lib/guide-config";
@@ -188,8 +186,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
   const plan = useMemo(() => itinerary(st, ev), [from, days, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [live, setLive] = useState<DayPlan[] | null>(null);
   const more = DESTINATIONS.filter((x) => x.id !== d.id && x.tags.some((t) => d.tags.includes(t))).slice(0, 4);
-  const c = guideContent(d.id);
-  const nav = NAV.filter(([id]) => c || !["stay", "sights", "faq"].includes(id));
+  const nav = NAV.filter(([id]) => !["stay", "sights", "faq"].includes(id));
   const ModeIcon = ev.mode ? iconByName(ev.mode.icon) : null;
   const bestLabel = d.best.length ? `${MONTHS[d.best[0] - 1].slice(0, 3)} – ${MONTHS[d.best[d.best.length - 1] - 1].slice(0, 3)}` : "Year-round";
   const NowIcon = iconByName(weather(d, nowMonth).icon);
@@ -236,8 +233,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
       </div>
 
       <Sec id="overview" title="At a glance" icon={Compass}>
-        {c && <div className="mb-6"><GuideStory c={c} /></div>}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {facts.map(([k, v]) => (
             <div key={k} className="flex items-baseline justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm">
               <span className="text-muted-foreground">{k}</span><b className="text-right font-semibold">{v}</b>
@@ -255,8 +251,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
         <p className="mt-3 text-sm text-muted-foreground"><b className="text-foreground">Nearby:</b> {d.near}</p>
       </Sec>
 
-      {c && <Sec id="sights" title="Places to see" icon={MapPin}><GuideSights c={c} name={d.name} /></Sec>}
-
+      
       <Sec id="when" title="Weather & best time to visit" icon={CalendarDays}>
         <h3 className="mb-2 text-sm font-semibold">Live forecast for {d.name}</h3>
         <WeatherForecast lat={d.lat} lng={d.lng} name={d.name} days={10} className="mb-6" />
@@ -349,11 +344,10 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
         </div>
       </Sec>
 
-      {c && <Sec id="stay" title="Where to stay" icon={Bed}><GuideAreas c={c} name={d.name} /></Sec>}
-
+      
       <Sec id="plan" title={`${days}-day itinerary`} icon={Route}>
-        {c ? <CuratedPlan c={c} days={days} /> : <EditableItinerary base={plan} storeKey={editKey(d.id, from, days)} onChange={setLive} />}
-        {!c && <TripExport days={live?.length === plan.length ? live : plan} destName={d.name} month={d.best[0]} share={{ destId: d.id, from, travelers: 2, stay: "budget" }} doc={{
+        <EditableItinerary base={plan} storeKey={editKey(d.id, from, days)} onChange={setLive} />
+        <TripExport days={live?.length === plan.length ? live : plan} destName={d.name} month={d.best[0]} share={{ destId: d.id, from, travelers: 2, stay: "budget" }} doc={{
           title: `${d.name} trip plan`,
           subtitle: `${originOf(from)?.name ?? "Home"} to ${d.name} · ${days} days · ${MONTHS[d.best[0] - 1]}`,
           facts: [
@@ -363,11 +357,11 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
             ["Rating", `${d.rating} / 5`],
           ],
           eat: d.eat, tips: d.tips, skip: d.skip, link: typeof location === "undefined" ? undefined : location.href,
-        }} />}
+        }} />
       </Sec>
 
       <Sec id="food" title="What to eat" icon={Utensils}>
-        {c ? <GuideFood c={c} name={d.name} /> : <DishCards d={d} />}
+        <DishCards d={d} />
       </Sec>
 
       <Sec id="tips" title="Pro tips & what to skip" icon={Lightbulb}>
@@ -383,8 +377,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
         </div>
       </Sec>
 
-      {c && <Sec id="faq" title="Getting around, safety & FAQ" icon={HelpCircle}><GuideMore c={c} /></Sec>}
-
+      
       <Sec id="pack" title="What to pack" icon={Backpack}>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {packList(d).map((x) => <div key={x} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[13px]"><Check className="size-3.5 text-primary" />{x}</div>)}

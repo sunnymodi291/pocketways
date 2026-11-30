@@ -8,8 +8,6 @@
     "start": "next start -p 3100",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "guides:generate": "node scripts/generate-guides.ts",
-    "guides:approve": "node scripts/generate-guides.ts approve",
     "db:push": "drizzle-kit push",
     "lint": "next lint",
     "postinstall": "node scripts/copy-map-worker.mjs",
