@@ -108,7 +108,7 @@ function VisitorBars({ monthly, yearly, best }: { monthly: number[]; yearly?: nu
         {MONTH.map((m, i) => (
           <span key={m} className={cn("relative flex-1 text-center text-[10px] transition-colors", shown === i ? "font-semibold text-foreground" : "text-muted-foreground")}>
             {m}
-            {i === now && <span className="absolute top-full left-1/2 mt-1 size-1.5 -translate-x-1/2 rounded-full bg-foreground" />}
+            {i === now && <span className="absolute top-full left-1/2 mt-1 size-1 -translate-x-1/2 rounded-full bg-primary" />}
           </span>
         ))}
       </div>
@@ -116,7 +116,7 @@ function VisitorBars({ monthly, yearly, best }: { monthly: number[]; yearly?: nu
         <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-good" /> Good time to go</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-primary/80" /> Other months</span>
         <span className="inline-flex items-center gap-1.5"><Crown className="size-3 text-warn" /> Busiest</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-1 rounded-full bg-foreground" /> Now</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-1 rounded-full bg-primary" /> Now</span>
       </p>
     </div>
   );

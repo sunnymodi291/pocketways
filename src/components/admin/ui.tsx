@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -91,23 +92,40 @@ export function Bars({ values, labels }: { values: number[]; labels?: string[] }
   );
 }
 /**
- * A row of options in one rounded track, like a switch with several positions. The chosen one is filled. On a narrow
- * screen the row scrolls sideways instead of breaking onto several lines.
+ * A row of options in one rounded track, like a switch with several positions. A filled pill glides to the chosen
+ * option and stretches to its width. On a narrow screen the row scrolls sideways instead of breaking onto several lines.
  */
 export function Segmented<T extends string>({ value, onChange, options, label, className }: {
   value: T; onChange: (v: T) => void; label: string; className?: string;
   options: { value: T; label: string; badge?: number }[];
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const els = useRef<(HTMLButtonElement | null)[]>([]);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const [glide, setGlide] = useState(false); // only glide after the first placement, so it does not fly in on load
+  const index = options.findIndex((o) => o.value === value);
+  const count = options.length;
+
+  useEffect(() => {
+    const measure = () => { const el = els.current[index]; if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth }); };
+    measure();
+    const raf = requestAnimationFrame(() => setGlide(true));
+    const ro = new ResizeObserver(measure);
+    if (box.current) ro.observe(box.current);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [index, count]);
+
   return (
-    <div role="radiogroup" aria-label={label}
-      className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-surface-2/60 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
-      {options.map((o) => {
+    <div ref={box} role="radiogroup" aria-label={label}
+      className={cn("relative inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-surface-2/60 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
+      {pill && <span aria-hidden className={cn("pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-primary shadow-sm", glide && "transition-[transform,width] duration-300 ease-[var(--ease)]")} style={{ width: pill.width, transform: `translateX(${pill.left}px)` }} />}
+      {options.map((o, i) => {
         const on = o.value === value;
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-            className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-surface hover:text-foreground")}>
-            {o.label}
-            {o.badge !== undefined && o.badge > 0 && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 tabular-nums", on ? "bg-primary-foreground/25" : "bg-warn/20 text-warn")}>{o.badge}</span>}
+          <button key={o.value} ref={(el) => { els.current[i] = el; }} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+            className={cn("relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95", on ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+            <span className={cn("inline-block transition-transform duration-300 ease-[var(--ease)]", on && "scale-105")}>{o.label}</span>
+            {o.badge !== undefined && o.badge > 0 && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 tabular-nums transition-colors", on ? "bg-primary-foreground/25" : "bg-warn/20 text-warn")}>{o.badge}</span>}
           </button>
         );
       })}
