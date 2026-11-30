@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Plus, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { Crown, Loader2, Plus, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,36 +52,78 @@ export function useTrending(existingNames: string[]) {
 export type Trending = ReturnType<typeof useTrending>;
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const CHART_H = 96; // pixels for the tallest bar
 
-/** Twelve bars, one per month, for the estimated share of the year's visitors. This month is outlined, the busiest is solid. */
-function VisitorBars({ monthly, yearly }: { monthly: number[]; yearly?: number }) {
+/**
+ * Estimated share of the year's visitors for each month. Bars grow in, light up on hover or focus, and show the figure
+ * for that month above the chart. Green bars are the best months to go, the busiest month has a crown, and this month
+ * is marked underneath.
+ */
+function VisitorBars({ monthly, yearly, best }: { monthly: number[]; yearly?: number; best: number[] }) {
   const now = new Date().getMonth();
   const max = Math.max(...monthly);
   const peak = monthly.indexOf(max);
-  const count = (i: number) => (yearly ? ` (about ${lakhs((yearly * monthly[i]) / 100)} visitors)` : "");
+  const [sel, setSel] = useState<number | null>(null);
+  const [grown, setGrown] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setGrown(true)); return () => cancelAnimationFrame(r); }, []);
+  const shown = sel ?? peak;
+  const count = (i: number) => (yearly ? lakhs((yearly * monthly[i]) / 100) : null);
+  const tags = [shown === peak && "busiest month", shown === now && "this month", best.includes(shown + 1) && "good time to go"].filter(Boolean) as string[];
+
   return (
-    <div>
-      <div className="flex h-14 items-end gap-1" role="img" aria-label={`Estimated visitors by month. Busiest: ${MONTH[peak]}, about ${monthly[peak]} percent of the year.`}>
-        {monthly.map((v, i) => (
-          <div key={i} title={`${MONTH[i]}: about ${v}% of the year's visitors${count(i)}`} className="flex flex-1 flex-col items-center justify-end gap-1">
-            <span className={cn("w-full rounded-t-[3px] transition-all", i === peak ? "bg-primary" : "bg-primary/35", i === now && "ring-1 ring-foreground/70")} style={{ height: `${Math.max(6, (v / max) * 100)}%` }} />
-          </div>
+    <div onMouseLeave={() => setSel(null)}>
+      {/* the figure for the month under the pointer, or the busiest month when nothing is */}
+      <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground" aria-live="polite">
+        <b className="text-sm font-semibold text-foreground">{MONTH_FULL[shown]}</b>
+        {count(shown) ? <span><b className="tabular-nums text-foreground">about {count(shown)}</b> visitors</span> : null}
+        <span className="tabular-nums">{monthly[shown]}% of the year</span>
+        {tags.length > 0 && <span className="text-primary">· {tags.join(" · ")}</span>}
+      </p>
+      <div className="relative">
+        {[0.5, 1].map((g) => <span key={g} aria-hidden className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-line/70" style={{ bottom: g * CHART_H }} />)}
+        <div className="relative flex items-end gap-1.5" style={{ height: CHART_H + 14 }} role="group" aria-label="Estimated visitors by month">
+          {monthly.map((v, i) => {
+            const h = Math.max(5, Math.round((v / max) * CHART_H));
+            const good = best.includes(i + 1);
+            const active = shown === i;
+            return (
+              <button key={i} type="button" onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} onBlur={() => setSel(null)} onClick={() => setSel(i)}
+                aria-label={`${MONTH_FULL[i]}: about ${v} percent of the year's visitors${count(i) ? `, about ${count(i)}` : ""}`}
+                className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end outline-none">
+                {i === peak && <Crown aria-hidden className="mb-0.5 size-3 text-warn" />}
+                <span aria-hidden
+                  className={cn("w-full rounded-t-md transition-[height,background-color,opacity,transform] duration-500 ease-[var(--ease)]",
+                    good ? "bg-gradient-to-t from-good/60 to-good" : "bg-gradient-to-t from-primary/40 to-primary/80",
+                    active ? "opacity-100 [transform:scaleX(1.12)]" : sel !== null ? "opacity-45" : "opacity-90", i === now && "ring-1 ring-foreground/60 ring-offset-1 ring-offset-surface")}
+                  style={{ height: grown ? h : 0, transitionDelay: grown ? "0ms" : `${i * 25}ms` }} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-1.5 flex gap-1.5" aria-hidden>
+        {MONTH.map((m, i) => (
+          <span key={m} className={cn("relative flex-1 text-center text-[10px] transition-colors", shown === i ? "font-semibold text-foreground" : "text-muted-foreground")}>
+            {m}
+            {i === now && <span className="absolute top-full left-1/2 mt-0.5 size-1 -translate-x-1/2 rounded-full bg-foreground" />}
+          </span>
         ))}
       </div>
-      <div className="mt-1 flex gap-1" aria-hidden>
-        {MONTH.map((m, i) => <span key={m} className={cn("flex-1 text-center text-[9px]", i === now ? "font-semibold text-foreground" : "text-muted-foreground")}>{m[0]}</span>)}
-      </div>
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-good" /> Good time to go</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-primary/80" /> Other months</span>
+        <span className="inline-flex items-center gap-1.5"><Crown className="size-3 text-warn" /> Busiest</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-1 rounded-full bg-foreground" /> Now</span>
+      </p>
     </div>
   );
 }
-
 function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; onDismiss: () => void; compact?: boolean }) {
   const abroad = !!t.countryCode && t.countryCode !== "IN";
   const best = monthsOf(t.season);
   const now = new Date().getMonth();
   const inSeason = best.includes(now + 1);
-  const peak = t.monthly ? t.monthly.indexOf(Math.max(...t.monthly)) : -1;
-  const thisMonth = t.monthly?.[now];
   return (
     <li className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-primary/60">
       <div className="flex items-start gap-3">
@@ -106,13 +148,11 @@ function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; o
           {!compact && t.monthly && (
             <div className="min-w-0">
               <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"><Users className="size-3.5" /> Visitors by month <span className="font-normal">(AI estimate)</span></span>
-              <VisitorBars monthly={t.monthly} yearly={t.yearly} />
+              <VisitorBars monthly={t.monthly} yearly={t.yearly} best={best} />
             </div>
           )}
           <dl className="grid content-start gap-2 text-xs sm:min-w-[210px]">
             {t.yearly ? <div><dt className="text-muted-foreground">Visitors in a year</dt><dd className="text-sm font-semibold tabular-nums">about {lakhs(t.yearly)}</dd></div> : null}
-            {peak >= 0 && t.monthly && <div><dt className="text-muted-foreground">Busiest month</dt><dd className="text-sm font-semibold">{MONTH[peak]}{t.yearly ? <span className="font-normal text-muted-foreground"> · about {lakhs((t.yearly * t.monthly[peak]) / 100)}</span> : null}</dd></div>}
-            {thisMonth !== undefined && <div><dt className="text-muted-foreground">This month ({MONTH[now]})</dt><dd className="text-sm font-semibold">{t.yearly ? `about ${lakhs((t.yearly * thisMonth) / 100)}` : `${thisMonth}% of the year`}<span className="font-normal text-muted-foreground"> · {thisMonth}% of the year</span></dd></div>}
             {best.length > 0 && <div><dt className="mb-1 text-muted-foreground">Best time to go</dt><dd><MonthStrip best={best} /></dd></div>}
           </dl>
         </div>
