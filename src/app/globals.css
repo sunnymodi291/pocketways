@@ -193,3 +193,7 @@
   .tw-logo-loop .tw-lp { animation: tw-logo-plane 2.6s var(--ease) infinite; }
   .tw-logo-loop .tw-lpin { animation: tw-logo-pin 2.6s var(--ease) infinite; }
 }
+
+/* tab content glides in from the side you are moving towards */
+@keyframes tw-slide { from { opacity: 0; transform: translateX(var(--dx, 16px)); } to { opacity: 1; transform: none; } }
+.tw-slide { animation: tw-slide 0.3s var(--ease) both; }

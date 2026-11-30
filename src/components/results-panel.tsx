@@ -193,8 +193,26 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
   const days = useMemo(() => (r ? itinerary(S, r) : []), [S, r]);
   const [tab, setTab] = useState<TabId>("overview");
   const tabsRef = useRef<HTMLDivElement>(null);
+  const tabEls = useRef<(HTMLButtonElement | null)[]>([]);
+  const dir = useRef(1); // which way the content slides in: 1 from the right, -1 from the left
+  const [ind, setInd] = useState<{ left: number; width: number } | null>(null);
+  const [slide, setSlide] = useState(false); // the underline only glides after its first placement
+  const measure = () => {
+    const el = tabEls.current[TABS.findIndex((x) => x.id === tab)];
+    if (el) setInd({ left: el.offsetLeft, width: el.offsetWidth });
+  };
   useEffect(() => setTab("overview"), [id]); // a different trip starts at its overview
+  // keep the underline under the active tab, also when the panel is resized
+  useEffect(() => {
+    measure();
+    const t = requestAnimationFrame(() => setSlide(true));
+    const ro = new ResizeObserver(measure);
+    if (tabsRef.current) ro.observe(tabsRef.current);
+    return () => { cancelAnimationFrame(t); ro.disconnect(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const pick = (t: TabId) => {
+    dir.current = TABS.findIndex((x) => x.id === t) >= TABS.findIndex((x) => x.id === tab) ? 1 : -1;
     setTab(t);
     // when the tab bar is stuck to the top, bring the new tab's content into view
     requestAnimationFrame(() => { const el = tabsRef.current; if (el && el.getBoundingClientRect().top <= 60) el.nextElementSibling?.scrollIntoView({ block: "start" }); });
@@ -252,19 +270,22 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
       </div>
 
       <div ref={tabsRef} role="tablist" aria-label="Trip sections" className="sticky top-12 z-10 flex border-b border-line bg-surface/95 px-3 backdrop-blur">
-        {TABS.map((t) => {
+        {TABS.map((t, i) => {
           const on = tab === t.id;
           return (
-            <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={on} aria-controls={`panel-${t.id}`} onClick={() => pick(t.id)}
-              className={cn("relative flex-1 px-1 py-3 text-[13px] font-medium whitespace-nowrap transition-colors", on ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-              {t.label}
-              {on && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary" />}
+            <button key={t.id} ref={(el) => { tabEls.current[i] = el; }} type="button" role="tab" id={`tab-${t.id}`} aria-selected={on} aria-controls={`panel-${t.id}`} onClick={() => pick(t.id)}
+              className={cn("relative flex-1 px-1 py-3 text-[13px] font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95", on ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
+              <span className={cn("inline-block transition-transform duration-300 ease-[var(--ease)]", on && "-translate-y-px scale-105")}>{t.label}</span>
             </button>
           );
         })}
+        {/* one underline that glides to the active tab and stretches to its width */}
+        {ind && (
+          <span aria-hidden="true" className={cn("pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-primary", slide && "transition-[transform,width] duration-300 ease-[var(--ease)]")}
+            style={{ width: Math.max(0, ind.width - 16), transform: `translateX(${ind.left + 8}px)` }} />
+        )}
       </div>
-
-      <div key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tw-fade scroll-mt-[104px] px-5 pt-1 pb-8">
+      <div key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tw-slide scroll-mt-[104px] px-5 pt-1 pb-8" style={{ "--dx": `${dir.current * 18}px` } as React.CSSProperties}>
         {tab === "overview" && (
           <>
             {r.flags.map((f, i) => (
