@@ -155,3 +155,10 @@ export const catalogItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.kind, t.id] })],
 );
+
+/** The "Pocketways trips" calendar the app made in a person's Google Calendar, so later trips go into the same one. */
+export const googleCalendars = pgTable("google_calendars", {
+  userId: text("user_id").primaryKey(),
+  calendarId: text("calendar_id").notNull(),
+  created: integer("created").notNull(),
+});

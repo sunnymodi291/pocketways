@@ -1,6 +1,7 @@
 import { signIn } from "next-auth/react";
 
-export const CAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+import { CAL_SCOPE } from "./google-scope";
+export { CAL_SCOPE };
 
 /**
  * Sends the user to Google to grant calendar access, then back to this page.

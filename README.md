@@ -102,8 +102,8 @@ Sign-in uses Auth.js, so it works on any domain, including `*.vercel.app`, with 
    - `http://localhost:3100/api/auth/callback/google`
    - `https://<your-app>.vercel.app/api/auth/callback/google`
 3. Put the client ID and secret in `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`, and generate `AUTH_SECRET`.
-4. For one-click Calendar: enable the **Google Calendar API** and add the scope `https://www.googleapis.com/auth/calendar.events` to the consent screen. Sign-in only asks for name, email and photo; Calendar access is requested later, when the user chooses it.
-5. While the Google app is in testing mode only listed test users can sign in. Publish it, and complete Google's verification for the calendar scope, before opening it to everyone.
+4. For one-click Calendar: enable the **Google Calendar API** and add the scope `https://www.googleapis.com/auth/calendar.app.created` to the consent screen. Sign-in only asks for name, email and photo; Calendar access is requested later, when the user chooses it. This scope lets the app create its own "Pocketways trips" calendar and add events to it, and nothing else. Google does not treat it as sensitive, so it needs no verification review and shows no "unverified app" warning.
+5. While the Google app is in testing mode only listed test users can sign in. Publish it before opening the site to everyone. Because only basic profile and the non-sensitive calendar scope are used, no verification is needed, and you can leave the logo and home page fields on the consent screen empty.
 ## Scripts
 
 | Command | What it does |

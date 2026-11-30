@@ -57,7 +57,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
           days: days.map((d) => ({ title: `Day ${d.day}: ${d.title}`, description: [...slotLines(d), d.tip ? `Tip: ${d.tip}` : ""].filter(Boolean).join("\n") })),
         }),
       });
-      if (r.ok) return toast(`Added ${days.length} days to your Google Calendar`);
+      if (r.ok) return toast(`Added ${days.length} days to your "Pocketways trips" calendar`);
       const e = (await r.json().catch(() => ({}))) as { error?: string };
       if (e.error === "needs_google" || e.error === "needs_calendar_scope") {
         toast("Google needs your permission to add events. Redirecting…");
@@ -155,7 +155,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
 
       <Row icon={<CalendarDays />} title="Add to calendar" hint={`All ${days.length} days as events`}>
         {gated(
-          <button type="button" disabled={adding} onClick={oneClick} title={`Adds all ${days.length} days to your Google Calendar`} className={primary}>
+          <button type="button" disabled={adding} onClick={oneClick} title={`Adds all ${days.length} days to a "Pocketways trips" calendar in your Google Calendar`} className={primary}>
             {adding ? <Loader2 className="size-3.5 animate-spin" /> : <GoogleCalendarIcon className="size-4" />} {adding ? "Adding…" : "Google Calendar"}
           </button>,
           "Add this trip to your calendar", "Sign in with Google and every day of the plan lands in your calendar in one click.",

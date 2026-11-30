@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/auth";
-import { clearGoogleTokens, CAL_SCOPE, googleAccess } from "@/lib/google-token";
+import { addTripToCalendar, TRIP_CALENDAR_NAME } from "@/lib/google-calendar-server";
+import { clearGoogleTokens, CAL_SCOPE, googleAccess, saveTripCalendarId, tripCalendarId } from "@/lib/google-token";
 import { fail, ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +11,6 @@ const body = z.object({
   start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   days: z.array(z.object({ title: z.string().max(160), description: z.string().max(4000) })).min(1).max(30),
 });
-
-const addDays = (iso: string, n: number) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-};
 
 const hasCalendar = (scope: string) => scope.split(" ").includes(CAL_SCOPE);
 const userId = async () => (await auth())?.user?.id;
@@ -31,7 +27,7 @@ export async function GET() {
   return ok({ connected: hasCalendar(info.scope ?? "") });
 }
 
-/** Creates one all-day event per itinerary day in the signed-in user's primary Google Calendar. */
+/** Adds one all-day event per itinerary day to the person's "Pocketways trips" Google calendar, made on first use. */
 export async function POST(req: Request) {
   const id = await userId();
   if (!id) return fail(401, "sign in required");
@@ -44,26 +40,10 @@ export async function POST(req: Request) {
   if (!hasCalendar(a.scope)) return fail(403, "needs_calendar_scope");
 
   const { title, start, days } = parsed.data;
-  let created = 0;
-  for (const [i, d] of days.entries()) {
-    const r = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        summary: `${title} · ${d.title}`,
-        description: d.description,
-        start: { date: addDays(start, i) },
-        end: { date: addDays(start, i + 1) },
-      }),
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => null);
-    if (r?.status === 401 || r?.status === 403) return fail(403, "needs_calendar_scope");
-    if (!r?.ok) return fail(502, `Google Calendar rejected day ${i + 1}`);
-    created++;
-  }
-  return ok({ created });
+  const res = await addTripToCalendar({ token: a.token, calendarId: await tripCalendarId(id), saveCalendarId: (c) => saveTripCalendarId(id, c), title, start, days });
+  if (!res.ok) return fail(res.error === "needs_calendar_scope" ? 403 : 502, res.error === "needs_calendar_scope" ? "needs_calendar_scope" : res.message);
+  return ok({ created: res.created, calendar: TRIP_CALENDAR_NAME });
 }
-
 /** Withdraws calendar access: Google revokes the grant, so events can no longer be added until it is allowed again. */
 export async function DELETE() {
   const id = await userId();

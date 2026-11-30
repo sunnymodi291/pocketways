@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { authAccounts } from "@/db/schema";
+import { authAccounts, googleCalendars } from "@/db/schema";
 
-export const CAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+import { CAL_SCOPE } from "./google-scope";
+export { CAL_SCOPE };
 
 const where = (userId: string) => and(eq(authAccounts.userId, userId), eq(authAccounts.provider, "google"));
 
@@ -37,4 +38,16 @@ export async function googleAccess(userId: string): Promise<{ token: string; sco
 export async function clearGoogleTokens(userId: string) {
   const db = await getDb();
   await db.update(authAccounts).set({ access_token: null, refresh_token: null, expires_at: null, scope: "openid email profile" }).where(where(userId));
+}
+/** The id of this person's "Pocketways trips" calendar, if one was made. */
+export async function tripCalendarId(userId: string): Promise<string | null> {
+  const db = await getDb();
+  const [row] = await db.select().from(googleCalendars).where(eq(googleCalendars.userId, userId));
+  return row?.calendarId ?? null;
+}
+
+export async function saveTripCalendarId(userId: string, calendarId: string) {
+  const db = await getDb();
+  const created = Math.floor(Date.now() / 1000);
+  await db.insert(googleCalendars).values({ userId, calendarId, created }).onConflictDoUpdate({ target: googleCalendars.userId, set: { calendarId, created } });
 }

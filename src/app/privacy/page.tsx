@@ -63,9 +63,9 @@ export default function Page() {
       </Section>
 
       <Section id="google" n={4} title="Google user data">
-        <p>If you sign in with Google we receive your name, email address and profile photo. If you choose to allow calendar access, we also request the <b>calendar.events</b> permission.</p>
+        <p>If you sign in with Google we receive your name, email address and profile photo. If you choose to allow calendar access, we also request the <b>calendar.app.created</b> permission. It lets Pocketways create its own calendar, called &quot;Pocketways trips&quot;, and add events to that calendar only.</p>
         <ul>
-          <li>We use calendar access <b>only</b> to create all-day events for the itinerary days you choose to add. We do not read, edit or delete your existing events.</li>
+          <li>We use calendar access <b>only</b> to create all-day events for the itinerary days you choose to add, in the Pocketways trips calendar. We cannot see, read, edit or delete anything in your other calendars.</li>
           <li>We do not use Google user data for advertising, and we do not sell it or give it to data brokers.</li>
           <li>No person at Pocketways reads your Google data, except where needed for security, to comply with the law, or with your consent.</li>
         </ul>

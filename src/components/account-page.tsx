@@ -246,7 +246,7 @@ export function AccountPage() {
                   <Row icon={<GoogleIcon className="size-5" />} title="Google" desc={user.email}>
                     <span className="inline-flex items-center rounded-full border border-line px-2.5 py-0.5 text-[11.5px] font-medium text-muted-foreground">Sign-in method</span>
                   </Row>
-                  <Row icon={<GoogleCalendarIcon className="size-5" />} title="Google Calendar" desc={calendarOn ? "Itineraries can be added as all-day events. Events already in your calendar stay if you disconnect." : "Allow access so itineraries can be added in one click. We only create events you ask for."}>
+                  <Row icon={<GoogleCalendarIcon className="size-5" />} title="Google Calendar" desc={calendarOn ? "Itineraries are added as all-day events to a calendar called Pocketways trips. Your other calendars are never touched, and the events stay if you disconnect." : "Allow access so itineraries can be added in one click, to their own calendar called Pocketways trips. We can't see or change your other calendars."}>
                     {calendarOn === null ? (
                       <Skeleton className="h-8 w-24" aria-label="Checking Google Calendar" />
                     ) : calendarOn ? (
@@ -301,7 +301,7 @@ export function AccountPage() {
               <DialogDescription>Pocketways will no longer be able to add events to your calendar.</DialogDescription>
             </DialogHeader>
             <ul className="space-y-1 pl-5 text-[13px] text-muted-foreground [&>li]:list-disc">
-              <li>Events already in your calendar stay where they are.</li>
+              <li>Events already added, and the Pocketways trips calendar, stay where they are. You can delete that calendar in Google Calendar.</li>
               <li>You still sign in with Google as before.</li>
               <li>You can allow access again any time.</li>
             </ul>
