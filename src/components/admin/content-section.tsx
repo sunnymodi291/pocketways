@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { gaps, type Item, type Kind } from "./fields";
 import { ItemEditor, labelOf } from "./item-editor";
 import type { Prefill } from "./trending";
+import { FixDishes } from "./fix-dishes";
+import { regionOf } from "./region";
 import { Badge, ConfirmDialog, EmptyState, MonthStrip } from "./ui";
 
 const NAMES: Record<Kind, { one: string; many: string; add: string; icon: typeof MapPin }> = {
@@ -90,6 +92,8 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
         <Button type="button" onClick={() => setEditing({ item: null })} className="ml-auto"><Plus /> {n.add}</Button>
       </div>
 
+      {kind === "destination" && <div className="mb-4 empty:hidden"><FixDishes destinations={items} onUpdated={onChange} /></div>}
+
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
         {!rows.length ? (
           <EmptyState icon={n.icon} title={items.length ? "Nothing matches" : `No ${n.many} yet`} text={items.length ? "Try a different search or filter." : `Add your first ${n.one} to get started.`}
@@ -112,7 +116,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
                   return (
                     <tr key={x.id} tabIndex={0} onClick={() => setEditing({ item: x })} onKeyDown={(e) => { if (e.key === "Enter") setEditing({ item: x }); }}
                       className="cursor-pointer transition-colors hover:bg-surface-2/60 focus-visible:bg-surface-2/60 focus-visible:outline-none">
-                      <td className="px-3 py-3"><b className="block font-medium">{labelOf(kind, x)}</b>{kind === "destination" && <span className="text-xs text-muted-foreground">{String(x.state ?? "")}{x.country ? `, ${x.country}` : ""}</span>}</td>
+                      <td className="px-3 py-3"><b className="block font-medium">{labelOf(kind, x)}</b>{kind === "destination" && <span className="text-xs text-muted-foreground">{regionOf(x)}</span>}</td>
                       {kind === "destination" && <>
                         <td className="px-3 py-3"><Badge tone={x.intl ? "primary" : "muted"}>{x.intl ? "Abroad" : "India"}</Badge></td>
                         <td className="px-3 py-3 tabular-nums">{Number(x.rating ?? 0).toFixed(1)}</td>

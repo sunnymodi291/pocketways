@@ -53,7 +53,7 @@ export function FixDishes({ destinations, onUpdated }: { destinations: Item[]; o
   };
 
   return (
-    <div className="mt-3 rounded-lg border border-line bg-surface-2/50 p-3">
+    <div className="rounded-xl border border-warn/40 bg-warn/10 p-3">
       <p className="text-xs text-muted-foreground"><b className="text-foreground">{todo.length}</b> destination{todo.length === 1 ? " is" : "s are"} missing a veg, non-veg or sweet, snack or drink dish, which is now required to save. The AI can add just the missing ones, and you can review them afterwards.</p>
       <Button type="button" size="sm" className="mt-2" onClick={run} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Wand2 />} {busy ? progress : `Add the missing dishes with AI`}</Button>
     </div>

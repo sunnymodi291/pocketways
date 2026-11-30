@@ -12,6 +12,7 @@ import { dishType, evaluate, guideState } from "@/lib/engine";
 import type { Destination } from "@/lib/types";
 import { BLANK, FIELDS, SECTION_NOTE, TAB, TAB_NOTE, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
 import { ListEditor } from "./list-editor";
+import { regionOf } from "./region";
 import { AnimatedTabs } from "@/components/animated-tabs";
 import { Switch } from "@/components/ui/switch";
 import { Dropdown } from "@/components/kit";
@@ -405,7 +406,7 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
           <div className="min-w-0">
             <b className="block truncate text-base font-semibold">{labelOf(kind, current) || `New ${WHAT[kind]}`}</b>
             <span className="block truncate text-xs text-muted-foreground">
-              {kind === "destination" ? [current.state, current.country].filter(Boolean).join(", ") || "Region not set" : kind === "origin" ? (current.iata ? `Airport ${current.iata}` : "No airport code") : "Filter chip"}
+              {kind === "destination" ? regionOf(current) || "Region not set" : kind === "origin" ? (current.iata ? `Airport ${current.iata}` : "No airport code") : "Filter chip"}
             </span>
           </div>
           {kind === "destination" && (

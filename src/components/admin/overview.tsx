@@ -79,7 +79,7 @@ export function OverviewSection({ catalog, data, go, tr, onDestinations }: { cat
             </ul>
           )}
           {needs.length > 0 && <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => go("destinations", { filter: "attention" })}>Review them</Button>}
-          <FixDishes destinations={catalog.destinations as unknown as Item[]} onUpdated={onDestinations} />
+          <div className="mt-3"><FixDishes destinations={catalog.destinations as unknown as Item[]} onUpdated={onDestinations} /></div>
         </section>
 
         <section className="rounded-xl border border-line bg-surface p-4">

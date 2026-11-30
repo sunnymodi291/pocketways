@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { regionOf } from "@/components/admin/region";
 import { SLUG, hrefOf, keyOfHash, keyOfPath, keyOfSlug, type Key } from "@/components/admin/sections";
 
 describe("admin addresses", () => {
@@ -27,5 +28,13 @@ describe("admin addresses", () => {
     expect(keyOfHash("#shares")).toBe("shares");
     expect(keyOfHash("#nope")).toBeNull();
     expect(keyOfHash("")).toBeNull();
+  });
+});
+describe("region label", () => {
+  it("does not repeat a name that is the same for region and country", () => {
+    expect(regionOf({ id: "bali", state: "Indonesia", country: "Indonesia" })).toBe("Indonesia");
+    expect(regionOf({ id: "bali", state: "Bali", country: "Indonesia" })).toBe("Bali, Indonesia");
+    expect(regionOf({ id: "hampi", state: "Karnataka" })).toBe("Karnataka");
+    expect(regionOf({ id: "x" })).toBe("");
   });
 });
