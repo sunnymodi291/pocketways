@@ -33,4 +33,6 @@ export const useEdits = create<EditsState>((set, get) => ({
   reset: (key) => set((s) => { const plans = { ...s.plans }; delete plans[key]; persist(plans); return { plans }; }),
 }));
 
-export const editKey = (destId: string, from: string, days: number) => `${destId}|${from}|${days}`;
+/** Each stay style keeps its own edited plan. "budget" keeps the original key so earlier edits still load. */
+export const editKey = (destId: string, from: string, days: number, stay: string = "budget") =>
+  `${destId}|${from}|${days}${stay === "budget" ? "" : `|${stay}`}`;

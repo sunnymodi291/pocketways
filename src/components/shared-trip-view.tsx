@@ -24,7 +24,7 @@ export function SharedTripView({ trip: t }: { trip: SharedTripData }) {
   const adoptPlan = () => {
     // keep the shared (possibly edited) itinerary as the viewer's own copy, save the trip, and open it in the planner
     useEdits.getState().hydrate();
-    useEdits.getState().save(editKey(t.destId, t.fromId, t.days), t.plan);
+    useEdits.getState().save(editKey(t.destId, t.fromId, t.days, t.stay), t.plan);
     const { saved, replaceSaved } = useTrip.getState();
     if (!saved.some((s) => s.id === t.destId && s.from === t.fromId && s.days === t.days)) {
       replaceSaved([{ id: t.destId, from: t.fromId, days: t.days, travelers: t.travelers, stay: t.stay as "budget", savedAt: Date.now() }, ...saved]);

@@ -17,8 +17,8 @@ function writeSnapshot() {
       const d = destOf(s.id);
       const o = originOf(s.from);
       if (!d || !o) return [];
-      const edited = plans[editKey(s.id, s.from, s.days)];
-      const st = guideState({ from: s.from, days: s.days, month: d.best[0] ?? 1 });
+      const edited = plans[editKey(s.id, s.from, s.days, s.stay)];
+      const st = guideState({ from: s.from, days: s.days, stay: s.stay, month: d.best[0] ?? 1 });
       const plan = edited?.length === s.days ? edited : itinerary(st, evaluate(st, d));
       return [{ id: s.id, name: d.name, fromName: o.name, days: s.days, edited: plan === edited, plan }];
     });

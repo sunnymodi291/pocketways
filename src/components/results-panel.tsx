@@ -194,7 +194,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
   const days = useMemo(() => (r ? itinerary(S, r) : []), [S, r]);
   // the plan shown everywhere (itinerary, PDF, calendar, share text): the traveller's edits for these exact
   // settings, otherwise the suggested plan. It follows the left panel on its own.
-  const edited = edits[editKey(id, S.from, S.days)];
+  const edited = edits[editKey(id, S.from, S.days, S.stay)];
   const plan = useMemo(() => (edited?.length === days.length ? edited : days), [edited, days]);
   const [tab, setTab] = useState<TabId>("overview");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -344,7 +344,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
 
         {tab === "plan" && (
           <Section title={`Your ${S.days}-day plan`}>
-            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days)} />
+            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days, S.stay)} />
             <TripExport days={plan} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
               title: `${d.name} trip plan`,
               subtitle: `${originOf(S.from)?.name ?? "Home"} to ${d.name} · ${S.days} days · ${MONTHS[S.month - 1]} · ${S.travelers} ${S.travelers === 1 ? "traveller" : "travellers"}`,

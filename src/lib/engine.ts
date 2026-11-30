@@ -439,6 +439,34 @@ function foodPools(d: Destination) {
   return { veg, nonveg, snacks };
 }
 
+/** How each stay style changes the plan: where you sleep, where you eat, how you get around. */
+export const STAY_STYLE: Record<Tier, { place: string; venue: string; local: string; breakfast: { veg: string; nonveg: string } }> = {
+  hostel: {
+    place: "your hostel (a dorm bed or a private room)",
+    venue: "at a local dhaba or street stall",
+    local: "Shared autos, local buses and walking keep costs low.",
+    breakfast: { veg: "Chai and a quick bite at a local stall: poha, paratha or idli", nonveg: "Chai with egg bhurji or an omelette at a local stall" },
+  },
+  budget: {
+    place: "your budget hotel",
+    venue: "at a popular local restaurant",
+    local: "Autos, shared cabs and a rented scooter where it makes sense.",
+    breakfast: { veg: "Local breakfast: parathas, idli or poha with chai or coffee", nonveg: "Egg omelette or bhurji with toast, chai or coffee" },
+  },
+  mid: {
+    place: "your 3★–4★ hotel",
+    venue: "at a well-reviewed restaurant",
+    local: "Book a private cab for the longer days and use apps for short hops.",
+    breakfast: { veg: "Hotel breakfast: a spread of local and continental veg dishes", nonveg: "Hotel breakfast with eggs made to order, plus local specials" },
+  },
+  luxury: {
+    place: "your luxury hotel or resort",
+    venue: "at a fine-dining restaurant",
+    local: "A private car with a driver for the whole stay.",
+    breakfast: { veg: "Buffet breakfast at your hotel, with live counters", nonveg: "Buffet breakfast at your hotel, with eggs and grills made to order" },
+  },
+};
+
 /** `over` lets multi-city trips replace the first/last travel lines (e.g. "Travel on to Manali"). */
 export function itinerary(st: TripState, r: Result, over?: { go?: string; back?: string }): DayPlan[] {
   const d = r.d;
@@ -454,20 +482,20 @@ export function itinerary(st: TripState, r: Result, over?: { go?: string; back?:
 
   const go = over?.go ?? (m ? `${o.name} → ${d.name} by ${m.name} (~${hrsLabel(m.hrs)})` : `Travel to ${d.name}`);
   const back = over?.back ?? (m ? `Return to ${o.name} by ${m.name} (~${hrsLabel(m.hrs)})` : "Return home");
-  const spend = Math.round(d.food + d.act);
+  const T = TIER[st.stay];
+  const style = STAY_STYLE[st.stay];
+  // daily food and activities for this stay style
+  const spend = Math.round(d.food * T.food + d.act * T.act);
 
   const meal = (time: string, kind: "b" | "l" | "d"): Slot => {
     const i = mealN++;
     if (kind === "b") {
       return {
         time, kind: "meal", text: "",
-        meal: {
-          veg: "Local breakfast: parathas / idli / poha / toast with chai or coffee",
-          nonveg: "Egg omelette or bhurji with toast, chai or coffee",
-        },
+        meal: style.breakfast,
       };
     }
-    return { time, kind: "meal", text: "", meal: { veg: pick(pools.veg, i), nonveg: pick(pools.nonveg, i) } };
+    return { time, kind: "meal", text: "", meal: { veg: `${pick(pools.veg, i)}, ${style.venue}`, nonveg: `${pick(pools.nonveg, i)}, ${style.venue}` } };
   };
   const snack = (): string => {
     const s = pools.snacks.length ? pick(pools.snacks, snackN++) : "chai and local street snacks";
@@ -498,7 +526,8 @@ export function itinerary(st: TripState, r: Result, over?: { go?: string; back?:
       slots = clean([
         overnight ? { time: "Night before", kind: "travel", text: "Leave in the evening: this is an overnight journey, so carry a light dinner" } : null,
         { time: "Morning", kind: "travel", text: go },
-        { time: "Check-in", kind: "stay", text: `Check in, freshen up and rest. Your stay: ${r.cost.nights} night${r.cost.nights > 1 ? "s" : ""} in ${d.name}` },
+        { time: "Check-in", kind: "stay", text: `Check in to ${style.place}, freshen up and rest. ${r.cost.nights} night${r.cost.nights > 1 ? "s" : ""} in ${d.name}.` },
+        { time: "Getting around", kind: "free", text: style.local },
         meal("Lunch", "l"),
         sight("Afternoon", next()),
         sight("Evening", next() ?? `Sunset walk and local market in ${d.name}`),
