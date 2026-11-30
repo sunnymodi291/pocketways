@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { VIBES } from "@/lib/data";
+import { VIBES } from "@/lib/cities";
 import {
   MONTHS,
   fmt,

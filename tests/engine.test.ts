@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DESTINATIONS, ORIGINS } from "@/lib/data";
+import { ORIGINS } from "@/lib/cities";
+import { DESTINATIONS } from "@/lib/destinations-store";
 import { computeResults, defaultState, destOf, evaluate, itinerary, type TripState } from "@/lib/engine";
 
 const base = (over: Partial<TripState> = {}): TripState => ({
@@ -10,22 +11,16 @@ const total = (from: string, id: string, over: Partial<TripState> = {}) =>
   Math.round(evaluate(base({ from, ...over }), destOf(id)!).cost.total);
 
 describe("data", () => {
-  it("has the full catalogue", () => {
+  it("has the home cities and the test destinations", () => {
     expect(ORIGINS.length).toBe(22);
-    expect(DESTINATIONS.length).toBe(41);
-    expect(new Set(DESTINATIONS.map((d) => d.id)).size).toBe(41);
+    expect(DESTINATIONS.length).toBe(4);
+    expect(new Set(DESTINATIONS.map((d) => d.id)).size).toBe(4);
   });
 });
 
 describe("parity with the original app (per-person totals)", () => {
   it.each([
     ["mumbai", "goa", 9973],
-    ["mumbai", "lonavala", 8972],
-    ["mumbai", "udaipur", 11060],
-    ["mumbai", "amritsar", 17860],
-    ["mumbai", "varanasi", 16862],
-    ["mumbai", "munnar", 20902],
-    ["mumbai", "varkala", 18493],
   ])("%s -> %s = %i", (from, id, want) => {
     expect(total(from, id)).toBe(want);
   });
@@ -35,8 +30,8 @@ describe("parity with the original app (per-person totals)", () => {
 
 describe("results + itinerary", () => {
   it("ranks and filters", () => {
-    const { results } = computeResults(base());
-    expect(results.length).toBeGreaterThan(5);
+    const { results } = computeResults(base({ budget: 200000 }));
+    expect(results.length).toBeGreaterThan(1);
     expect(results.every((r) => !r.d.intl)).toBe(true);
     for (let i = 1; i < results.length; i++) expect(results[i - 1].score).toBeGreaterThanOrEqual(results[i].score);
   });

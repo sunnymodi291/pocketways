@@ -4,7 +4,7 @@ import { ArrowRight, Backpack, Ban, CalendarDays, Check, Compass, Lightbulb, Map
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DESTINATIONS } from "@/lib/data";
+import { DESTINATIONS } from "@/lib/destinations-store";
 import { MONTHS, computeResults, evaluate, fmt, guideState, hrsLabel, itinerary, originOf, weather, type DayPlan } from "@/lib/engine";
 import { iconByName } from "@/lib/icons";
 import { useTrip } from "@/lib/store";

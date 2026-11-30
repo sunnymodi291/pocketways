@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DESTINATIONS } from "@/lib/data";
+import { DESTINATIONS } from "@/lib/destinations-store";
 import { MONTHS, fmt, hrsLabel, originOf, defaultState, guideState, type TripState } from "@/lib/engine";
 import { iconByName } from "@/lib/icons";
 import { waUrl } from "@/lib/links";
@@ -137,7 +137,7 @@ export function MultiCityPlanner() {
             <H2 icon={Route}>Your route</H2>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">Quick start:</span>
-              {STARTERS.map((s) => (
+              {STARTERS.filter((s) => s.stops.every((x) => DESTINATIONS.some((d) => d.id === x.id))).map((s) => (
                 <button key={s.label} type="button" onClick={() => setStops(s.stops)}
                   className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium transition-colors hover:border-primary hover:text-primary">{s.label}</button>
               ))}

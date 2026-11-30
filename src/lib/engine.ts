@@ -1,4 +1,5 @@
-import { DESTINATIONS, ORIGINS } from "./data";
+import { ORIGINS } from "./cities";
+import { DESTINATIONS } from "./destinations-store";
 import type { Destination, Group, Mode, Origin, Tier } from "./types";
 export type { Mode };
 

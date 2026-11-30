@@ -7,7 +7,8 @@ import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, Plane
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DESTINATIONS, ORIGINS } from "@/lib/data";
+import { ORIGINS } from "@/lib/cities";
+import { DESTINATIONS } from "@/lib/destinations-store";
 import { destOf, evaluate, fmt, guideState, originOf } from "@/lib/engine";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";

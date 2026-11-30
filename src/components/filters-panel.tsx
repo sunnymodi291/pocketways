@@ -3,7 +3,7 @@
 import { Bus, Car, Flag, Globe, Heart, Plane, TrainFront, User, Users, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
-import { VIBES, ORIGINS } from "@/lib/data";
+import { VIBES, ORIGINS } from "@/lib/cities";
 import { MONTHS, defaultState, fmt, fmtK, type TripState } from "@/lib/engine";
 import { useTrip } from "@/lib/store";
 import { Chip, Dropdown, Field, Num, Seg, Stepper, Toggle, VibeIcon } from "./kit";

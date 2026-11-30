@@ -1,6 +1,6 @@
 "use client";
 
-import { setDestinations } from "@/lib/data";
+import { setDestinations } from "@/lib/destinations-store";
 import type { Destination } from "@/lib/types";
 
 /**
