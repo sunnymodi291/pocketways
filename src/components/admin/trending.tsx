@@ -139,7 +139,7 @@ function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; o
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <Button type="button" size="sm" onClick={onAdd}><Plus /> Add</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={onDismiss} aria-label={`Not now for ${t.name}`} title="Hide this idea. It stays hidden on this device." className="text-muted-foreground hover:text-foreground">Not now</Button>
+          <Button type="button" size="sm" variant="outline" onClick={onDismiss} aria-label={`Not now for ${t.name}`} title="Hide this idea. It stays hidden on this device.">Not now</Button>
         </span>
       </div>
 
