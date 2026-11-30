@@ -1,5 +1,7 @@
 import { eq } from "drizzle-orm";
+import { after } from "next/server";
 import { z } from "zod";
+import { mailEditorRequest } from "@/lib/staff-mail";
 import { auth } from "@/auth";
 import { DbNotConfigured, getDb } from "@/db";
 import { staffRequests } from "@/db/schema";
@@ -34,7 +36,8 @@ export async function POST(req: Request) {
   try {
     if (await roleOfEmail(email)) return fail(409, "You already have access");
     const db = await getDb();
-    await db.insert(staffRequests).values({ email, userId: s.user.id, name: s.user.name ?? "", note: note.data, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing();
+    const added = await db.insert(staffRequests).values({ email, userId: s.user.id, name: s.user.name ?? "", note: note.data, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing().returning({ e: staffRequests.email });
+    if (added.length) after(() => mailEditorRequest({ name: s.user.name ?? "", email, note: note.data })); // only the first time, so repeats don't email again
     return ok({ state: "waiting" });
   } catch (e) { return failDb(e); }
 }

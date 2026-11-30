@@ -1,4 +1,6 @@
 import { and, eq } from "drizzle-orm";
+import { after } from "next/server";
+import { mailChangeSubmitted } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { catalogChanges } from "@/db/schema";
 import { staffMember } from "@/lib/admin";
@@ -44,7 +46,13 @@ export async function PUT(req: Request) {
     const mine = and(eq(catalogChanges.kind, kind), eq(catalogChanges.itemId, item.id), eq(catalogChanges.authorId, me.id), eq(catalogChanges.status, "pending"));
     const [open] = await db.select({ id: catalogChanges.id }).from(catalogChanges).where(mine);
     if (open) await db.update(catalogChanges).set({ data: item as never, created: now() }).where(eq(catalogChanges.id, open.id));
-    else await db.insert(catalogChanges).values({ kind, itemId: item.id, data: item as never, authorId: me.id, authorName: me.name, authorEmail: me.email, created: now() });
+    else {
+      await db.insert(catalogChanges).values({ kind, itemId: item.id, data: item as never, authorId: me.id, authorName: me.name, authorEmail: me.email, created: now() });
+      const live = (await loadCatalogFresh()) as unknown as Record<string, { id: string }[]>;
+      const isNew = !(live[kind === "destination" ? "destinations" : kind === "origin" ? "origins" : "vibes"] ?? []).some((x) => x.id === item.id);
+      const rec = item as unknown as Record<string, unknown>;
+      after(() => mailChangeSubmitted({ author: me.name || me.email, kind: kind === "origin" ? "city" : kind, name: String(kind === "vibe" ? rec.label : rec.name) || item.id, isNew })); // a replacement of an earlier request does not email again
+    }
     return ok({ saved: item.id, pending: true });
   } catch (e) { return failDb(e); }
 }

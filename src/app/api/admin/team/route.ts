@@ -1,5 +1,7 @@
 import { desc, eq } from "drizzle-orm";
+import { after } from "next/server";
 import { z } from "zod";
+import { mailEditorApproved } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, staff, staffRequests } from "@/db/schema";
 import { adminId, forgetEditors } from "@/lib/admin";
@@ -32,8 +34,9 @@ export async function POST(req: Request) {
   if (isAdminEmail(e.data)) return fail(400, "That person is already an admin");
   try {
     const db = await getDb();
-    await db.insert(staff).values({ email: e.data, role: "editor", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing();
-    await db.delete(staffRequests).where(eq(staffRequests.email, e.data)); // approving a request
+    const added = await db.insert(staff).values({ email: e.data, role: "editor", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing().returning({ e: staff.email });
+    const [req] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name }); // approving a request
+    if (added.length) after(() => mailEditorApproved(e.data, req?.name)); // tell them, whether they asked or an admin added them
     forgetEditors();
     return ok({ added: e.data });
   } catch (x) { return failDb(x); }

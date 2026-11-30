@@ -8,3 +8,5 @@ export const isAdminEmail = (email?: string | null) => {
   if (!e) return false;
   return (process.env.ADMIN_EMAILS ?? "").split(",").some((a) => a.trim().toLowerCase() === e);
 };
+/** Every admin address, for emailing them. Server only. */
+export const adminEmailList = () => (process.env.ADMIN_EMAILS ?? "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean);

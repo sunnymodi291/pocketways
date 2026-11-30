@@ -57,7 +57,10 @@ export interface EmailSpec {
   cta?: { label: string; href: string };
   /** a quieter second link */
   secondary?: { label: string; href: string };
-  unsubscribe: string;
+  /** reminder emails carry a one-click unsubscribe link; team emails leave it out */
+  unsubscribe?: string;
+  /** replaces the usual "you asked for this" line at the bottom */
+  footer?: string;
 }
 
 const tableOpen = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">`;
@@ -106,9 +109,9 @@ ${(s.blocks ?? []).map(blockHtml).join("\n")}
 ${s.cta ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 6px"><tr><td style="background:${C.orange};border-radius:10px"><a href="${esc(s.cta.href)}" style="display:inline-block;padding:13px 24px;font:700 15px ${FONT};color:#fff;text-decoration:none">${esc(s.cta.label)}</a></td></tr></table>` : ""}
 ${s.secondary ? `<p style="margin:6px 0 0;font:13px ${FONT}"><a href="${esc(s.secondary.href)}" style="color:${C.orange}">${esc(s.secondary.label)}</a></p>` : ""}
 </td></tr>
-<tr><td style="padding:18px 26px 24px"><p style="margin:0;padding-top:14px;border-top:1px solid ${C.line};font:12px/1.55 ${FONT};color:${C.muted}">You are getting this because you asked for it on ${esc(LEGAL.product)}. Prices and times are estimates, so confirm before you book or travel.</p></td></tr>
+<tr><td style="padding:18px 26px 24px"><p style="margin:0;padding-top:14px;border-top:1px solid ${C.line};font:12px/1.55 ${FONT};color:${C.muted}">${esc(s.footer ?? `You are getting this because you asked for it on ${LEGAL.product}. Prices and times are estimates, so confirm before you book or travel.`)}</p></td></tr>
 </table>
-<p style="max-width:560px;margin:14px 0 0;font:12px/1.5 ${FONT};color:${C.muted}">Don't want these? <a href="${esc(s.unsubscribe)}" style="color:${C.muted}">Stop all reminder emails</a> with one click.</p>
+${s.unsubscribe ? `<p style="max-width:560px;margin:14px 0 0;font:12px/1.5 ${FONT};color:${C.muted}">Don't want these? <a href="${esc(s.unsubscribe)}" style="color:${C.muted}">Stop all reminder emails</a> with one click.</p>` : ""}
 </td></tr></table></body></html>`;
 
   const plain = (b: Block): string[] => {
@@ -122,8 +125,8 @@ ${s.secondary ? `<p style="margin:6px 0 0;font:13px ${FONT}"><a href="${esc(s.se
     ...(s.blocks ?? []).flatMap(plain),
     ...(s.cta ? [`${s.cta.label}: ${s.cta.href}`] : []),
     ...(s.secondary ? [`${s.secondary.label}: ${s.secondary.href}`] : []),
-    "", "You are getting this because you asked for it. Prices and times are estimates, so confirm before you book or travel.",
-    `Stop all reminder emails: ${s.unsubscribe}`,
+    "", s.footer ?? "You are getting this because you asked for it. Prices and times are estimates, so confirm before you book or travel.",
+    ...(s.unsubscribe ? [`Stop all reminder emails: ${s.unsubscribe}`] : []),
   ].join("\n");
   return { html, text };
 }
