@@ -3,6 +3,8 @@
 import { BellRing, Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import { manageToast } from "@/lib/manage-toast";
 import { Button } from "@/components/ui/button";
 import { MONTHS, fmt } from "@/lib/engine";
 import { useAccount } from "@/lib/use-account";
@@ -20,6 +22,7 @@ interface Watch { id: string; threshold: number }
  * Shows an alert that is already set, so it can be changed or stopped instead of set twice.
  */
 export function FareAlert({ from, destId, month, price }: { from: string; destId: string; month: number; price: number }) {
+  const router = useRouter();
   const { isSignedIn } = useAccount();
   const [value, setValue] = useState(String(roundTo100(price * 0.9)));
   const [watch, setWatch] = useState<Watch | null>(null);
@@ -58,7 +61,7 @@ export function FareAlert({ from, destId, month, price }: { from: string; destId
       const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!r.ok || !j.id) throw new Error(j.error || "Couldn't set the alert");
       setWatch({ id: j.id, threshold: n });
-      toast(`Alert set. We'll email you if ${MONTHS[month - 1]} fares fall below ${fmt(n)}.`);
+      manageToast(`Alert set. We'll email you if ${MONTHS[month - 1]} fares fall below ${fmt(n)}.`, "reminders", router.push);
     } catch (e) {
       toast((e as Error).message || "Couldn't set the alert. Try again");
     } finally {

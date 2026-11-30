@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { manageToast } from "@/lib/manage-toast";
 import { useAccount } from "@/lib/use-account";
 import { BellRing, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, Printer, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -32,6 +34,7 @@ function fmtDate(start: string, add: number) {
 export interface ShareInfo { destId: string; from: string; travelers: number; stay: string }
 
 export function TripExport({ days, destName, month, doc, share }: { days: DayPlan[]; destName: string; month: number; doc?: PrintMeta; share?: ShareInfo }) {
+  const router = useRouter();
   const [start, setStart] = useState(() => defaultStart(month));
   const picked = useRef(false); // once the traveller picks a date, the month in the left panel no longer overrides it
   useEffect(() => { if (!picked.current) setStart(defaultStart(month)); }, [month]);
@@ -86,7 +89,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
     try {
       const url = await createLink();
       if (!url) return;
-      try { await navigator.clipboard.writeText(url); toast("Link copied. Anyone with it can view this plan."); }
+      try { await navigator.clipboard.writeText(url); manageToast("Link copied. Anyone with it can view this plan.", "shares", router.push); }
       catch { window.prompt("Copy this link", url); }
     } catch (e) { toast((e as Error).message || "Couldn't create the link. Try again"); }
     finally { setSharing(null); }
@@ -95,7 +98,10 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
     setSharing("wa");
     try {
       const url = await createLink();
-      if (url) window.open(waUrl(`My ${destName} plan, ${days.length} days, day by day: ${url}`), "_blank", "noopener");
+      if (url) {
+        window.open(waUrl(`My ${destName} plan, ${days.length} days, day by day: ${url}`), "_blank", "noopener");
+        manageToast("Share link created.", "shares", router.push);
+      }
     } catch (e) { toast((e as Error).message || "Couldn't create the link. Try again"); }
     finally { setSharing(null); }
   };
@@ -111,7 +117,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
       });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) throw new Error(j.error || "Couldn't set the reminder");
-      toast(`Reminder set. We'll email you the day before ${fmtDate(start, 0)}.`);
+      manageToast(`Reminder set. We'll email you the day before ${fmtDate(start, 0)}.`, "reminders", router.push);
     } catch (e) { toast((e as Error).message || "Couldn't set the reminder. Try again"); }
     finally { setReminding(false); }
   };
@@ -167,7 +173,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
 
       {share && (
         <>
-          <Row icon={<Share2 />} title="Share this plan" hint="A link anyone can open, with your edits">
+          <Row icon={<Share2 />} title="Share this plan" hint="A link anyone can open. Manage links in Account">
             {gated(
               <button type="button" disabled={!!sharing} onClick={shareLink} className={pill}>{sharing === "link" ? <Loader2 className="animate-spin" /> : <Link2 />} Copy link</button>,
               "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
@@ -177,7 +183,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
               "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
             )}
           </Row>
-          <Row icon={<BellRing />} title="Remind me" hint="Email the day before, plus a weather heads-up">
+          <Row icon={<BellRing />} title="Remind me" hint="Email the day before. Manage in Account">
             {gated(
               <button type="button" disabled={reminding} onClick={remind} className={pill}>{reminding ? <Loader2 className="animate-spin" /> : <BellRing />} Set reminder</button>,
               "Get a trip reminder", "Sign in with Google and we'll email you the day before your trip, plus a weather heads-up.",
