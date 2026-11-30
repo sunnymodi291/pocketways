@@ -1,13 +1,14 @@
 "use client";
 
 import { useAccount } from "@/lib/use-account";
-import { BellRing, CalendarCheck, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, LogIn, Printer } from "lucide-react";
+import { BellRing, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, Printer, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { DayPlan } from "@/lib/engine";
 import { buildIcs, download, googleCalUrl, slotLines } from "@/lib/export";
 import { connectGoogleCalendar } from "@/lib/google-calendar";
-import { GoogleCalendarIcon } from "./brand-icons";
+import { waUrl } from "@/lib/links";
+import { GoogleCalendarIcon, WhatsAppIcon } from "./brand-icons";
 import { SignInButton } from "./sign-in";
 import { printItinerary, type PrintMeta } from "@/lib/print";
 import { cn } from "@/lib/utils";
@@ -65,26 +66,36 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
       setAdding(false);
     }
   };
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<"link" | "wa" | null>(null);
+  /** Creates the public link for this plan (with the traveller's edits) and returns its full address. */
+  const createLink = async () => {
+    if (!share) return null;
+    const r = await fetch("/api/trips/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ destId: share.destId, from: share.from, days: days.length, travelers: share.travelers, stay: share.stay, month, plan: days }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { path?: string; error?: string };
+    if (!r.ok || !j.path) throw new Error(j.error || "Couldn't create the link");
+    return location.origin + j.path;
+  };
   const shareLink = async () => {
-    if (!share) return;
-    setSharing(true);
+    setSharing("link");
     try {
-      const r = await fetch("/api/trips/share", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ destId: share.destId, from: share.from, days: days.length, travelers: share.travelers, stay: share.stay, month, plan: days }),
-      });
-      const j = (await r.json().catch(() => ({}))) as { path?: string; error?: string };
-      if (!r.ok || !j.path) throw new Error(j.error || "Couldn't create the link");
-      const url = location.origin + j.path;
+      const url = await createLink();
+      if (!url) return;
       try { await navigator.clipboard.writeText(url); toast("Link copied. Anyone with it can view this plan."); }
       catch { window.prompt("Copy this link", url); }
-    } catch (e) {
-      toast((e as Error).message || "Couldn't create the link. Try again");
-    } finally {
-      setSharing(false);
-    }
+    } catch (e) { toast((e as Error).message || "Couldn't create the link. Try again"); }
+    finally { setSharing(null); }
+  };
+  const shareWhatsApp = async () => {
+    setSharing("wa");
+    try {
+      const url = await createLink();
+      if (url) window.open(waUrl(`My ${destName} plan, ${days.length} days, day by day: ${url}`), "_blank", "noopener");
+    } catch (e) { toast((e as Error).message || "Couldn't create the link. Try again"); }
+    finally { setSharing(null); }
   };
   const [reminding, setReminding] = useState(false);
   const remind = async () => {
@@ -99,11 +110,8 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) throw new Error(j.error || "Couldn't set the reminder");
       toast(`Reminder set. We'll email you the day before ${fmtDate(start, 0)}.`);
-    } catch (e) {
-      toast((e as Error).message || "Couldn't set the reminder. Try again");
-    } finally {
-      setReminding(false);
-    }
+    } catch (e) { toast((e as Error).message || "Couldn't set the reminder. Try again"); }
+    finally { setReminding(false); }
   };
   const savePdf = () => {
     const meta: PrintMeta = doc ?? { title: `${destName} itinerary`, subtitle: `${days.length} days`, facts: [] };
@@ -115,66 +123,86 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
     download(`${destName.toLowerCase().replace(/\W+/g, "-")}-itinerary.ics`, buildIcs(days, destName, new Date(y, m - 1, d)));
     toast("Calendar file downloaded. Open it to add the trip");
   };
-  const pill = "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface-2/50 px-3 text-xs font-medium transition-colors hover:border-primary hover:text-primary [&_svg]:size-3.5 [&_svg]:text-primary";
+
+  const pill = "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface-2/50 px-3 text-xs font-medium transition-colors hover:border-primary hover:text-primary disabled:opacity-60 [&_svg]:size-3.5 [&_svg]:text-primary";
+  const primary = "inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60";
+  /** An action that needs an account: runs for signed-in people, opens sign-in (with a reason) for everyone else. */
+  const gated = (button: React.ReactElement<{ onClick?: () => void }>, title: string, description: string) =>
+    isSignedIn ? button : <SignInButton title={title} description={description}>{button}</SignInButton>;
+
   return (
-    <section className="mt-4 rounded-xl border border-line bg-surface p-3 print:hidden" aria-label="Export itinerary">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Trip starts</span>
-        <input type="date" value={start} onChange={(e) => setStart(e.target.value)} aria-label="Trip start date"
-          className="h-8 rounded-lg border border-line bg-surface-2 px-2.5 text-xs font-medium text-foreground outline-none transition-colors [color-scheme:light] focus:border-primary dark:[color-scheme:dark]" />
-        <span className="text-[11px] text-muted-foreground">{fmtDate(start, 0)} to {fmtDate(start, days.length - 1)}</span>
+    <section id="trip-actions" className="mt-4 scroll-mt-16 rounded-xl border border-line bg-surface px-3 pt-3 pb-1 print:hidden" aria-label="Calendar, share and save">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+        <h3 className="text-sm font-semibold">Take it with you</h3>
+        <span className="ml-auto flex items-center gap-2">
+          <label htmlFor="trip-start" className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Trip starts</label>
+          <input id="trip-start" type="date" value={start} onChange={(e) => setStart(e.target.value)}
+            className="h-8 rounded-lg border border-line bg-surface-2 px-2.5 text-xs font-medium text-foreground outline-none transition-colors [color-scheme:light] focus:border-primary dark:[color-scheme:dark]" />
+        </span>
+        <p className="w-full text-[11px] text-muted-foreground">{fmtDate(start, 0)} to {fmtDate(start, days.length - 1)} · {days.length} day{days.length > 1 ? "s" : ""}. Calendar, reminders and the PDF use these dates.</p>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {isSignedIn ? (
-          <button type="button" disabled={adding} onClick={oneClick} title={`Adds all ${days.length} days to your Google Calendar`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
-            {adding ? <Loader2 className="size-3.5 animate-spin" /> : <GoogleCalendarIcon className="size-4" />}
-            {adding ? "Adding…" : "Add to Google Calendar"}
-          </button>
-        ) : (
-          <SignInButton title="Add this trip to your calendar" description="Sign in with Google and every day of the plan lands in your calendar in one click.">
-            <button type="button" title="Sign in to add every day to your Google Calendar in one click"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-              <GoogleCalendarIcon className="size-4" /> Sign in to add to Calendar
-            </button>
-          </SignInButton>
+      <Row icon={<CalendarDays />} title="Add to calendar" hint={`All ${days.length} days as events`}>
+        {gated(
+          <button type="button" disabled={adding} onClick={oneClick} title={`Adds all ${days.length} days to your Google Calendar`} className={primary}>
+            {adding ? <Loader2 className="size-3.5 animate-spin" /> : <GoogleCalendarIcon className="size-4" />} {adding ? "Adding…" : "Google Calendar"}
+          </button>,
+          "Add this trip to your calendar", "Sign in with Google and every day of the plan lands in your calendar in one click.",
         )}
-        <button type="button" onClick={() => setGOpen((o) => !o)} aria-expanded={gOpen} title="Open each day in Google Calendar, no sign-in needed" className={pill}>
-          <GoogleCalendarIcon /> Day links <ChevronDown className={cn("!text-muted-foreground transition-transform duration-200", gOpen && "rotate-180")} />
+        <button type="button" onClick={calendar} title="Download a file for Apple Calendar or Outlook" className={pill}><CalendarPlus /> Apple / Outlook</button>
+        <button type="button" onClick={() => setGOpen((o) => !o)} aria-expanded={gOpen} title="Add one day at a time, no sign-in needed" className={pill}>
+          One day at a time <ChevronDown className={cn("!text-muted-foreground transition-transform duration-200", gOpen && "rotate-180")} />
         </button>
-        <button type="button" onClick={calendar} title="Download an .ics file for Apple Calendar or Outlook" className={pill}><CalendarPlus /> .ics</button>
-        {share && (isSignedIn ? (
-          <button type="button" disabled={sharing} onClick={shareLink} title="Create a public link to this plan, with your edits" className={pill}>
-            {sharing ? <Loader2 className="animate-spin" /> : <Link2 />} Share link
-          </button>
-        ) : (
-          <SignInButton title="Share this trip" description="Sign in with Google to create a link anyone can open, with your edits included.">
-            <button type="button" title="Sign in to create a shareable link" className={pill}><Link2 /> Share link</button>
-          </SignInButton>
-        ))}
-        {share && (isSignedIn ? (
-          <button type="button" disabled={reminding} onClick={remind} title="Email me the day before, and a weather heads-up if the forecast turns bad" className={pill}>
-            {reminding ? <Loader2 className="animate-spin" /> : <BellRing />} Remind me
-          </button>
-        ) : (
-          <SignInButton title="Get a trip reminder" description="Sign in with Google and we'll email you the day before your trip, plus a weather heads-up.">
-            <button type="button" title="Sign in to get an email reminder" className={pill}><BellRing /> Remind me</button>
-          </SignInButton>
-        ))}
-        <button type="button" onClick={savePdf} title="Open a clean itinerary to print or save as PDF" className={pill}><Printer /> PDF</button>
-      </div>
-
+      </Row>
       {gOpen && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-surface-2/50 p-2.5">
           <span className="text-[11px] text-muted-foreground">Opens Google Calendar, press Save:</span>
           {days.map((d) => (
-            <a key={d.day} href={googleCalUrl(d, destName, startDate())} target="_blank" rel="noopener" className={pill}>
-              Day {d.day} <ExternalLink />
-            </a>
+            <a key={d.day} href={googleCalUrl(d, destName, startDate())} target="_blank" rel="noopener" className={pill}>Day {d.day} <ExternalLink /></a>
           ))}
         </div>
       )}
+
+      {share && (
+        <>
+          <Row icon={<Share2 />} title="Share this plan" hint="A link anyone can open, with your edits">
+            {gated(
+              <button type="button" disabled={!!sharing} onClick={shareLink} className={pill}>{sharing === "link" ? <Loader2 className="animate-spin" /> : <Link2 />} Copy link</button>,
+              "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
+            )}
+            {gated(
+              <button type="button" disabled={!!sharing} onClick={shareWhatsApp} className={pill}>{sharing === "wa" ? <Loader2 className="animate-spin" /> : <WhatsAppIcon className="!text-whatsapp" />} WhatsApp</button>,
+              "Share this trip", "Sign in with Google to create a link anyone can open, with your edits included.",
+            )}
+          </Row>
+          <Row icon={<BellRing />} title="Remind me" hint="Email the day before, plus a weather heads-up">
+            {gated(
+              <button type="button" disabled={reminding} onClick={remind} className={pill}>{reminding ? <Loader2 className="animate-spin" /> : <BellRing />} Set reminder</button>,
+              "Get a trip reminder", "Sign in with Google and we'll email you the day before your trip, plus a weather heads-up.",
+            )}
+          </Row>
+        </>
+      )}
+
+      <Row icon={<Printer />} title="Save a copy" hint="A clean page to print or keep as PDF">
+        <button type="button" onClick={savePdf} className={pill}><Printer /> Download PDF</button>
+      </Row>
     </section>
+  );
+}
+
+/** One kind of action: what it does on the left, the ways to do it on the right. */
+function Row({ icon, title, hint, children }: { icon: React.ReactNode; title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line py-2.5">
+      <div className="flex min-w-[170px] flex-1 items-center gap-2.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-primary [&_svg]:size-4">{icon}</span>
+        <span className="min-w-0">
+          <b className="block text-[13px] font-semibold">{title}</b>
+          <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">{children}</div>
+    </div>
   );
 }

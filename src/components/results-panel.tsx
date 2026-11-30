@@ -3,6 +3,7 @@
 import {
   ArrowLeft, ArrowLeftRight, BookOpen, Ban, Check, Copy, Dices, ExternalLink, Heart, Image as ImageIcon, Info,
   Minus, Plane, Plus, Star, TriangleAlert,
+  Share2,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -166,6 +167,14 @@ const ExtLink = ({ href, children, sub }: { href: string; children: React.ReactN
   </a>
 );
 
+/** Scrolls the panel to the calendar / share / reminder card and flashes its border so the eye finds it. */
+function jumpToActions() {
+  const el = document.getElementById("trip-actions");
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  el.animate([{ borderColor: "var(--primary)" }, { borderColor: "var(--primary)", offset: 0.6 }, { borderColor: "var(--line)" }], { duration: 1600 });
+}
+
 export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void }) {
   const id = useTrip((s) => s.selectedId)!;
   const S = useTrip((s) => s.S);
@@ -210,6 +219,15 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
           <ArrowLeft className="size-4" /> All trips
         </button>
         <span className="min-w-0 truncate text-[13px] font-semibold"><span className="text-muted-foreground">{d.name} · </span><span className="tabular-nums text-primary">{fmt(c.total)}</span></span>
+        <button
+          type="button"
+          onClick={jumpToActions}
+          title="Calendar, share, reminder and PDF"
+          aria-label="Jump to calendar, share, reminder and PDF"
+          className="grid size-8 shrink-0 place-items-center rounded-lg border border-line text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+        >
+          <Share2 className="size-4" />
+        </button>
         <HeartBtn id={d.id} label />
       </div>
       <div className="border-b border-line px-5 pt-4 pb-4">
