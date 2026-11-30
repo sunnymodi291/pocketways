@@ -76,3 +76,23 @@ describe("adding a trip to the Pocketways trips calendar", () => {
     expect(await run(vi.fn(async () => { throw new Error("offline"); })).p).toMatchObject({ ok: false, error: "google_error" });
   });
 });
+import { connectGoogleCalendar } from "@/lib/google-calendar";
+
+describe("asking for calendar access", () => {
+  it("requests only the narrow permission, and does not pull back permissions granted before", async () => {
+    const signIn = vi.fn(async () => undefined);
+    vi.doMock("next-auth/react", () => ({ signIn }));
+    vi.resetModules();
+    vi.stubGlobal("location", { href: "https://example.test/account" });
+    const { connectGoogleCalendar: connect } = await import("@/lib/google-calendar");
+    await connect();
+    const [provider, , params] = signIn.mock.calls[0] as unknown as [string, unknown, Record<string, string>];
+    expect(provider).toBe("google");
+    expect(params.scope.split(" ")).toEqual(["openid", "email", "profile", "https://www.googleapis.com/auth/calendar.app.created"]);
+    expect(params).not.toHaveProperty("include_granted_scopes");
+    expect(params.scope).not.toMatch(/calendar\.events/);
+    vi.unstubAllGlobals();
+    vi.doUnmock("next-auth/react");
+  });
+  it("exports the function the account page and trip page use", () => expect(typeof connectGoogleCalendar).toBe("function"));
+});
