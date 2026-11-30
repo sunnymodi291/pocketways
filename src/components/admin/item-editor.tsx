@@ -1,13 +1,15 @@
 "use client";
 
-import { AlertTriangle, Loader2, Save, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Loader2, Save, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { PlaceCandidate, Suggestion } from "@/lib/place-suggest";
 import { cn } from "@/lib/utils";
-import { dishType } from "@/lib/engine";
-import { BLANK, FIELDS, SECTION_NOTE, TAB, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
+import { ORIGINS } from "@/lib/catalog-store";
+import { dishType, evaluate, guideState } from "@/lib/engine";
+import type { Destination } from "@/lib/types";
+import { BLANK, FIELDS, SECTION_NOTE, TAB, TAB_NOTE, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
 import { ListEditor } from "./list-editor";
 import { AnimatedTabs } from "@/components/animated-tabs";
 import { PlaceFinder } from "./place-finder";
@@ -169,7 +171,15 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
       <div>
         <label htmlFor={id} className="mb-1.5 flex items-center text-xs font-medium text-muted-foreground">{f.label}{f.required && <span className="ml-0.5 text-bad">*</span>}{badge}</label>
         {f.type === "select" ? (
-          <select id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} className={input}>{f.opts!.map((o) => <option key={o}>{o}</option>)}</select>
+          <select id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} className={input}>{f.opts!.map((o) => <option key={o} value={o}>{f.optLabels?.[o] ?? o}</option>)}</select>
+        ) : f.type === "nnumber" ? (
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1">
+              <input id={id} type="number" min={0} step="any" inputMode="decimal" value={String(v)} disabled={v === ""} onChange={(e) => set(f.key, e.target.value)} className={cn(input, "pr-10")} />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{f.unit}</span>
+            </div>
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={v === ""} onChange={(e) => set(f.key, e.target.checked ? "" : "0")} className="size-4 accent-[var(--color-primary)]" />Not possible</label>
+          </div>
         ) : f.type === "long" ? (
           <>
             <textarea id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} rows={3} placeholder={f.placeholder} aria-invalid={bad} className={cn(input, "h-auto py-2", bad && "border-bad")} />
@@ -193,11 +203,15 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
                 className={cn("h-9 rounded-lg border text-xs font-medium transition-colors", on ? (f.key === "avoid" ? "border-bad bg-bad/10 text-bad" : "border-good bg-good/10 text-good") : "border-line text-muted-foreground hover:border-primary")}>{m}</button>); })}
           </div>
         ) : (
-          <input id={id} type={f.type === "text" ? "text" : "number"} step="any" inputMode={f.type === "text" ? undefined : "decimal"} value={String(v)}
-            disabled={f.key === "id" && !isNew} aria-invalid={bad} maxLength={f.key === "iata" ? 3 : undefined} onChange={(e) => set(f.key, f.key === "iata" ? e.target.value.toUpperCase().replace(/[^A-Z]/g, "") : e.target.value)} className={cn(input, bad && "border-bad")} />
+          <div className="relative">
+            <input id={id} type={f.type === "text" ? "text" : "number"} step="any" inputMode={f.type === "text" ? undefined : "decimal"} value={String(v)} placeholder={f.type === "text" ? f.placeholder : undefined}
+              disabled={f.key === "id" && !isNew} aria-invalid={bad} maxLength={f.key === "iata" ? 3 : undefined} onChange={(e) => set(f.key, f.key === "iata" ? e.target.value.toUpperCase().replace(/[^A-Z]/g, "") : e.target.value)} className={cn(input, bad && "border-bad", f.unit && "pr-12")} />
+            {f.unit && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{f.unit}</span>}
+          </div>
         )}
         {bad && <span role="alert" className="mt-1 block text-[11px] text-bad">{need(f)}</span>}
         {!bad && f.hint && <span className="mt-1 block text-[11px] text-muted-foreground">{f.hint}</span>}
+        {f.key === "id" && kind === "destination" && <span className="mt-1 block text-[11px] text-muted-foreground">Its link will be <code className="rounded bg-surface-2 px-1">/guides/{String(v) || "…"}</code></span>}
       </div>
     );
   };
@@ -208,37 +222,81 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
   const dishBadge = (text: string) => { const [label, tone] = DISH[dishType(text)]; return <Badge tone={tone}>{label}</Badge>; };
   const dishes = ((form.eat as string[]) ?? []).filter((s) => s.trim());
   const dietNote = dishes.length >= 3 && !dishes.some((d) => ["veg", "both"].includes(dishType(d))) ? "Every dish is non-vegetarian. Add a vegetarian dish too, so vegetarians get a real meal suggestion." : dishes.length >= 3 && !dishes.some((d) => ["nonveg", "both"].includes(dishType(d))) ? "Every dish is vegetarian. Add a non-vegetarian one if the place has it." : "";
-  const inTab = fields.filter((f) => f.group === tab);
-  const sections = [...new Set(inTab.map((f) => f.section ?? ""))];
+  const shown = (f: Field) => !f.showIf || f.showIf(form);
+  const inTab = fields.filter((f) => f.group === tab && shown(f));
+  const main = inTab.filter((f) => !f.advanced);
+  const more = inTab.filter((f) => f.advanced);
+  const sections = [...new Set(main.map((f) => f.section ?? ""))];
+  const hasValue = (f: Field) => { const v = form[f.key]; return f.type === "bool" ? v === true : Array.isArray(v) ? v.some((x) => String(x).trim()) : String(v ?? "").trim() !== ""; };
+  const tabIndex = tabs.indexOf(tab);
+  const tabHasRequired = (t: string) => fields.some((f) => f.group === t && f.required && shown(f));
 
-  // what is on the current tab: its fields, and any error from the server
-  const body = (
-    <>
-      {tab === TAB.guide && kind === "destination" && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-3">
-          <p className="min-w-[220px] flex-1 text-xs text-muted-foreground">This is what visitors read on the destination page, and what builds the day-by-day plan and meal suggestions. Items marked <span className="text-bad">*</span> are needed to save.</p>
-          <Button type="button" size="sm" variant="outline" onClick={draftFromForm} disabled={drafting}>{drafting ? <Loader2 className="animate-spin" /> : <Wand2 />} Write with AI</Button>
-        </div>
-      )}
-        {sections.map((s) => (
-          <fieldset key={s || "main"} className="mb-6 last:mb-0">
-            {s && (
-              <legend className="mb-3 w-full">
-                <span className="block text-sm font-semibold text-foreground">{s}</span>
-                {SECTION_NOTE[s] && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{SECTION_NOTE[s]}</span>}
-              </legend>
-            )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {inTab.filter((f) => (f.section ?? "") === s).map((f) => (
-                <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi") && "sm:col-span-2", f.type === "bool" && "sm:col-span-1")}>{control(f)}</div>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        {error && <p role="alert" className="mt-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
-    </>
+  /** A quick check on the costs: what a 4-day trip would come to with these numbers. */
+  const costCheck = (() => {
+    if (kind !== "destination" || !ORIGINS[0]) return null;
+    try {
+      const d = fromForm("destination", form) as unknown as Destination;
+      if (![d.stay, d.food, d.act, d.local].every((n) => n > 0)) return null;
+      const ev = evaluate(guideState({ from: ORIGINS[0].id, days: 4, month: d.best?.[0] ?? 12 }), d);
+      const total = Math.round(ev.cost.total);
+      return Number.isFinite(total) && total > 0 ? { total, from: ORIGINS[0].name } : null;
+    } catch { return null; }
+  })();
+
+  const aiBanner = (text: string) => (
+    <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-3">
+      <p className="min-w-[220px] flex-1 text-xs text-muted-foreground">{text}</p>
+      <Button type="button" size="sm" variant="outline" onClick={draftFromForm} disabled={drafting} title="Fills only what is still empty. Anything you typed is kept.">{drafting ? <Loader2 className="animate-spin" /> : <Wand2 />} Write with AI</Button>
+    </div>
+  );
+  const grid = (list: Field[]) => (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {list.map((f) => (
+        <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi" || f.type === "lines") && "sm:col-span-2")}>{control(f)}</div>
+      ))}
+    </div>
   );
 
+  // what is on the current step: what it is for, its fields, optional extras, and Back / Next
+  const body = (
+    <>
+      {kind === "destination" && tab === TAB.costs ? aiBanner(`${TAB_NOTE[tab]} Not sure? Let AI suggest them.`)
+        : kind === "destination" && tab === TAB.guide ? aiBanner(`${TAB_NOTE[tab]} Items marked * are needed to save.`)
+        : TAB_NOTE[tab] && kind === "destination" && <p className="mb-5 text-xs text-muted-foreground">{TAB_NOTE[tab]}</p>}
+      {sections.map((s) => (
+        <fieldset key={s || "main"} className="mb-6">
+          {s && (
+            <legend className="mb-3 w-full">
+              <span className="block text-sm font-semibold text-foreground">{s}</span>
+              {SECTION_NOTE[s] && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{SECTION_NOTE[s]}</span>}
+            </legend>
+          )}
+          {grid(main.filter((f) => (f.section ?? "") === s))}
+        </fieldset>
+      ))}
+      {tab === TAB.costs && costCheck && (
+        <p className="mb-6 rounded-xl border border-line bg-surface-2/50 p-3 text-xs text-muted-foreground">
+          <b className="text-foreground">Quick check:</b> with these numbers, a 4-day trip from {costCheck.from} for 2 people on a budget would cost about <b className="text-foreground tabular-nums">₹{costCheck.total.toLocaleString("en-IN")}</b> each. Does that look right for this place?
+        </p>
+      )}
+      {more.length > 0 && (
+        <details open={more.some(hasValue)} className="group mb-6 rounded-xl border border-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+            <span>More options <span className="text-xs font-normal">(optional)</span></span>
+            <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-t border-line p-3">{grid(more)}</div>
+        </details>
+      )}
+      {error && <p role="alert" className="mt-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
+      {tabs.length > 1 && (
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-4">
+          {tabIndex > 0 ? <Button type="button" variant="ghost" onClick={() => setTab(tabs[tabIndex - 1])}><ArrowLeft /> Back</Button> : <span />}
+          {tabIndex < tabs.length - 1 && <Button type="button" variant="outline" onClick={() => setTab(tabs[tabIndex + 1])}>Next: {tabs[tabIndex + 1]} <ArrowRight /></Button>}
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* preview: how this shows up */}
@@ -257,9 +315,6 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
             </>
           )}
           <span className="ml-auto flex items-center gap-2">
-            {kind === "destination" && (
-              <Button type="button" size="sm" variant="outline" onClick={draftFromForm} disabled={drafting} title="Fills the empty guide and cost fields. Anything you typed is kept."><Wand2 /> Write with AI</Button>
-            )}
             {dirty && <Badge tone="warn">Unsaved changes</Badge>}
           </span>
         </div>
@@ -277,7 +332,7 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
       </div>
 
       {tabs.length > 1 ? (
-        <AnimatedTabs tabs={tabs.map((x) => ({ id: x, label: x, alert: tried && tabMissing(x) }))} value={tab} onChange={setTab} label={`${WHAT[kind]} sections`} panelClassName="px-6 py-5">
+        <AnimatedTabs tabs={tabs.map((x) => ({ id: x, label: x, alert: tried && tabMissing(x), done: tabHasRequired(x) && !tabMissing(x) }))} value={tab} onChange={setTab} label={`${WHAT[kind]} sections`} panelClassName="px-6 py-5">
           {body}
         </AnimatedTabs>
       ) : (

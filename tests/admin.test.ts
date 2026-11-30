@@ -65,6 +65,19 @@ describe("admin form", () => {
     expect(item.rail).toBeNull();
     expect(destinationSchema.safeParse(item).success).toBe(true);
   });
+  it("details that only apply abroad are dropped for a place in India", () => {
+    const f = { ...toForm("destination", TEST_DESTINATIONS[0] as unknown as Item), country: "Narnia", visa: "x", visaEasy: true, intl: false };
+    const item = fromForm("destination", f);
+    expect(item.country).toBeUndefined();
+    expect(item.visa).toBeUndefined();
+    expect(item.visaEasy).toBeUndefined();
+    const abroad = fromForm("destination", { ...f, intl: true });
+    expect(abroad).toMatchObject({ intl: true, country: "Narnia", visa: "x", visaEasy: true });
+  });
+  it("an empty distance is stored as not possible, and 0 means it is right there", () => {
+    const f = toForm("destination", TEST_DESTINATIONS[0] as unknown as Item);
+    expect(fromForm("destination", { ...f, rail: "", air: "0" })).toMatchObject({ rail: null, air: 0 });
+  });
   it("every form field exists in the schema", () => {
     const keys = new Set(Object.keys(destinationSchema.shape));
     for (const f of FIELDS.destination) expect(keys.has(f.key), f.key).toBe(true);

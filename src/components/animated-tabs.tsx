@@ -1,9 +1,10 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export interface TabItem<T extends string> { id: T; label: string; /** a small red dot, for a tab that needs attention */ alert?: boolean }
+export interface TabItem<T extends string> { id: T; label: string; /** a small red dot, for a tab that needs attention */ alert?: boolean; /** a small green tick, for a tab that is complete */ done?: boolean }
 
 /**
  * The tab bar used across the app: one underline that glides to the active tab and stretches to its width, the
@@ -44,7 +45,7 @@ export function AnimatedTabs<T extends string>({ tabs, value, onChange, label, c
             <button key={t.id} ref={(el) => { els.current[i] = el; }} type="button" role="tab" id={`tab-${t.id}`} aria-selected={on} aria-controls={`panel-${t.id}`} onClick={() => pick(t.id)}
               className={cn("relative flex-1 px-3 py-3 text-[13px] font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95", on ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
               <span className={cn("inline-block transition-transform duration-300 ease-[var(--ease)]", on && "-translate-y-px scale-105")}>{t.label}</span>
-              {t.alert && <span className="absolute top-2.5 ml-1 size-1.5 rounded-full bg-bad" aria-label="needs attention" />}
+              {t.alert ? <span className="absolute top-2.5 ml-1 size-1.5 rounded-full bg-bad" aria-label="needs attention" /> : t.done ? <Check className="ml-1 inline size-3 -translate-y-px text-good" aria-label="complete" /> : null}
             </button>
           );
         })}

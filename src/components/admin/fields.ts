@@ -6,6 +6,8 @@ export type Field = {
   label: string;
   type: "text" | "number" | "nnumber" | "bool" | "select" | "multi" | "months" | "lines" | "long";
   opts?: string[];
+  /** plain names for the values of a choice, when the stored value is not friendly */
+  optLabels?: Record<string, string>;
   hint?: string;
   required?: boolean;
   /** with `required`: how many entries are needed for a list or month picker (default 1) */
@@ -14,71 +16,93 @@ export type Field = {
   rec?: [number, number];
   /** an example shown in the empty first row or box */
   placeholder?: string;
-  /** the tab this field is on */
+  /** a unit shown beside a number, such as "km" */
+  unit?: string;
+  /** only shown when this is true of the form, such as a country for a place outside India */
+  showIf?: (form: Record<string, unknown>) => boolean;
+  /** rarely needed: tucked into "More options" at the bottom of its step */
+  advanced?: boolean;
+  /** the step this field is on */
   group: string;
-  /** a small heading inside the tab */
+  /** a heading inside the step */
   section?: string;
   wide?: boolean;
 };
 
-export const TAB = { place: "Place", costs: "Costs", season: "Season and travellers", guide: "Guide" };
+export const TAB = { place: "Basics", costs: "Costs", season: "When to go", guide: "Guide" };
 
-/** What each part of the guide tab does, in plain words. */
+/** What each step is for, in one plain sentence. */
+export const TAB_NOTE: Record<string, string> = {
+  [TAB.place]: "Where it is and how people fly there. Most of this is filled in when you search for the place.",
+  [TAB.costs]: "Typical prices for one day on a budget trip, in rupees. Pocketways scales them up for mid-range and luxury trips.",
+  [TAB.season]: "When the place is at its best, and what kind of place it is. This decides how high it ranks in each month.",
+  [TAB.guide]: "What visitors read on the destination page. It also builds the day-by-day plan and meal suggestions.",
+};
+
+/** What each group of fields does, in plain words. */
 export const SECTION_NOTE: Record<string, string> = {
+  "Location on the map": "Where its pin goes on the map. Filled in from the place search, so only change it if the pin looks wrong.",
+  "Flights": "Used to look up live flight prices from every home city.",
+  "One day on a budget trip": "Rough prices are fine. Compare with a similar place if you are unsure.",
+  "Getting there": "How far the place is from the nearest station and airport. Used to price the last leg of a trip.",
+  "Best time to go": "Click the months. Green means a good time to visit, red means a bad time.",
+  "Type of place": "Used to suggest the right weather, and to match trips to what people are looking for.",
   "About the place": "Shown on the destination card, in search results and at the top of its guide page.",
   "Day-by-day plan": "These build the itinerary: the sights fill each day, in this order.",
   "Food": "These become the breakfast, lunch and dinner suggestions, each with a veg and a non-veg option.",
   "Visitor tips": "Shown on the guide page and in the PDF people download.",
 };
 
+const CLIMATE = { beach: "Beach or coast", desert: "Desert", gulf: "Gulf or city", high: "High mountains", hill: "Hills", plain: "Plains or city", trop: "Tropical or rainforest" };
+
 export const FIELDS: Record<Kind, Field[]> = {
   destination: [
-    { key: "name", label: "Name", type: "text", required: true, group: TAB.place },
-    { key: "state", label: "State or region", type: "text", required: true, group: TAB.place },
-    { key: "country", label: "Country", type: "text", group: TAB.place, hint: "only for places outside India" },
+    { key: "name", label: "Place name", type: "text", required: true, group: TAB.place, placeholder: "Hampi" },
+    { key: "state", label: "State or region", type: "text", required: true, group: TAB.place, placeholder: "Karnataka" },
     { key: "intl", label: "This place is outside India", type: "bool", group: TAB.place },
-    { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place },
-    { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place },
-    { key: "iata", label: "Nearest airport code", type: "text", group: TAB.place, required: true, hint: "Needed for live flight prices. Three letters, such as GOI. If the place has no airport, use the nearest one." },
-    { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "used in links, such as /guides/goa. Can't be changed later." },
-    { key: "stay", label: "Room per night (₹)", type: "number", required: true, group: TAB.costs },
-    { key: "food", label: "Food per person per day (₹)", type: "number", required: true, group: TAB.costs },
-    { key: "local", label: "Local transport per day (₹)", type: "number", required: true, group: TAB.costs, hint: "per vehicle" },
-    { key: "act", label: "Activities per person per day (₹)", type: "number", required: true, group: TAB.costs },
-    { key: "rail", label: "Road km to a railway station", type: "nnumber", group: TAB.costs, hint: "leave empty if there is no train option" },
-    { key: "air", label: "Road km to an airport", type: "nnumber", group: TAB.costs, hint: "leave empty if there is no flight option" },
-    { key: "best", label: "Best months to go", type: "months", group: TAB.season, required: true, hint: "Decides how high it ranks each month and what its page says. Pick at least one." },
-    { key: "avoid", label: "Months to avoid", type: "months", group: TAB.season },
-    { key: "clim", label: "Climate", type: "select", opts: ["beach", "desert", "gulf", "high", "hill", "plain", "trop"], required: true, group: TAB.season },
-    { key: "for", label: "Good for", type: "multi", opts: ["friends", "couple", "family", "solo"], group: TAB.season },
-    { key: "modes", label: "Ways to get there", type: "multi", opts: ["flight", "train", "bus", "car"], group: TAB.season, hint: "leave all off to allow every option" },
-    { key: "kids", label: "Good with kids", type: "bool", group: TAB.season, section: "Good to know" },
-    { key: "noKids", label: "Not suited to young kids", type: "bool", group: TAB.season, section: "Good to know" },
-    { key: "easy", label: "Easy trip", type: "bool", group: TAB.season, section: "Good to know" },
-    { key: "offbeat", label: "Offbeat pick", type: "bool", group: TAB.season, section: "Good to know" },
-    { key: "visaEasy", label: "Visa is easy", type: "bool", group: TAB.season, section: "Good to know" },
-    { key: "visa", label: "Visa note", type: "text", group: TAB.season, section: "Good to know", wide: true },
-    { key: "rating", label: "Rating", type: "number", required: true, group: TAB.guide, section: "About the place", hint: "Out of 5. Shown on the card and used to rank results." },
-    { key: "desc", label: "One-line description", type: "long", required: true, group: TAB.guide, section: "About the place", wide: true, placeholder: "Beaches, Portuguese lanes, sunsets and nightlife.", hint: "Keep it to one sentence, under 140 characters." },
+    { key: "country", label: "Country", type: "text", group: TAB.place, showIf: (f) => f.intl === true },
+    { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place, section: "Location on the map" },
+    { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place, section: "Location on the map" },
+    { key: "iata", label: "Nearest airport (3-letter code)", type: "text", group: TAB.place, section: "Flights", required: true, placeholder: "GOI", hint: "Needed for live flight prices. If the place has no airport, use the nearest one." },
+    { key: "id", label: "Web address name", type: "text", required: true, group: TAB.place, section: "Flights", hint: "Used in its link. Can't be changed later." },
+    { key: "stay", label: "Hotel room, per night", type: "number", required: true, unit: "₹", group: TAB.costs, section: "One day on a budget trip", hint: "A basic double room." },
+    { key: "food", label: "Food, per person per day", type: "number", required: true, unit: "₹", group: TAB.costs, section: "One day on a budget trip" },
+    { key: "act", label: "Activities, per person per day", type: "number", required: true, unit: "₹", group: TAB.costs, section: "One day on a budget trip", hint: "Entry tickets, rides, small experiences." },
+    { key: "local", label: "Local travel, per day for the group", type: "number", required: true, unit: "₹", group: TAB.costs, section: "One day on a budget trip", hint: "A taxi or a scooter for the whole group." },
+    { key: "rail", label: "Distance to the nearest railway station", type: "nnumber", unit: "km", group: TAB.costs, section: "Getting there", hint: "0 if it is right there." },
+    { key: "air", label: "Distance to the nearest airport", type: "nnumber", unit: "km", group: TAB.costs, section: "Getting there", hint: "0 if it is right there." },
+    { key: "best", label: "Best months to go", type: "months", group: TAB.season, section: "Best time to go", required: true, hint: "Pick at least one." },
+    { key: "avoid", label: "Months to avoid", type: "months", group: TAB.season, section: "Best time to go", hint: "Heavy rain, extreme heat or closed roads." },
+    { key: "clim", label: "What kind of place is it?", type: "select", opts: Object.keys(CLIMATE), optLabels: CLIMATE, required: true, group: TAB.season, section: "Type of place" },
+    { key: "for", label: "Who it suits", type: "multi", opts: ["friends", "couple", "family", "solo"], group: TAB.season, section: "Type of place" },
+    { key: "modes", label: "How people usually get there", type: "multi", opts: ["flight", "train", "bus", "car"], group: TAB.season, advanced: true, hint: "Leave all off to allow every option." },
+    { key: "kids", label: "Good with kids", type: "bool", group: TAB.season, advanced: true },
+    { key: "noKids", label: "Not suited to young kids", type: "bool", group: TAB.season, advanced: true },
+    { key: "easy", label: "An easy trip", type: "bool", group: TAB.season, advanced: true },
+    { key: "offbeat", label: "An offbeat pick", type: "bool", group: TAB.season, advanced: true },
+    { key: "visaEasy", label: "Visa is easy for Indians", type: "bool", group: TAB.season, advanced: true, showIf: (f) => f.intl === true },
+    { key: "visa", label: "Visa note", type: "text", group: TAB.season, advanced: true, wide: true, placeholder: "e-Visa online in 3 days", showIf: (f) => f.intl === true },
+    { key: "rating", label: "Rating", type: "number", required: true, unit: "of 5", group: TAB.guide, section: "About the place", hint: "Shown on the card and used to rank results." },
+    { key: "desc", label: "One-line description", type: "long", required: true, group: TAB.guide, section: "About the place", wide: true, placeholder: "Beaches, Portuguese lanes, sunsets and nightlife.", hint: "One sentence, under 140 characters." },
     { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, section: "About the place", required: true, hint: "People find this place through the vibe filters. Pick at least one." },
     { key: "hl", label: "Things to see and do", type: "lines", group: TAB.guide, section: "Day-by-day plan", required: true, min: 3, rec: [6, 9], placeholder: "Fort Aguada sunset and Sinquerim beach", hint: "Real sights, in a sensible order. At least 3." },
-    { key: "near", label: "Day trip nearby", type: "text", group: TAB.guide, section: "Day-by-day plan", wide: true, placeholder: "Gokarna (2 h)", hint: "Added as a day-trip idea in longer plans. Say how far it is." },
     { key: "eat", label: "Dishes to try", type: "lines", group: TAB.guide, section: "Food", required: true, min: 3, rec: [5, 8], placeholder: "Goan fish thali", hint: "Just the dish name. Add some vegetarian and some non-vegetarian. At least 3." },
     { key: "tips", label: "Practical tips", type: "lines", group: TAB.guide, section: "Visitor tips", rec: [3, 5], placeholder: "Rent a scooter for ₹300–500 a day, the cheapest way around" },
-    { key: "skip", label: "What to skip", type: "lines", group: TAB.guide, section: "Visitor tips", rec: [1, 3], placeholder: "Water-sports touts on the beach: compare prices first" },  ],
+    { key: "near", label: "Day trip nearby", type: "text", group: TAB.guide, advanced: true, wide: true, placeholder: "Gokarna (2 h)", hint: "Added as a day-trip idea in longer plans. Say how far it is." },
+    { key: "skip", label: "What to skip", type: "lines", group: TAB.guide, advanced: true, rec: [1, 3], placeholder: "Water-sports touts on the beach: compare prices first" },
+  ],
   origin: [
-    { key: "name", label: "City name", type: "text", required: true, group: TAB.place },
-    { key: "iata", label: "Airport code", type: "text", group: TAB.place, hint: "three capital letters, if the city has an airport" },
-    { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place },
-    { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place },
-    { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "lowercase letters, numbers and dashes. Can't be changed later." },
+    { key: "name", label: "City name", type: "text", required: true, group: TAB.place, placeholder: "Pune" },
+    { key: "iata", label: "Airport (3-letter code)", type: "text", group: TAB.place, placeholder: "PNQ", hint: "If the city has an airport. Used for flight prices from here." },
+    { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place, section: "Location on the map" },
+    { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place, section: "Location on the map" },
+    { key: "id", label: "Web address name", type: "text", required: true, group: TAB.place, hint: "Lowercase letters, numbers and dashes. Can't be changed later." },
   ],
   vibe: [
-    { key: "label", label: "Name shown on the chip", type: "text", required: true, group: TAB.place },
-    { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "destinations with a matching vibe name are listed under it. Can't be changed later." },
+    { key: "label", label: "Name shown on the chip", type: "text", required: true, group: TAB.place, placeholder: "Beach" },
+    { key: "id", label: "Web address name", type: "text", required: true, group: TAB.place, hint: "Destinations tagged with this name are listed under it. Can't be changed later." },
   ],
 };
-
 export const BLANK: Record<Kind, Item> = {
   destination: { id: "", name: "", state: "", clim: "plain", for: ["friends", "couple"], best: [], avoid: [], tags: [], hl: [], eat: [], tips: [], skip: [], near: "", desc: "", lat: "", lng: "", rating: "4", stay: "", food: "", local: "", act: "", rail: "", air: "" } as Item,
   origin: { id: "", name: "", lat: "", lng: "", iata: "" } as Item,
@@ -113,6 +137,8 @@ export function fromForm(kind: Kind, form: Record<string, unknown>): Item {
       default: { const s = typeof v === "string" ? v.trim() : ""; if (s || f.required || f.key === "near") out[f.key] = s; }
     }
   }
+  // details that only apply abroad are dropped for a place in India, even if they were typed before switching
+  if (kind === "destination" && out.intl !== true) { delete out.country; delete out.visa; delete out.visaEasy; }
   return out as Item;
 }
 
