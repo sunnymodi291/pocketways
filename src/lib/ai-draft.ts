@@ -1,4 +1,4 @@
-import { groqJson } from "./ai";
+import { groqCall } from "./ai";
 import type { Destination } from "./types";
 
 const CLIMATES = ["beach", "desert", "gulf", "high", "hill", "plain", "trop"];
@@ -71,14 +71,14 @@ All money is in Indian rupees (INR) for the BUDGET style of travel: "stay" is on
 "tags" use only these vibe names: {VIBES}. "for" uses only: friends, couple, family, solo. "clim" is one of: beach, desert, gulf, high, hill, plain, trop. "rating" is between 3.8 and 4.8. "iata" is the three-letter code of the nearest airport. Add true flags only when they clearly apply: kids, noKids, easy, offbeat{VISA}.
 Use exactly these keys: desc, tags, for, clim, stay, food, local, act, rail, air, iata, rating, hl, eat, tips, skip, near, kids, noKids, easy, offbeat{VISAKEYS}.`;
 
-/** Asks the model to write the guide content and costs for a place. Null when AI is off or did not answer. */
-export async function draftDestination(input: DraftInput, ctx: { vibeIds: string[]; example?: Destination }): Promise<Draft | null> {
+/** Asks the model to write the guide content and costs for a place. Says why when it could not. */
+export async function draftDestination(input: DraftInput, ctx: { vibeIds: string[]; example?: Destination }): Promise<Draft | { error: string }> {
   const system = SYSTEM.replace("{VIBES}", ctx.vibeIds.join(", ")).replace("{VISA}", input.intl ? ", visaEasy" : "").replace("{VISAKEYS}", input.intl ? ", visaEasy, visa (one line about visa for Indian passport holders)" : "");
   const place = [input.name, input.state, input.country].filter(Boolean).join(", ");
   const user = `Write the data for: ${place}${input.lat != null ? ` (latitude ${input.lat}, longitude ${input.lng})` : ""}.${ctx.example ? `\nHere is an existing entry, to match its style and level of detail (do not copy it):\n${example(ctx.example)}` : ""}`;
-  const raw = await groqJson(system, user);
-  if (raw === null) return null;
-  return sanitizeDraft(raw, { vibeIds: ctx.vibeIds, intl: input.intl });
+  const res = await groqCall(system, user);
+  if ("error" in res) return res;
+  return sanitizeDraft(res.data, { vibeIds: ctx.vibeIds, intl: input.intl });
 }
 
 export interface Trend { name: string; region: string; countryCode: string; why: string; season: string }
@@ -104,12 +104,12 @@ export function parseTrending(raw: unknown, existing: { id: string; name: string
 }
 
 /** Destinations Indian travellers are heading to around now that are not in the catalog yet. */
-export async function suggestTrending(existing: { id: string; name: string }[], when = new Date()): Promise<Trend[] | null> {
+export async function suggestTrending(existing: { id: string; name: string }[], when = new Date()): Promise<Trend[] | { error: string }> {
   const month = when.toLocaleString("en-IN", { month: "long", year: "numeric" });
   const system = `You are a travel analyst for Pocketways, a budget trip planner for Indian travellers. Reply with one JSON object only: {"destinations":[{"name","region","countryCode","why","season"}]}.
 "name" is the well-known place name, "region" the state or region, "countryCode" the two-letter country code, "why" one short sentence on why Indian travellers are heading there around now (at most 120 characters), "season" the best months to go.
 Only real, popular leisure destinations that suit trips of 3 to 7 days. Include about 8 in India and 4 abroad. Never include a place from the exclusion list.`;
   const user = `It is ${month}. Which 12 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already added): ${existing.map((e) => e.name).join(", ")}`;
-  const raw = await groqJson(system, user, { maxTokens: 1800 });
-  return raw === null ? null : parseTrending(raw, existing);
+  const res = await groqCall(system, user, { maxTokens: 1800 });
+  return "error" in res ? res : parseTrending(res.data, existing);
 }

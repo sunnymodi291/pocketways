@@ -29,6 +29,6 @@ export async function POST(req: Request) {
     vibeIds: cat.vibes.map((v) => v.id),
     example: cat.destinations.find((d) => !d.intl && d.hl.length >= 6) ?? cat.destinations[0],
   });
-  if (!draft) return fail(502, "The AI did not answer. Try again in a moment.");
+  if ("error" in draft) return fail(502, draft.error);
   return ok(draft);
 }

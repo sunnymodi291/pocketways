@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const hit = g.__twtrend;
   if (!refresh && hit && hit.key === key && Date.now() - hit.at < TTL) return ok({ configured: true, trends: hit.list });
   const list = await suggestTrending(cat.destinations);
-  if (!list) return hit ? ok({ configured: true, trends: hit.list, stale: true }) : fail(502, "The AI did not answer. Try again in a moment.");
+  if ("error" in list) return hit ? ok({ configured: true, trends: hit.list, stale: true }) : fail(502, list.error);
   g.__twtrend = { key, at: Date.now(), list };
   return ok({ configured: true, trends: list });
 }

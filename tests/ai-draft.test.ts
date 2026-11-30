@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { groqJson } from "@/lib/ai";
+import { groqCall, groqJson } from "@/lib/ai";
 import { draftDestination, parseTrending, sanitizeDraft } from "@/lib/ai-draft";
 import { TEST_DESTINATIONS } from "./fixtures/destinations";
 import { destinationSchema } from "@/lib/destination-schema";
@@ -116,16 +116,33 @@ describe("talking to the AI", () => {
     const f = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(good) } }] }) });
     vi.stubGlobal("fetch", f);
     const out = await draftDestination({ name: "Hampi", state: "Karnataka", intl: false }, { vibeIds });
-    expect(out?.fill.near).toBe("Anegundi (30 min)");
+    expect("fill" in out && out.fill.near).toBe("Anegundi (30 min)");
     const [url, init] = f.mock.calls[0];
     expect(String(url)).toContain("api.groq.com");
     expect((init as RequestInit).headers).toMatchObject({ Authorization: "Bearer test-key" });
     expect(JSON.parse(String((init as RequestInit).body)).response_format).toEqual({ type: "json_object" });
   });
 
+  it("says why: bad key, rate limit, or a retired model that is then replaced by the next one", async () => {
+    process.env.GROQ_API_KEY = "test-key";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }));
+    expect(await groqCall("s", "u")).toEqual({ error: expect.stringMatching(/rejected the API key/) });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 429, json: async () => ({}) }));
+    expect(await groqCall("s", "u")).toEqual({ error: expect.stringMatching(/rate limit/) });
+    const f = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ error: { message: "model has been decommissioned" } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: "{\"a\":1}" } }] }) });
+    vi.stubGlobal("fetch", f);
+    expect(await groqCall("s", "u")).toEqual({ data: { a: 1 } });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String((f.mock.calls[0][1] as RequestInit).body)).model).not.toBe(JSON.parse(String((f.mock.calls[1][1] as RequestInit).body)).model);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: { message: "bad thing" } }) }));
+    expect(await groqCall("s", "u")).toEqual({ error: expect.stringContaining("bad thing") });
+  });
+
   it("returns null when the service fails or answers with something that is not JSON", async () => {
     process.env.GROQ_API_KEY = "test-key";
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }));
     expect(await groqJson("s", "u")).toBeNull();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: "sorry, no" } }] }) }));
     expect(await groqJson("s", "u")).toBeNull();
