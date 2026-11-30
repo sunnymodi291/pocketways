@@ -24,9 +24,11 @@ describe("itinerary", () => {
   });
   it("never shows fish or meat as the vegetarian option", () => {
     const meat = /fish|prawn|pork|chicken|mutton|lamb|lobster|crab/i;
+    // a caution such as "(ask for no meat or fish stock)" tells a vegetarian what to avoid; it is not a dish
+    const dish = (text: string) => text.replace(/\(ask for no [^)]*\)/gi, "");
     for (const d of DESTINATIONS) {
       const s = st({ days: 5 });
-      for (const day of itinerary(s, evaluate(s, d))) for (const slot of day.slots) if (slot.meal) expect(slot.meal.veg).not.toMatch(meat);
+      for (const day of itinerary(s, evaluate(s, d))) for (const slot of day.slots) if (slot.meal) expect(dish(slot.meal.veg)).not.toMatch(meat);
     }
   });
 });
