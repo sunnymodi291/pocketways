@@ -10,7 +10,7 @@ import { ItemEditor, labelOf } from "./item-editor";
 import type { Prefill } from "./trending";
 import { FixDishes } from "./fix-dishes";
 import { regionOf } from "./region";
-import { Badge, ConfirmDialog, EmptyState, MonthStrip } from "./ui";
+import { Badge, ConfirmDialog, EmptyState, MonthStrip, Segmented } from "./ui";
 
 const NAMES: Record<Kind, { one: string; many: string; add: string; icon: typeof MapPin }> = {
   destination: { one: "destination", many: "destinations", add: "Add destination", icon: MapPin },
@@ -80,16 +80,9 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${n.many}`} aria-label={`Search ${n.many}`} className="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-sm outline-none focus:border-primary" />
         </div>
         {FILTERS[kind].length > 1 && (
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
-            {FILTERS[kind].map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
-                className={cn("h-9 rounded-full border px-3.5 text-xs font-medium transition-colors", filter === k ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary")}>
-                {label}{k === "attention" && attention > 0 && <span className="ml-1.5 rounded-full bg-warn/20 px-1.5 text-warn">{attention}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        <Button type="button" onClick={() => setEditing({ item: null })} className="ml-auto"><Plus /> {n.add}</Button>
+          <Segmented value={filter} onChange={setFilter} label="Filter"
+            options={FILTERS[kind].map(([value, label]) => ({ value, label, badge: value === "attention" ? attention : undefined }))} />
+        )}        <Button type="button" onClick={() => setEditing({ item: null })} className="ml-auto"><Plus /> {n.add}</Button>
       </div>
 
       {kind === "destination" && <div className="mb-4 empty:hidden"><FixDishes destinations={items} onUpdated={onChange} /></div>}

@@ -90,3 +90,27 @@ export function Bars({ values, labels }: { values: number[]; labels?: string[] }
     </div>
   );
 }
+/**
+ * A row of options in one rounded track, like a switch with several positions. The chosen one is filled. On a narrow
+ * screen the row scrolls sideways instead of breaking onto several lines.
+ */
+export function Segmented<T extends string>({ value, onChange, options, label, className }: {
+  value: T; onChange: (v: T) => void; label: string; className?: string;
+  options: { value: T; label: string; badge?: number }[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}
+      className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-surface-2/60 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+            className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-surface hover:text-foreground")}>
+            {o.label}
+            {o.badge !== undefined && o.badge > 0 && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 tabular-nums", on ? "bg-primary-foreground/25" : "bg-warn/20 text-warn")}>{o.badge}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Trend } from "@/lib/ai-draft";
 import { isCovered, lakhs, monthsOf } from "@/lib/coverage";
 import { cn } from "@/lib/utils";
-import { Badge, EmptyState, MonthStrip } from "./ui";
+import { Dropdown } from "@/components/kit";
+import { Badge, EmptyState, MonthStrip, Segmented } from "./ui";
 
 export type Prefill = { name: string; countryCode?: string };
 const DISMISSED = "tw-admin-dismissed-trends";
@@ -103,15 +104,15 @@ function VisitorBars({ monthly, yearly, best }: { monthly: number[]; yearly?: nu
           })}
         </div>
       </div>
-      <div className="mt-1.5 flex gap-1.5" aria-hidden>
+      <div className="mt-1.5 flex gap-1.5 pb-3" aria-hidden>
         {MONTH.map((m, i) => (
           <span key={m} className={cn("relative flex-1 text-center text-[10px] transition-colors", shown === i ? "font-semibold text-foreground" : "text-muted-foreground")}>
             {m}
-            {i === now && <span className="absolute top-full left-1/2 mt-0.5 size-1 -translate-x-1/2 rounded-full bg-foreground" />}
+            {i === now && <span className="absolute top-full left-1/2 mt-1 size-1.5 -translate-x-1/2 rounded-full bg-foreground" />}
           </span>
         ))}
       </div>
-      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-muted-foreground">
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-line pt-3 text-[10px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-good" /> Good time to go</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-primary/80" /> Other months</span>
         <span className="inline-flex items-center gap-1.5"><Crown className="size-3 text-warn" /> Busiest</span>
@@ -184,7 +185,6 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
   }, [tr.visible, where, order, now]);
   const WHERE: ["all" | "india" | "abroad", string][] = [["all", "All"], ["india", "In India"], ["abroad", "Abroad"]];
   const ORDER: ["visitors" | "now" | "found", string][] = [["visitors", "Most visitors"], ["now", "Busiest this month"], ["found", "As suggested"]];
-  const chip = (on: boolean) => cn("h-9 rounded-full border px-3.5 text-xs font-medium transition-colors", on ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary");
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -192,19 +192,17 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
         <Button type="button" variant="outline" size="sm" onClick={tr.refresh} disabled={tr.loading}>{tr.loading ? <Loader2 className="animate-spin" /> : <RefreshCw />} Find new ideas</Button>
       </div>
       {tr.configured && tr.visible.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
-            {WHERE.map(([k, label]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className={chip(where === k)}>{label}</button>)}
+        <div className="mb-4 grid gap-3 sm:flex sm:flex-wrap sm:items-end sm:justify-between">
+          <div>
+            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Show</span>
+            <Segmented value={where} onChange={setWhere} label="Show" options={WHERE.map(([value, label]) => ({ value, label }))} />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Sort by</span>
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Sort">
-              {ORDER.map(([k, label]) => <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder(k)} className={chip(order === k)}>{label}</button>)}
-            </div>
+          <div className="sm:w-60">
+            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Sort by</span>
+            <Dropdown label="Sort by" value={order} onChange={(v) => setOrder(v as typeof order)} options={ORDER.map(([v, label]) => ({ v, label }))} triggerClassName="h-10 bg-surface-2" />
           </div>
         </div>
-      )}
-      {tr.configured && tr.hidden.length > 0 && (
+      )}      {tr.configured && tr.hidden.length > 0 && (
         <section className="mb-4 overflow-hidden rounded-xl border border-line bg-surface" aria-label="Hidden ideas">
           <button type="button" onClick={() => setShowHidden((s) => !s)} aria-expanded={showHidden}
             className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/60">
