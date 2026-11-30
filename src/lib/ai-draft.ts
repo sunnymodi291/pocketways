@@ -1,4 +1,5 @@
 import { groqCall } from "./ai";
+import { isCovered } from "./coverage";
 import { DISH_KINDS, dishCoverage } from "./dishes";
 import type { Destination } from "./types";
 
@@ -88,33 +89,32 @@ export async function draftDestination(input: DraftInput, ctx: { vibeIds: string
 
 export interface Trend { name: string; region: string; countryCode: string; why: string; season: string }
 
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-
-/** Keeps well-formed suggestions that are not already in the catalog (matched by name or link name), one per place. */
+/** Keeps well-formed suggestions that are not already covered by a destination we have, one per place. */
 export function parseTrending(raw: unknown, existing: { id: string; name: string }[]): Trend[] {
   const arr = (raw && typeof raw === "object" ? (raw as { destinations?: unknown }).destinations : null) ?? [];
   if (!Array.isArray(arr)) return [];
-  const have = new Set(existing.flatMap((e) => [norm(e.id), norm(e.name)]));
   const seen = new Set<string>();
   const out: Trend[] = [];
   for (const x of arr) {
     const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
     const name = str(o.name, 60);
-    const key = norm(name);
-    if (!name || have.has(key) || seen.has(key)) continue;
+    const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!name || isCovered(name, existing) || seen.has(key)) continue;
     seen.add(key);
     out.push({ name, region: str(o.region, 60), countryCode: str(o.countryCode, 2).toUpperCase(), why: str(o.why, 160), season: str(o.season, 60) });
   }
-  return out.slice(0, 12);
+  return out.slice(0, 15);
 }
-
-/** Destinations Indian travellers are heading to around now that are not in the catalog yet. */
-export async function suggestTrending(existing: { id: string; name: string }[], when = new Date()): Promise<Trend[] | { error: string }> {
+/** Destinations Indian travellers are heading to around now that are not covered yet, and how many ideas were checked. */
+export async function suggestTrending(existing: { id: string; name: string }[], when = new Date()): Promise<{ trends: Trend[]; suggested: number } | { error: string }> {
   const month = when.toLocaleString("en-IN", { month: "long", year: "numeric" });
   const system = `You are a travel analyst for Pocketways, a budget trip planner for Indian travellers. Reply with one JSON object only: {"destinations":[{"name","region","countryCode","why","season"}]}.
-"name" is the well-known place name, "region" the state or region, "countryCode" the two-letter country code, "why" one short sentence on why Indian travellers are heading there around now (at most 120 characters), "season" the best months to go.
-Only real, popular leisure destinations that suit trips of 3 to 7 days. Include about 8 in India and 4 abroad. Never include a place from the exclusion list.`;
-  const user = `It is ${month}. Which 12 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already added): ${existing.map((e) => e.name).join(", ")}`;
-  const res = await groqCall(system, user, { maxTokens: 1800 });
-  return "error" in res ? res : parseTrending(res.data, existing);
+"name" is the well-known place name on its own (one place, not a bundle), "region" the state or region, "countryCode" the two-letter country code, "why" one short sentence on why Indian travellers are heading there around now (at most 120 characters), "season" the best months to go, like "Nov-Feb".
+Only real leisure destinations that suit trips of 3 to 7 days. Mix famous places with rising or offbeat ones. Include about 14 in India and 10 abroad.
+Never include any place, or any town or area close to one, from the exclusion list: those are already covered.`;
+  const user = `It is ${month}. Which 24 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already covered): ${existing.map((e) => e.name).join("; ")}`;
+  const res = await groqCall(system, user, { maxTokens: 3500 });
+  if ("error" in res) return res;
+  const raw = (res.data as { destinations?: unknown })?.destinations;
+  return { trends: parseTrending(res.data, existing), suggested: Array.isArray(raw) ? raw.length : 0 };
 }

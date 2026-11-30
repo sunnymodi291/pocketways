@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 40;
 
 const TTL = 12 * 3600_000;
-const g = globalThis as unknown as { __twtrend?: { key: string; at: number; list: Trend[] } };
+const g = globalThis as unknown as { __twtrend?: { key: string; at: number; list: Trend[]; suggested: number } };
 
 /** Destinations trending with Indian travellers that are not in the catalog yet. Admins only. ?refresh=1 asks again. */
 export async function GET(req: Request) {
@@ -18,9 +18,9 @@ export async function GET(req: Request) {
   const key = cat.destinations.map((d) => d.id).sort().join(",");
   const refresh = new URL(req.url).searchParams.get("refresh") === "1";
   const hit = g.__twtrend;
-  if (!refresh && hit && hit.key === key && Date.now() - hit.at < TTL) return ok({ configured: true, trends: hit.list });
-  const list = await suggestTrending(cat.destinations);
-  if ("error" in list) return hit ? ok({ configured: true, trends: hit.list, stale: true }) : fail(502, list.error);
-  g.__twtrend = { key, at: Date.now(), list };
-  return ok({ configured: true, trends: list });
+  if (!refresh && hit && hit.key === key && Date.now() - hit.at < TTL) return ok({ configured: true, trends: hit.list, suggested: hit.suggested });
+  const res = await suggestTrending(cat.destinations);
+  if ("error" in res) return hit ? ok({ configured: true, trends: hit.list, suggested: hit.suggested, stale: true }) : fail(502, res.error);
+  g.__twtrend = { key, at: Date.now(), list: res.trends, suggested: res.suggested };
+  return ok({ configured: true, trends: res.trends, suggested: res.suggested });
 }
