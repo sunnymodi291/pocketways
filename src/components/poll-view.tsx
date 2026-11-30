@@ -15,6 +15,7 @@ import { useAccount } from "@/lib/use-account";
 import { PollEditDialog, type PollPatch } from "./poll-edit-dialog";
 import { cn } from "@/lib/utils";
 import { Header } from "./header";
+import { PlannerLink } from "./planner-link";
 import { SavedHost } from "./saved-host";
 import { DestIcon, Num } from "./kit";
 import { WhatsAppIcon } from "./brand-icons";
@@ -336,7 +337,7 @@ export function PollView({ id }: { id: string }) {
                       <div className="text-xl leading-none font-bold tabular-nums"><Num value={o.votes} ms={400} /></div>
                       <div className="mt-1 text-[10px] tracking-wide text-muted-foreground uppercase">{o.votes === 1 ? "vote" : "votes"}</div>
                     </div>
-                    <Link href={`/#from=${o.from}&days=${o.days}&trip=${o.id}`} title="See this trip" aria-label={`See ${d.name}`} className="group/open grid size-10 shrink-0 place-items-center rounded-lg border border-line transition-colors duration-200 hover:border-primary hover:bg-primary/10 hover:text-primary"><ArrowUpRight className="size-4 transition-transform duration-200 ease-out group-hover/open:translate-x-0.5 group-hover/open:-translate-y-0.5" /></Link>
+                    <PlannerLink href={`/#from=${o.from}&days=${o.days}&trip=${o.id}`} title="See this trip" aria-label={`See ${d.name}`} className="group/open grid size-10 shrink-0 place-items-center rounded-lg border border-line transition-colors duration-200 hover:border-primary hover:bg-primary/10 hover:text-primary"><ArrowUpRight className="size-4 transition-transform duration-200 ease-out group-hover/open:translate-x-0.5 group-hover/open:-translate-y-0.5" /></PlannerLink>
                   </div>
                 );
               })}

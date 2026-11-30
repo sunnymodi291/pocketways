@@ -9,6 +9,7 @@ import { iconByName } from "@/lib/icons";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { originOptions } from "./filters-panel";
+import { PlannerLink } from "./planner-link";
 import { Header } from "./header";
 import { DestIcon, Dropdown } from "./kit";
 import { SavedHost } from "./saved-host";
@@ -44,7 +45,7 @@ function BreakCard({ b, from, budget }: { b: Break; from: string; budget: number
             const I = iconByName(r.mode!.icon);
             return (
               <li key={r.d.id}>
-                <Link href={`/#from=${from}&days=${b.days}&month=${month}&budget=${budget}&trip=${r.d.id}`}
+                <PlannerLink href={`/#from=${from}&days=${b.days}&month=${month}&budget=${budget}&trip=${r.d.id}`}
                   className="group flex items-center gap-3 rounded-lg border border-line bg-surface-2/40 p-2.5 transition-colors hover:border-primary">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface"><DestIcon d={r.d} className="size-5" /></span>
                   <span className="min-w-0 flex-1">
@@ -53,7 +54,7 @@ function BreakCard({ b, from, budget }: { b: Break; from: string; budget: number
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{fmt(r.cost.total)}</span>
                   <ChevronRight className="size-4 text-muted-foreground transition-colors group-hover:text-primary" />
-                </Link>
+                </PlannerLink>
               </li>
             );
           })}

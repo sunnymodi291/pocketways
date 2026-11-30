@@ -13,6 +13,7 @@ import type { Destination } from "@/lib/types";
 import { Chip, DestIcon, Dropdown } from "./kit";
 import { Header } from "./header";
 import { SavedHost } from "./saved-host";
+import { PlannerLink } from "./planner-link";
 import { SectionNav } from "./section-nav";
 import { DestPhoto } from "./dest-photo";
 import { WeatherForecast } from "./weather-forecast";
@@ -122,7 +123,7 @@ export function UnderList({ amount, city }: { amount: number; city: string }) {
         })}
       </div>
       {!results.length && <p className="text-muted-foreground">Nothing fits that budget in this month.</p>}
-      <Button asChild className="mt-8 rounded-lg"><Link href={`/#from=${city}&budget=${amount}&days=4`}>Open in planner with filters <ArrowRight /></Link></Button>
+      <Button asChild className="mt-8 rounded-lg"><PlannerLink href={`/#from=${city}&budget=${amount}&days=4`}>Open in planner with filters <ArrowRight /></PlannerLink></Button>
     </Shell>
   );
 }
@@ -231,7 +232,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
       <div className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-[200px_160px_auto]">
         <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Starting from</span><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions} triggerClassName="border-transparent bg-surface-2" /></label>
         <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Trip length</span><Dropdown label="Trip length" value={String(days)} onChange={(v) => setDays(Number(v))} options={[2, 3, 4, 5, 7, 10].map((n) => ({ v: String(n), label: `${n} days` }))} triggerClassName="border-transparent bg-surface-2" /></label>
-        <Button asChild className="h-10 rounded-lg"><Link href={`/#from=${from}&days=${days}&trip=${d.id}`}>Plan this trip <ArrowRight /></Link></Button>
+        <Button asChild className="h-10 rounded-lg"><PlannerLink href={`/#from=${from}&days=${days}&trip=${d.id}`}>Plan this trip <ArrowRight /></PlannerLink></Button>
       </div>
 
       <Sec id="overview" title="At a glance" icon={Compass}>
@@ -393,7 +394,7 @@ export function GuideDetail({ d, nowMonth }: { d: Destination; nowMonth: number 
       <div className="mt-10 rounded-2xl border border-primary/40 bg-primary/10 p-6 text-center">
         <h3 className="text-lg font-semibold">Ready for {d.name}?</h3>
         <p className="mt-1 text-sm text-muted-foreground">Get live fares, stay links and a shareable plan for your dates.</p>
-        <Button asChild className="mt-4 rounded-lg"><Link href={`/#from=${from}&days=${days}&trip=${d.id}`}>Plan this trip <ArrowRight /></Link></Button>
+        <Button asChild className="mt-4 rounded-lg"><PlannerLink href={`/#from=${from}&days=${days}&trip=${d.id}`}>Plan this trip <ArrowRight /></PlannerLink></Button>
       </div>
 
       <H2>More guides you may like</H2>

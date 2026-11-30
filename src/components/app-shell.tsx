@@ -83,6 +83,8 @@ export function AppShell() {
   }, [storeActions]);
 
   // ---------- URL hash: share links in, state out ----------
+  // the last address we acted on, so a late re-check (below) never applies the same link twice
+  const lastHash = useRef("");
   const route = useCallback(() => {
     const h = location.hash;
     const st = storeActions();
@@ -93,6 +95,8 @@ export function AppShell() {
       return list.length ? st.openSaved(list) : toast("That shared list is empty");
     }
     if (h.length > 1 && /(^#|&)(from|budget|days|month|trip)=/.test(h)) {
+      if (h === lastHash.current) return;
+      lastHash.current = h;
       setLeaving(false);
       st.openFromHash(h);
       setAnimateKey((k) => k + 1);
@@ -100,8 +104,10 @@ export function AppShell() {
   }, [router, storeActions]);
   useEffect(() => {
     route();
+    // after a link from another page the address can settle a moment after this mounts, so look once more
+    const late = [setTimeout(route, 0), setTimeout(route, 150)];
     window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
+    return () => { late.forEach(clearTimeout); window.removeEventListener("hashchange", route); };
   }, [route]);
   // sent here from a poll link while signed out: ask them to sign in, then take them back to that poll
   useEffect(() => {
@@ -115,7 +121,11 @@ export function AppShell() {
     history.replaceState(null, "", location.pathname + location.hash);
   }, []);
   useEffect(() => {
-    if (started) history.replaceState(null, "", hashFor(S, selectedId));
+    if (started) {
+      const h = hashFor(S, selectedId);
+      lastHash.current = h; // our own address, not a link to act on
+      history.replaceState(null, "", h);
+    }
   }, [started, S, selectedId]);
 
   // ---------- camera follows the selection: fly to the open trip, or fit all trips ----------

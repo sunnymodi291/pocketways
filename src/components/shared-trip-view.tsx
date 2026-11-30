@@ -30,7 +30,9 @@ export function SharedTripView({ trip: t }: { trip: SharedTripData }) {
       replaceSaved([{ id: t.destId, from: t.fromId, days: t.days, travelers: t.travelers, stay: t.stay as "budget", savedAt: Date.now() }, ...saved]);
     }
     toast("Added to My trips. You can edit it now.");
-    router.push(`/#from=${t.fromId}&days=${t.days}&month=${t.month}&travelers=${t.travelers}&stay=${t.stay}&trip=${t.destId}`);
+    const hash = `#from=${t.fromId}&days=${t.days}&month=${t.month}&travelers=${t.travelers}&stay=${t.stay}&trip=${t.destId}`;
+    useTrip.getState().openFromHash(hash);
+    router.push(`/${hash}`);
   };
 
   return (
