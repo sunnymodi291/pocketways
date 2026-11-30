@@ -19,6 +19,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 ## Features
 
 **Plan**
+- A tabbed trip page (Overview, Plan, Travel, Stay, Share) that updates itself when you change the left panel.
 - Budget-first search from 22 Indian cities to 41 destinations in India and abroad, ranked by match, price, distance or rating.
 - Honest cost breakdown per person and per group: travel, stay, food, local transport, activities, buffer and visa.
 - Travel options by flight, train, bus or car, with live flight fares when a [Travelpayouts](https://www.travelpayouts.com) token is set.
@@ -27,6 +28,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 
 **Itinerary**
 - Day-by-day plan with breakfast, lunch and dinner, each with a veg and a non-veg option.
+- Follows your trip settings: change the month, days, travelers or stay style (hostel, budget, mid, luxury) and the plan, daily spend, check-in, meal venues and getting-around advice update at once. Each stay style keeps its own edited plan.
 - Fully editable: change, delete, reorder (across days) or add your own stops. Edits are kept and used everywhere the plan is exported.
 - **Multi-city trips**: chain up to six stops, set days per stop, get priced legs, warnings and one combined itinerary.
 - Export to Google Calendar (one click when signed in, or per-day links), Apple/Outlook (`.ics`), print or save as PDF, or share on WhatsApp.
@@ -37,7 +39,10 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 - Sign in with Google (Auth.js) to sync saved trips and edited itineraries across devices.
 - Public trip pages: share a read-only link (with a preview image) that anyone can open and copy into their own trips.
 - Long-weekend planner: upcoming holiday breaks, including one-day-off bridges, with trips that fit your city and budget.
-- Email reminders: a note the day before your trip, a weather heads-up, and fare-drop alerts (sent by a daily Vercel Cron job).
+- Email reminders: a note the day before your trip, a weather heads-up, and fare-drop alerts where you choose the price (sent by a daily Vercel Cron job).
+- Manage it later: the account page lists your reminders, fare alerts and shared links, with delete and "delete all". Sharing the same trip and plan again reuses the existing link.
+- Copy buttons confirm on the button itself ("Copied"), with no toast.
+- Clean address bar: it shows only the trip (`/#goa`). Your settings are remembered on the device, so refresh and Back still work.
 - Works offline: the app caches itself, and saved trips open from an offline page when there is no signal.
 - Statically generated travel guides and "trips under ₹X from your city" pages for SEO.
 
@@ -79,7 +84,7 @@ The app runs with just the defaults. Each service below is optional and switches
 | `CRON_SECRET` | Daily reminder job | Any long random string. Vercel Cron sends it, so only Vercel can run the job. |
 | `UNSPLASH_ACCESS_KEY` | Destination photos | Server-side only. Responses are cached for a week. |
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Live flight fares | Without a token, fares are estimates. |
-| `FARE_MOCK=1` | Trying the live-fare UI | Returns fake fares in development. |
+| `FARE_MOCK=1` | Trying the live-fare UI | Returns fake fares, tagged "DEMO". Never set it in production. |
 | `NEXT_PUBLIC_SITE_URL` | Sitemap, canonical links, share previews | Your production URL. |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Privacy page | Shown as the contact address. |
 
@@ -110,7 +115,7 @@ Sign-in uses Auth.js, so it works on any domain, including `*.vercel.app`, with 
 ```
 src/
   app/                 routes: planner, guides, multi-city, account, polls, legal, API
-    api/               fare, photo, weather, calendar, poll, me/data
+    api/               fare, photo, weather, calendar, poll, holidays, trips/share, me/data, me/reminders, cron, unsubscribe
   components/          UI (kit.tsx has the shared controls; ui/ has primitives)
   db/                  Drizzle schema and Neon connection
   lib/
@@ -149,14 +154,14 @@ One radius scale (containers 20px, cards 14px, controls 10px, pills full), seman
 ## Roadmap
 
 - Photos and hand-written content for every destination
-- Price alerts by email or WhatsApp
+- Price alerts on WhatsApp
 - Live hotel and bus prices
 - Hindi and other regional languages
 - Move destination data to a database or CMS
 
 ## Notes
 
-Share links from the earlier version of the app (`#from=…&trip=…`, `#saved=…`, `#poll=…`) still work.
+Share links from the earlier version of the app (`#from=…&trip=…`, `#saved=…`, `#poll=…`) still work, and the app shortens the address after opening them. To send someone an exact plan, use **Copy link** under "Share this plan", because the short address does not carry your settings.
 
 ## License
 
