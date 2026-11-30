@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { adminId } from "@/lib/admin";
+import { staffId } from "@/lib/admin";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { fail, ok } from "@/lib/http";
 import { loadAirports } from "@/lib/airports";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Look a place up by name. Admins only. */
 export async function GET(req: Request) {
-  if (!(await adminId())) return fail(404, "not found");
+  if (!(await staffId())) return fail(404, "not found");
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2 || q.length > 80) return ok({ places: [] });
   const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -32,7 +32,7 @@ const body = z.object({
 
 /** Work out what can be filled in for a chosen place (location, season, costs, airport). */
 export async function POST(req: Request) {
-  if (!(await adminId())) return fail(404, "not found");
+  if (!(await staffId())) return fail(404, "not found");
   let parsed;
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }
   if (!parsed.success) return fail(400, "bad data");

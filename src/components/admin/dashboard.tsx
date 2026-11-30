@@ -1,6 +1,20 @@
 "use client";
 
-import { BellRing, Building2, ExternalLink, LayoutDashboard, Link2, MapPin, Menu, Sparkles, TrendingUp, Users, Vote } from "lucide-react";
+import {
+  BellRing,
+  Building2,
+  ClipboardCheck,
+  ExternalLink,
+  LayoutDashboard,
+  Link2,
+  MapPin,
+  Menu,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Users,
+  Vote,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -9,32 +23,114 @@ import type { Catalog } from "@/lib/catalog-store";
 import { useAccount } from "@/lib/use-account";
 import { Logo } from "@/components/header";
 import { cn } from "@/lib/utils";
+import { ChangesSection, useChanges } from "./changes-section";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
 import { OverviewSection, type Overview } from "./overview";
-import { hrefOf, keyOfHash, keyOfPath, type Key } from "./sections";
+import { canOpen, hrefOf, keyOfHash, keyOfPath, type Key } from "./sections";
+import { TeamSection } from "./team-section";
 import { TrendingSection, useTrending, type Prefill } from "./trending";
 
-const NAV: { group: string; items: { key: Key; label: string; blurb: string; icon: typeof Users }[] }[] = [
-  { group: "", items: [{ key: "overview", label: "Overview", blurb: "How the app is doing and what needs your attention.", icon: LayoutDashboard }] },
-  { group: "Content", items: [
-    { key: "destinations", label: "Destinations", blurb: "The places people can plan trips to. Add, edit or remove them.", icon: MapPin },
-    { key: "trending", label: "Trending", blurb: "Places Indian travellers are heading to around now that you have not added yet. Press Add and the guide is drafted for you to review.", icon: TrendingUp },
-    { key: "origins", label: "Home cities", blurb: "The cities people can start their trip from.", icon: Building2 },
-    { key: "vibes", label: "Vibes", blurb: "The filter chips people use to pick a kind of trip.", icon: Sparkles },
-  ] },
-  { group: "People", items: [
-    { key: "users", label: "Users", blurb: "Everyone who signed in with Google.", icon: Users },
-    { key: "polls", label: "Polls", blurb: "Group polls people created to pick a trip.", icon: Vote },
-    { key: "shares", label: "Shared links", blurb: "Public trip pages people shared.", icon: Link2 },
-    { key: "reminders", label: "Reminders", blurb: "Trip reminders and fare alerts people asked for.", icon: BellRing },
-  ] },
+const NAV: {
+  group: string;
+  items: { key: Key; label: string; blurb: string; icon: typeof Users }[];
+}[] = [
+  {
+    group: "",
+    items: [
+      {
+        key: "overview",
+        label: "Overview",
+        blurb: "How the app is doing and what needs your attention.",
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    group: "Content",
+    items: [
+      {
+        key: "destinations",
+        label: "Destinations",
+        blurb: "The places people can plan trips to. Add, edit or remove them.",
+        icon: MapPin,
+      },
+      {
+        key: "trending",
+        label: "Trending",
+        blurb:
+          "Places Indian travellers are heading to around now that you have not added yet. Press Add and the guide is drafted for you to review.",
+        icon: TrendingUp,
+      },
+      {
+        key: "origins",
+        label: "Home cities",
+        blurb: "The cities people can start their trip from.",
+        icon: Building2,
+      },
+      {
+        key: "vibes",
+        label: "Vibes",
+        blurb: "The filter chips people use to pick a kind of trip.",
+        icon: Sparkles,
+      },
+      {
+        key: "changes",
+        label: "Changes",
+        blurb:
+          "Edits waiting for approval. Nothing an editor saves shows in the app until an admin approves it.",
+        icon: ClipboardCheck,
+      },
+    ],
+  },
+  {
+    group: "People",
+    items: [
+      {
+        key: "users",
+        label: "Users",
+        blurb: "Everyone who signed in with Google.",
+        icon: Users,
+      },
+      {
+        key: "polls",
+        label: "Polls",
+        blurb: "Group polls people created to pick a trip.",
+        icon: Vote,
+      },
+      {
+        key: "shares",
+        label: "Shared links",
+        blurb: "Public trip pages people shared.",
+        icon: Link2,
+      },
+      {
+        key: "reminders",
+        label: "Reminders",
+        blurb: "Trip reminders and fare alerts people asked for.",
+        icon: BellRing,
+      },
+      {
+        key: "team",
+        label: "Editors",
+        blurb:
+          "People you let help with destinations, cities and vibes. Their changes need your approval.",
+        icon: ShieldCheck,
+      },
+    ],
+  },
 ];
 const ALL = NAV.flatMap((g) => g.items);
 
 /** The admin dashboard: everything in the database, in one place, without opening the database. */
-export function AdminDashboard({ initial }: { initial: Catalog }) {
+export function AdminDashboard({
+  initial,
+  role,
+}: {
+  initial: Catalog;
+  role: "admin" | "editor";
+}) {
   const [catalog, setCatalog] = useState(initial);
   const key = keyOfPath(usePathname());
   const [filter, setFilter] = useState<string | undefined>();
@@ -43,15 +139,63 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
   const [data, setData] = useState<Overview | null>(null);
   const [menu, setMenu] = useState(false);
   const { user } = useAccount();
+  const admin = role === "admin";
+  const { changes, reload: reloadChanges } = useChanges();
+  const waiting = (changes ?? []).filter((c) => c.status === "pending");
+  // an editor's own waiting changes, so the lists can mark them and reopen them with what was sent
+  const mine = (kind: "destination" | "origin" | "vibe") =>
+    new Map(
+      waiting
+        .filter((c) => c.kind === kind && c.authorId === user?.id)
+        .map((c) => [c.itemId, c.data as Item]),
+    );
+  const liveItem = (kind: "destination" | "origin" | "vibe", id: string) =>
+    (
+      (kind === "destination"
+        ? catalog.destinations
+        : kind === "origin"
+          ? catalog.origins
+          : catalog.vibes) as unknown as Item[]
+    ).find((x) => x.id === id);
+  /** An admin approved a change: put it in the lists on this page too. */
+  const applied = (
+    kind: "destination" | "origin" | "vibe",
+    item: Item | null,
+  ) => {
+    if (!item) return;
+    const field =
+      kind === "destination"
+        ? "destinations"
+        : kind === "origin"
+          ? "origins"
+          : "vibes";
+    setCatalog((c) => {
+      const list = c[field] as unknown as Item[];
+      return {
+        ...c,
+        [field]: (list.some((x) => x.id === item.id)
+          ? list.map((x) => (x.id === item.id ? item : x))
+          : [...list, item]) as never,
+      };
+    });
+  };
 
-  useEffect(() => { // an older link such as /admin#polls moves to /admin/polls
+  useEffect(() => {
+    // an older link such as /admin#polls moves to /admin/polls
     const old = keyOfHash(location.hash);
     if (old) history.replaceState(null, "", hrefOf(old));
   }, []);
   const loadOverview = useCallback(() => {
-    fetch("/api/admin/data?section=overview").then((r) => (r.ok ? r.json() : null)).then((d) => setData(d)).catch(() => setData(null));
+    if (!admin) return; // editors do not get the counts
+    fetch("/api/admin/data?section=overview")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setData(d))
+      .catch(() => setData(null));
   }, []);
   useEffect(loadOverview, [loadOverview, key]);
+  useEffect(() => {
+    if (key === "changes") reloadChanges();
+  }, [key, reloadChanges]);
 
   const go = (k: string, opts?: { filter?: string; prefill?: Prefill }) => {
     history.pushState(null, "", hrefOf(k as Key));
@@ -65,33 +209,82 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
     if (k === "destinations") return catalog.destinations.length;
     if (k === "origins") return catalog.origins.length;
     if (k === "vibes") return catalog.vibes.length;
-    if (k === "trending") return tr.configured && tr.loaded ? tr.visible.length : undefined;
+    if (k === "trending")
+      return tr.configured && tr.loaded ? tr.visible.length : undefined;
+    if (k === "changes") return waiting.length || undefined;
     const c = data?.counts;
-    return k === "users" ? c?.users : k === "polls" ? c?.polls : k === "shares" ? c?.shares : k === "reminders" ? c?.reminders : undefined;
+    return k === "users"
+      ? c?.users
+      : k === "polls"
+        ? c?.polls
+        : k === "shares"
+          ? c?.shares
+          : k === "reminders"
+            ? c?.reminders
+            : undefined;
   };
 
   const nav = (
     <nav aria-label="Admin sections" className="space-y-4">
-      {NAV.map((g) => (
-        <div key={g.group || "top"}>
-          {g.group && <span className="mb-1 block px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{g.group}</span>}
-          <ul className="space-y-0.5">
-            {g.items.map((i) => {
-              const n = count(i.key);
-              return (
-                <li key={i.key}>
-                  <Link href={hrefOf(i.key)} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); go(i.key); } }} aria-current={i.key === key ? "page" : undefined}
-                    className={cn("group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors", i.key === key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}>
-                    {i.key === key && <span aria-hidden className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full bg-primary" />}
-                    <i.icon className="size-4" /> <span className="flex-1 text-left">{i.label}</span>
-                    {n !== undefined && <span className="rounded-full bg-surface-2 px-2 text-[11px] tabular-nums text-muted-foreground">{n}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      {NAV.map((g) => ({
+        ...g,
+        items: g.items.filter((i) => canOpen(role, i.key)),
+      }))
+        .filter((g) => g.items.length)
+        .map((g) => (
+          <div key={g.group || "top"}>
+            {g.group && (
+              <span className="mb-1 block px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                {g.group}
+              </span>
+            )}
+            <ul className="space-y-0.5">
+              {g.items.map((i) => {
+                const n = count(i.key);
+                return (
+                  <li key={i.key}>
+                    <Link
+                      href={hrefOf(i.key)}
+                      onClick={(e) => {
+                        if (
+                          e.button === 0 &&
+                          !e.metaKey &&
+                          !e.ctrlKey &&
+                          !e.shiftKey &&
+                          !e.altKey
+                        ) {
+                          e.preventDefault();
+                          go(i.key);
+                        }
+                      }}
+                      aria-current={i.key === key ? "page" : undefined}
+                      className={cn(
+                        "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        i.key === key
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+                      )}
+                    >
+                      {i.key === key && (
+                        <span
+                          aria-hidden
+                          className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full bg-primary"
+                        />
+                      )}
+                      <i.icon className="size-4" />{" "}
+                      <span className="flex-1 text-left">{i.label}</span>
+                      {n !== undefined && (
+                        <span className="rounded-full bg-surface-2 px-2 text-[11px] tabular-nums text-muted-foreground">
+                          {n}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
     </nav>
   );
 
@@ -99,20 +292,52 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4">
-          <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 md:hidden"><Menu className="size-5" /></button>
-          <Link href="/" aria-label="Pocketways home" className="group/brand flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMenu(true)}
+            aria-label="Open menu"
+            className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 md:hidden"
+          >
+            <Menu className="size-5" />
+          </button>
+          <Link
+            href="/"
+            aria-label="Pocketways home"
+            className="group/brand flex items-center gap-2.5"
+          >
             <Logo />
-            <b className="text-lg font-bold tracking-tight transition-colors duration-200 group-hover/brand:text-primary">Pocketways</b>
+            <b className="text-lg font-bold tracking-tight transition-colors duration-200 group-hover/brand:text-primary">
+              Pocketways
+            </b>
           </Link>
-          <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">Admin</span>
+          <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+            {admin ? "Admin" : "Editor"}
+          </span>
           <span className="ml-auto flex items-center gap-3">
-            <Link href="/" target="_blank" className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:inline-flex">View the site <ExternalLink className="size-3.5" /></Link>
+            <Link
+              href="/"
+              target="_blank"
+              className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:inline-flex"
+            >
+              View the site <ExternalLink className="size-3.5" />
+            </Link>
             {user && (
               <span className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-surface-2 text-xs font-bold text-primary">
-                  {user.image ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={user.image} alt="" className="size-full object-cover" referrerPolicy="no-referrer" /> : (user.name || "A")[0]}
+                  {user.image ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */ <img
+                      src={user.image}
+                      alt=""
+                      className="size-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    (user.name || "A")[0]
+                  )}
                 </span>
-                <span className="hidden max-w-[140px] truncate text-sm font-medium lg:inline">{user.name}</span>
+                <span className="hidden max-w-[140px] truncate text-sm font-medium lg:inline">
+                  {user.name}
+                </span>
               </span>
             )}
           </span>
@@ -120,25 +345,110 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
       </header>
 
       <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-6 md:grid-cols-[230px_1fr]">
-        <aside className="hidden md:block"><div className="sticky top-20">{nav}</div></aside>
+        <aside className="hidden md:block">
+          <div className="sticky top-20">{nav}</div>
+        </aside>
         <main id="main" className="min-w-0">
           <div className="mb-5">
             <h1 className="text-2xl font-semibold">{current.label}</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">{current.blurb}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {current.blurb}
+            </p>
           </div>
-          <div key={key} className="tw-slide" style={{ "--dx": "0px" } as React.CSSProperties}>
-          {key === "overview" && <OverviewSection catalog={catalog} data={data} go={go} tr={tr} onDestinations={(n) => setCatalog((c) => ({ ...c, destinations: n as never }))} />}
-          {key === "trending" && <TrendingSection tr={tr} onAdd={(p) => go("destinations", { filter: "new", prefill: p })} />}
-          {key === "destinations" && <ContentSection key="d" kind="destination" items={catalog.destinations as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} prefill={prefill} vibeIds={catalog.vibes.map((x) => x.id)} onChange={(n) => setCatalog({ ...catalog, destinations: n as never })} />}
-          {key === "origins" && <ContentSection key="o" kind="origin" items={catalog.origins as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} onChange={(n) => setCatalog({ ...catalog, origins: n as never })} />}
-          {key === "vibes" && <ContentSection key="v" kind="vibe" items={catalog.vibes as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} onChange={(n) => setCatalog({ ...catalog, vibes: n as never })} />}
-          {(key === "users" || key === "polls" || key === "shares" || key === "reminders") && <DataSectionView key={key} section={key} />}
+          <div
+            key={key}
+            className="tw-slide"
+            style={{ "--dx": "0px" } as React.CSSProperties}
+          >
+            {key === "changes" && (
+              <ChangesSection
+                role={role}
+                changes={changes}
+                live={liveItem}
+                onDecided={(k, item) => {
+                  applied(k, item);
+                  reloadChanges();
+                }}
+              />
+            )}
+            {key === "team" && admin && <TeamSection />}
+            {key === "overview" && admin && (
+              <OverviewSection
+                catalog={catalog}
+                data={data}
+                go={go}
+                tr={tr}
+                onDestinations={(n) =>
+                  setCatalog((c) => ({ ...c, destinations: n as never }))
+                }
+              />
+            )}
+            {key === "trending" && (
+              <TrendingSection
+                tr={tr}
+                onAdd={(p) => go("destinations", { filter: "new", prefill: p })}
+              />
+            )}
+            {key === "destinations" && (
+              <ContentSection
+                key="d"
+                kind="destination"
+                items={catalog.destinations as unknown as Item[]}
+                destinations={catalog.destinations as unknown as Item[]}
+                initialFilter={filter}
+                prefill={prefill}
+                vibeIds={catalog.vibes.map((x) => x.id)}
+                onChange={(n) =>
+                  setCatalog({ ...catalog, destinations: n as never })
+                }
+                approval={!admin}
+                mine={mine("destination")}
+                onSubmitted={reloadChanges}
+              />
+            )}
+            {key === "origins" && (
+              <ContentSection
+                key="o"
+                kind="origin"
+                items={catalog.origins as unknown as Item[]}
+                destinations={catalog.destinations as unknown as Item[]}
+                initialFilter={filter}
+                onChange={(n) =>
+                  setCatalog({ ...catalog, origins: n as never })
+                }
+                approval={!admin}
+                mine={mine("origin")}
+                onSubmitted={reloadChanges}
+              />
+            )}
+            {key === "vibes" && (
+              <ContentSection
+                key="v"
+                kind="vibe"
+                items={catalog.vibes as unknown as Item[]}
+                destinations={catalog.destinations as unknown as Item[]}
+                onChange={(n) => setCatalog({ ...catalog, vibes: n as never })}
+                approval={!admin}
+                mine={mine("vibe")}
+                onSubmitted={reloadChanges}
+              />
+            )}
+            {admin &&
+              (key === "users" ||
+                key === "polls" ||
+                key === "shares" ||
+                key === "reminders") && (
+                <DataSectionView key={key} section={key} />
+              )}
           </div>
         </main>
       </div>
 
       <Sheet open={menu} onOpenChange={setMenu}>
-        <SheetContent side="left" className="w-72 gap-0 border-line p-4 sm:max-w-xs">
+        <SheetContent
+          side="left"
+          className="w-72 gap-0 border-line p-4 sm:max-w-xs"
+        >
           <SheetTitle className="mb-4 text-base">Admin menu</SheetTitle>
           {nav}
         </SheetContent>

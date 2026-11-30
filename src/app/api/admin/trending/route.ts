@@ -1,4 +1,4 @@
-import { adminId } from "@/lib/admin";
+import { staffId } from "@/lib/admin";
 import { aiConfigured } from "@/lib/ai";
 import { suggestTrending, type Trend } from "@/lib/ai-draft";
 import { ensureCatalog } from "@/lib/catalog-server";
@@ -12,7 +12,7 @@ const g = globalThis as unknown as { __twtrend?: { key: string; at: number; list
 
 /** Destinations trending with Indian travellers that are not in the catalog yet. Admins only. ?refresh=1 asks again. */
 export async function GET(req: Request) {
-  if (!(await adminId())) return fail(404, "not found");
+  if (!(await staffId())) return fail(404, "not found");
   if (!aiConfigured()) return ok({ configured: false, trends: [] });
   const cat = await ensureCatalog();
   const key = cat.destinations.map((d) => d.id).sort().join(",");

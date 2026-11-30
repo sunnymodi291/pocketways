@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { adminId } from "@/lib/admin";
+import { staffId } from "@/lib/admin";
 import { aiConfigured } from "@/lib/ai";
 import { draftDestination } from "@/lib/ai-draft";
 import { ensureCatalog } from "@/lib/catalog-server";
@@ -19,7 +19,7 @@ const body = z.object({
 
 /** Writes the guide content (description, sights, food, tips) and cost estimates for a destination with AI. Admins only. */
 export async function POST(req: Request) {
-  if (!(await adminId())) return fail(404, "not found");
+  if (!(await staffId())) return fail(404, "not found");
   if (!aiConfigured()) return fail(503, "AI is not set up. Add GROQ_API_KEY to turn on automatic guides.");
   let parsed;
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }

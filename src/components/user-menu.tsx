@@ -2,8 +2,10 @@
 
 import { signOut } from "next-auth/react";
 import { useAccount } from "@/lib/use-account";
-import { BookOpen, CalendarRange, ChevronDown, Heart, LayoutDashboard, LogOut, Route, Settings, Vote } from "lucide-react";
+import { BookOpen, CalendarRange, ChevronDown, Heart, LayoutDashboard, PenLine, LogOut, Route, Settings, Vote } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { EditorRequestDialog } from "./editor-request";
 import { DropdownMenu } from "radix-ui";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -16,6 +18,7 @@ export function UserMenu() {
   const { user } = useAccount();
   const saved = useTrip((s) => s.saved.length);
   const openSaved = useTrip((s) => s.openSaved);
+  const [asking, setAsking] = useState(false);
   if (!user) return null;
 
   const name = user.name || "Traveller";
@@ -80,9 +83,14 @@ export function UserMenu() {
             <Link href="/guides"><BookOpen className="size-4 text-primary" /> Travel guides</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          {user.isAdmin && (
+          {(user.isAdmin || user.isEditor) && (
             <DropdownMenu.Item asChild className={item}>
-              <Link href="/admin"><LayoutDashboard className="size-4 text-primary" /> Admin dashboard</Link>
+              <Link href={user.isAdmin ? "/admin" : "/admin/destinations"}><LayoutDashboard className="size-4 text-primary" /> {user.isAdmin ? "Admin dashboard" : "Editor dashboard"}</Link>
+            </DropdownMenu.Item>
+          )}
+          {!user.isAdmin && !user.isEditor && (
+            <DropdownMenu.Item className={item} onSelect={() => setAsking(true)}>
+              <PenLine className="size-4 text-muted-foreground" /> Become an editor
             </DropdownMenu.Item>
           )}
           <DropdownMenu.Item asChild className={item}>
@@ -93,6 +101,7 @@ export function UserMenu() {
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
+      <EditorRequestDialog open={asking} onClose={() => setAsking(false)} />
     </DropdownMenu.Root>
   );
 }

@@ -26,7 +26,11 @@ const FILTERS: Record<Kind, [string, string][]> = {
 const perDay = (x: Item) => Math.round(Number(x.stay ?? 0) / 2 + Number(x.food ?? 0) + Number(x.act ?? 0));
 
 /** A table of destinations, cities or vibes. Click a row to edit it in a panel that slides in. */
-export function ContentSection({ kind, items, destinations, onChange, initialFilter, prefill, vibeIds }: { kind: Kind; items: Item[]; destinations: Item[]; onChange: (next: Item[]) => void; initialFilter?: string; prefill?: Prefill; vibeIds?: string[] }) {
+export function ContentSection({ kind, items, destinations, onChange, initialFilter, prefill, vibeIds, approval = false, mine, onSubmitted }: {
+  kind: Kind; items: Item[]; destinations: Item[]; onChange: (next: Item[]) => void; initialFilter?: string; prefill?: Prefill; vibeIds?: string[];
+  /** editors: saving sends the change to an admin instead of publishing it */ approval?: boolean;
+  /** an editor's own waiting changes by item id, so reopening an item shows what they already sent */ mine?: Map<string, Item>; onSubmitted?: () => void;
+}) {
   const n = NAMES[kind];
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState(initialFilter && FILTERS[kind].some(([k]) => k === initialFilter) ? initialFilter : "all");
@@ -69,6 +73,8 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
   const close = () => { setEditing(null); setDirty(false); setAskDiscard(false); };
   const requestClose = () => (dirty ? setAskDiscard(true) : close());
   const saved = (item: Item) => { onChange(items.some((x) => x.id === item.id) ? items.map((x) => (x.id === item.id ? item : x)) : [...items, item]); close(); };
+  const submitted = () => { close(); onSubmitted?.(); };
+  const open = (x: Item) => setEditing({ item: mine?.get(x.id) ?? x });
   const deleted = (id: string) => { onChange(items.filter((x) => x.id !== id)); close(); };
   const attention = items.filter((x) => gaps(kind, x).length).length;
 
@@ -85,7 +91,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
         )}        <Button type="button" onClick={() => setEditing({ item: null })} className="ml-auto"><Plus /> {n.add}</Button>
       </div>
 
-      {kind === "destination" && <div className="mb-4 empty:hidden"><FixDishes destinations={items} onUpdated={onChange} /></div>}
+      {kind === "destination" && !approval && <div className="mb-4 empty:hidden"><FixDishes destinations={items} onUpdated={onChange} /></div>}
 
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
         {!rows.length ? (
@@ -108,7 +114,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
                 {rows.map((x) => {
                   const g = gaps(kind, x);
                   return (
-                    <tr key={x.id} tabIndex={0} onClick={() => setEditing({ item: x })} onKeyDown={(e) => { if (e.key === "Enter") setEditing({ item: x }); }}
+                    <tr key={x.id} tabIndex={0} onClick={() => open(x)} onKeyDown={(e) => { if (e.key === "Enter") open(x); }}
                       className="cursor-pointer transition-colors hover:bg-surface-2/60 focus-visible:bg-surface-2/60 focus-visible:outline-none">
                       <td className="px-3 py-3"><b className="block font-medium">{labelOf(kind, x)}</b>{kind === "destination" && <span className="text-xs text-muted-foreground">{regionOf(x)}</span>}</td>
                       {kind === "destination" && <>
@@ -119,7 +125,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
                       </>}
                       {kind === "origin" && <td className="px-3 py-3 tabular-nums">{String(x.iata ?? "") || <span className="text-muted-foreground">None</span>}</td>}
                       {kind === "vibe" && <td className="px-3 py-3 tabular-nums">{used.get(x.id) ?? 0} destination{(used.get(x.id) ?? 0) === 1 ? "" : "s"}</td>}
-                      <td className="px-3 py-3">{g.length ? <Badge tone="warn" className="max-w-[180px] truncate" >{g[0]}{g.length > 1 ? ` +${g.length - 1}` : ""}</Badge> : <Badge tone="good">Complete</Badge>}</td>
+                      <td className="px-3 py-3">{mine?.has(x.id) ? <Badge tone="primary">Waiting for approval</Badge> : g.length ? <Badge tone="warn" className="max-w-[180px] truncate" >{g[0]}{g.length > 1 ? ` +${g.length - 1}` : ""}</Badge> : <Badge tone="good">Complete</Badge>}</td>
                     </tr>
                   );
                 })}
@@ -132,7 +138,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
               const g = gaps(kind, x);
               return (
                 <li key={x.id}>
-                  <button type="button" onClick={() => setEditing({ item: x })} className="flex w-full flex-col gap-2 px-4 py-3.5 text-left transition-colors active:bg-surface-2/60">
+                  <button type="button" onClick={() => open(x)} className="flex w-full flex-col gap-2 px-4 py-3.5 text-left transition-colors active:bg-surface-2/60">
                     <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0">
                         <b className="block truncate font-medium">{labelOf(kind, x)}</b>
@@ -140,7 +146,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
                         {kind === "origin" && <span className="block text-xs text-muted-foreground">{String(x.iata ?? "") ? `Airport ${x.iata}` : "No airport code"}</span>}
                         {kind === "vibe" && <span className="block text-xs text-muted-foreground">Used by {used.get(x.id) ?? 0} destination{(used.get(x.id) ?? 0) === 1 ? "" : "s"}</span>}
                       </span>
-                      {g.length ? <Badge tone="warn" className="max-w-[45%] shrink-0 truncate">{g[0]}{g.length > 1 ? ` +${g.length - 1}` : ""}</Badge> : <Badge tone="good" className="shrink-0">Complete</Badge>}
+                      {mine?.has(x.id) ? <Badge tone="primary" className="shrink-0">Waiting</Badge> : g.length ? <Badge tone="warn" className="max-w-[45%] shrink-0 truncate">{g[0]}{g.length > 1 ? ` +${g.length - 1}` : ""}</Badge> : <Badge tone="good" className="shrink-0">Complete</Badge>}
                     </span>
                     {kind === "destination" && (
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
@@ -164,10 +170,10 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
         <SheetContent className="w-full gap-0 border-line sm:max-w-3xl" showCloseButton>
           <div className="border-b border-line px-6 py-4 pr-14">
             <SheetTitle className="text-lg">{editing?.item ? `Edit ${n.one}` : n.add}</SheetTitle>
-            <SheetDescription>{editing?.item ? "Change anything, then save. The site updates within a few minutes." : "Fill in the details and add it. Required fields are marked."}</SheetDescription>
+            <SheetDescription>{approval ? "Make your changes and send them. They show in the app once an admin approves them." : editing?.item ? "Change anything, then save. The site updates within a few minutes." : "Fill in the details and add it. Required fields are marked."}</SheetDescription>
           </div>
           {editing && (
-            <ItemEditor key={editing.item?.id ?? "new"} kind={kind} item={editing.item} prefill={editing.prefill} vibeIds={vibeIds} taken={items.map((x) => x.id)} onSaved={saved} onDeleted={deleted} onClose={close} registerDirty={setDirty} requestClose={requestClose} />
+            <ItemEditor key={editing.item?.id ?? "new"} kind={kind} item={editing.item} prefill={editing.prefill} vibeIds={vibeIds} taken={items.map((x) => x.id)} onSaved={saved} approval={approval} onSubmitted={submitted} onDeleted={deleted} onClose={close} registerDirty={setDirty} requestClose={requestClose} />
           )}
         </SheetContent>
       </Sheet>

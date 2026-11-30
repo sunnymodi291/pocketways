@@ -1,11 +1,15 @@
-export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "users" | "polls" | "shares" | "reminders";
+export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "changes" | "users" | "polls" | "shares" | "reminders" | "team";
 
 /** The address of each admin section: /admin, /admin/destinations, /admin/cities ... */
 export const SLUG: Record<Key, string> = {
-  overview: "", destinations: "destinations", trending: "trending", origins: "cities", vibes: "vibes",
-  users: "users", polls: "polls", shares: "shared-links", reminders: "reminders",
+  overview: "", destinations: "destinations", trending: "trending", origins: "cities", vibes: "vibes", changes: "changes",
+  users: "users", polls: "polls", shares: "shared-links", reminders: "reminders", team: "team",
 };
 export const hrefOf = (k: Key) => (SLUG[k] ? `/admin/${SLUG[k]}` : "/admin");
+
+/** What an editor may open. Everything else (people's data, the team) is for admins only. */
+export const EDITOR_KEYS: Key[] = ["destinations", "trending", "origins", "vibes", "changes"];
+export const canOpen = (role: "admin" | "editor", k: Key) => role === "admin" || EDITOR_KEYS.includes(k);
 
 /** The section for a slug such as "cities", or null when there is no such section. "" is the overview. */
 export const keyOfSlug = (slug: string): Key | null => (Object.keys(SLUG) as Key[]).find((k) => SLUG[k] === slug) ?? null;

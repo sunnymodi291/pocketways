@@ -1,0 +1,59 @@
+import { desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { DbNotConfigured, getDb } from "@/db";
+import { authUsers, staff, staffRequests } from "@/db/schema";
+import { adminId, forgetEditors } from "@/lib/admin";
+import { isAdminEmail } from "@/lib/admin-emails";
+import { fail, ok } from "@/lib/http";
+
+export const dynamic = "force-dynamic";
+const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
+const email = z.string().trim().toLowerCase().email().max(200);
+
+/** The editors, with the name and photo of those who have signed in. Admins only. */
+export async function GET() {
+  if (!(await adminId())) return fail(404, "not found");
+  try {
+    const db = await getDb();
+    const rows = await db.select({ email: staff.email, created: staff.created, addedBy: staff.addedBy, name: authUsers.name, image: authUsers.image }).from(staff).leftJoin(authUsers, eq(authUsers.email, staff.email)).orderBy(desc(staff.created));
+    const requests = await db.select().from(staffRequests).orderBy(desc(staffRequests.created));
+    return ok({ editors: rows, requests: requests.map((r) => ({ email: r.email, name: r.name, note: r.note, created: r.created })) });
+  } catch (e) { return failDb(e); }
+}
+
+/** Gives someone editor access. They need to sign in with that Google account to use it. */
+export async function POST(req: Request) {
+  const me = await adminId();
+  if (!me) return fail(404, "not found");
+  let body: unknown;
+  try { body = await req.json(); } catch { return fail(400, "bad json"); }
+  const e = email.safeParse((body as { email?: unknown })?.email);
+  if (!e.success) return fail(400, "That doesn't look like an email address");
+  if (isAdminEmail(e.data)) return fail(400, "That person is already an admin");
+  try {
+    const db = await getDb();
+    await db.insert(staff).values({ email: e.data, role: "editor", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing();
+    await db.delete(staffRequests).where(eq(staffRequests.email, e.data)); // approving a request
+    forgetEditors();
+    return ok({ added: e.data });
+  } catch (x) { return failDb(x); }
+}
+
+/** ?email=... takes editor access away. */
+export async function DELETE(req: Request) {
+  if (!(await adminId())) return fail(404, "not found");
+  const q = new URL(req.url).searchParams;
+  const decline = q.get("request");
+  const e = email.safeParse(decline ?? q.get("email"));
+  if (!e.success) return fail(400, "bad email");
+  try {
+    const db = await getDb();
+    if (decline) { // ?request=... declines someone's request
+      await db.delete(staffRequests).where(eq(staffRequests.email, e.data));
+      return ok({ declined: e.data });
+    }
+    await db.delete(staff).where(eq(staff.email, e.data));
+    forgetEditors();
+    return ok({ removed: e.data });
+  } catch (x) { return failDb(x); }
+}

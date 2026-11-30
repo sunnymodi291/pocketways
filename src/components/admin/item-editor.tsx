@@ -25,10 +25,10 @@ const input = "h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-
 const WHAT: Record<Kind, string> = { destination: "destination", origin: "city", vibe: "vibe" };
 export const labelOf = (kind: Kind, x: Item) => String(kind === "vibe" ? x.label : x.name);
 
-type Props = { kind: Kind; item: Item | null; prefill?: Prefill; vibeIds?: string[]; taken: string[]; onSaved: (item: Item) => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
+type Props = { kind: Kind; item: Item | null; prefill?: Prefill; vibeIds?: string[]; taken: string[]; onSaved: (item: Item) => void; /** editors: the change was sent for approval */ approval?: boolean; onSubmitted?: () => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
 
 /** The form for one destination, city or vibe. For a new destination or city it starts by finding the place. */
-export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, onDeleted, registerDirty, requestClose }: Props) {
+export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, approval = false, onSubmitted, onDeleted, registerDirty, requestClose }: Props) {
   const fields = FIELDS[kind];
   const isNew = item === null;
   const [step, setStep] = useState<"find" | "auto" | "form">(isNew && kind !== "vibe" ? (prefill ? "auto" : "find") : "form");
@@ -139,8 +139,13 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
     setError("");
     try {
       const r = await fetch(`/api/admin/destinations?kind=${kind}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
-      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      const j = (await r.json().catch(() => ({}))) as { error?: string; pending?: boolean };
       if (!r.ok) { setError(j.error || "Couldn't save"); return; }
+      if (j.pending) { // an editor: it waits for an admin, so the live list stays as it is
+        toast(`Sent ${labelOf(kind, current)} for approval. It shows in the app once an admin approves it.`);
+        onSubmitted?.();
+        return;
+      }
       toast(`Saved ${labelOf(kind, current)}. It goes live on the site within a few minutes.`);
       onSaved(current);
     } finally { setBusy(false); }
@@ -443,10 +448,10 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
       )}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-6 py-3">
-        <Button type="button" onClick={save} disabled={busy || (!isNew && !dirty)}>{busy ? <Loader2 className="animate-spin" /> : <Save />} {isNew ? "Add" : "Save changes"}</Button>
+        <Button type="button" onClick={save} disabled={busy || (!isNew && !dirty)}>{busy ? <Loader2 className="animate-spin" /> : <Save />} {approval ? "Send for approval" : isNew ? "Add" : "Save changes"}</Button>
         <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>Cancel</Button>
         <span className="hidden text-xs text-muted-foreground sm:inline">or press Ctrl+S</span>
-        {item && <Button type="button" variant="ghost" onClick={() => setConfirmDelete(true)} disabled={busy} className="ml-auto text-bad hover:text-bad"><Trash2 /> Delete</Button>}
+        {item && !approval && <Button type="button" variant="ghost" onClick={() => setConfirmDelete(true)} disabled={busy} className="ml-auto text-bad hover:text-bad"><Trash2 /> Delete</Button>}
       </div>
       <ConfirmDialog open={confirmDelete} busy={busy} title={`Delete ${item ? labelOf(kind, item) : ""}?`}
         text="It disappears from the site straight away. This can't be undone, but you can add it again."

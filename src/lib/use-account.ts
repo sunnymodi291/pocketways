@@ -9,7 +9,7 @@ export function useAccount() {
   return {
     isLoaded: status !== "loading",
     isSignedIn: status === "authenticated" && !!user,
-    user: user ? { id: user.id, name: user.name ?? "", email: user.email ?? "", image: user.image ?? "", createdAt: user.createdAt, isAdmin: user.isAdmin === true } : null,
+    user: user ? { id: user.id, name: user.name ?? "", email: user.email ?? "", image: user.image ?? "", createdAt: user.createdAt, isAdmin: user.isAdmin === true, isEditor: user.isEditor === true } : null,
     /** re-read the session after the profile changed */
     refresh: () => update(),
   };

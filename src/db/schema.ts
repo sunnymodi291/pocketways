@@ -143,6 +143,39 @@ export const destinations = pgTable("destinations", {
   updated: integer("updated").notNull(),
 });
 
+/** Editors: people an admin let into the dashboard with limited access. Admins themselves come from ADMIN_EMAILS. */
+export const staff = pgTable("staff", {
+  email: text("email").primaryKey(), // lower case
+  role: text("role").notNull().default("editor"),
+  addedBy: text("added_by"),
+  created: integer("created").notNull(),
+});
+
+/** Someone asking an admin for editor access. Removed when an admin approves or declines it. */
+export const staffRequests = pgTable("staff_requests", {
+  email: text("email").primaryKey(), // lower case
+  userId: text("user_id").notNull(),
+  name: text("name").notNull().default(""),
+  note: text("note").notNull().default(""),
+  created: integer("created").notNull(),
+});
+
+/** A change an editor made to a destination, city or vibe. It goes live only after an admin approves it. */
+export const catalogChanges = pgTable("catalog_changes", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(), // destination | origin | vibe
+  itemId: text("item_id").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  authorId: text("author_id").notNull(),
+  authorName: text("author_name").notNull().default(""),
+  authorEmail: text("author_email").notNull().default(""),
+  created: integer("created").notNull(),
+  status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
+  reviewedBy: text("reviewed_by"),
+  reviewed: integer("reviewed"),
+  note: text("note"),
+});
+
 /** Home cities and trip vibes: `kind` is "origin" or "vibe". */
 export const catalogItems = pgTable(
   "catalog_items",

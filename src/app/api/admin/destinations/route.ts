@@ -1,82 +1,65 @@
-import { and, eq, max } from "drizzle-orm";
-import { z } from "zod";
+import { and, eq } from "drizzle-orm";
 import { DbNotConfigured, getDb } from "@/db";
-import { catalogItems, destinations } from "@/db/schema";
-import { isAdmin } from "@/lib/admin";
-import { destinationWriteSchema, originSchema, vibeSchema } from "@/lib/destination-schema";
-import { loadCatalogFresh, refreshCatalog } from "@/lib/catalog-server";
+import { catalogChanges } from "@/db/schema";
+import { staffMember } from "@/lib/admin";
+import { deleteItem, isKind, parseItem, saveItem, type Kind } from "@/lib/catalog-write";
+import { loadCatalogFresh } from "@/lib/catalog-server";
 import { fail, ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 const now = () => Math.floor(Date.now() / 1000);
 const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
-const KINDS = ["destination", "origin", "vibe"] as const;
-type Kind = (typeof KINDS)[number];
-const SCHEMA: Record<Kind, z.ZodType<{ id: string }>> = { destination: destinationWriteSchema, origin: originSchema, vibe: vibeSchema };
 const kindOf = (req: Request): Kind | null => {
   const k = new URL(req.url).searchParams.get("kind") ?? "destination";
-  return (KINDS as readonly string[]).includes(k) ? (k as Kind) : null;
+  return isKind(k) ? k : null;
 };
 
-/** Everything in the catalog, as stored. */
+/** Everything in the catalog, as stored. Admins and editors. */
 export async function GET() {
-  if (!(await isAdmin())) return fail(404, "not found");
+  if (!(await staffMember())) return fail(404, "not found");
   try {
     return ok(await loadCatalogFresh());
   } catch (e) { return failDb(e); }
 }
 
-/** Create or replace one item (?kind=destination|origin|vibe). The body is the item itself. */
+/**
+ * Create or replace one item (?kind=destination|origin|vibe). The body is the item itself.
+ * An admin's change goes live. An editor's change is stored as a request and goes live only when an admin approves it.
+ */
 export async function PUT(req: Request) {
-  if (!(await isAdmin())) return fail(404, "not found");
+  const me = await staffMember();
+  if (!me) return fail(404, "not found");
   const kind = kindOf(req);
   if (!kind) return fail(400, "bad kind");
   let body: unknown;
   try { body = await req.json(); } catch { return fail(400, "bad json"); }
-  const parsed = SCHEMA[kind].safeParse(body);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    return fail(400, `${first.path.join(".") || kind}: ${first.message}`);
-  }
-  const item = parsed.data;
+  const parsed = parseItem(kind, body);
+  if (!parsed.ok) return fail(400, parsed.error);
+  const item = parsed.item;
   try {
+    if (me.role === "admin") return ok({ saved: item.id, created: await saveItem(kind, item) });
+
+    // an editor: one waiting request per item, so saving again replaces their earlier one
     const db = await getDb();
-    let created: boolean;
-    if (kind === "destination") {
-      const [row] = await db.select({ p: destinations.position }).from(destinations).where(eq(destinations.id, item.id));
-      created = !row;
-      if (row) await db.update(destinations).set({ data: item as never, updated: now() }).where(eq(destinations.id, item.id));
-      else {
-        const [{ top }] = await db.select({ top: max(destinations.position) }).from(destinations);
-        await db.insert(destinations).values({ id: item.id, position: (top ?? -1) + 1, data: item as never, updated: now() });
-      }
-    } else {
-      const same = and(eq(catalogItems.kind, kind), eq(catalogItems.id, item.id));
-      const [row] = await db.select({ p: catalogItems.position }).from(catalogItems).where(same);
-      created = !row;
-      if (row) await db.update(catalogItems).set({ data: item as never, updated: now() }).where(same);
-      else {
-        const [{ top }] = await db.select({ top: max(catalogItems.position) }).from(catalogItems).where(eq(catalogItems.kind, kind));
-        await db.insert(catalogItems).values({ kind, id: item.id, position: (top ?? -1) + 1, data: item as never, updated: now() });
-      }
-    }
-    refreshCatalog();
-    return ok({ saved: item.id, created });
+    const mine = and(eq(catalogChanges.kind, kind), eq(catalogChanges.itemId, item.id), eq(catalogChanges.authorId, me.id), eq(catalogChanges.status, "pending"));
+    const [open] = await db.select({ id: catalogChanges.id }).from(catalogChanges).where(mine);
+    if (open) await db.update(catalogChanges).set({ data: item as never, created: now() }).where(eq(catalogChanges.id, open.id));
+    else await db.insert(catalogChanges).values({ kind, itemId: item.id, data: item as never, authorId: me.id, authorName: me.name, authorEmail: me.email, created: now() });
+    return ok({ saved: item.id, pending: true });
   } catch (e) { return failDb(e); }
 }
 
-/** ?kind=...&id=goa removes one item. */
+/** ?kind=...&id=goa removes one item. Admins only: editors cannot delete anything. */
 export async function DELETE(req: Request) {
-  if (!(await isAdmin())) return fail(404, "not found");
+  const me = await staffMember();
+  if (!me) return fail(404, "not found");
+  if (me.role !== "admin") return fail(403, "editors can't delete");
   const kind = kindOf(req);
   if (!kind) return fail(400, "bad kind");
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (!/^[a-z0-9-]{2,32}$/.test(id)) return fail(400, "bad id");
   try {
-    const db = await getDb();
-    if (kind === "destination") await db.delete(destinations).where(eq(destinations.id, id));
-    else await db.delete(catalogItems).where(and(eq(catalogItems.kind, kind), eq(catalogItems.id, id)));
-    refreshCatalog();
+    await deleteItem(kind, id);
     return ok({ deleted: id });
   } catch (e) { return failDb(e); }
 }
