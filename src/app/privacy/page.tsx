@@ -82,7 +82,7 @@ export default function Page() {
             ["Neon", "Database", "Account, session, saved trip, edit and poll data"],
             ["Google", "Sign-in and Calendar", "Your sign-in; calendar events you ask us to create"],
             ["Unsplash", "Destination photos", "We ask for photos by destination name. Your browser then loads images from Unsplash, so Unsplash can see your IP address"],
-            ["Resend", "Reminder emails", "Your email address and the text of the reminder"],
+            ["Brevo", "Reminder emails", "Your email address and the text of the reminder"],
             ["Open-Meteo", "Weather forecasts", "Destination coordinates only. Nothing about you"],
             ["Travelpayouts", "Live flight fares", "A route and month. Nothing about you"],
           ]}

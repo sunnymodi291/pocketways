@@ -75,7 +75,7 @@ The app runs with just the defaults. Each service below is optional and switches
 | --- | --- | --- |
 | `DATABASE_URL` | Polls, synced trips | Neon connection string. Tables are created on first use. |
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Sign-in, calendar, account sync | `AUTH_SECRET` is a random string (`npx auth secret`). The Google values come from Google Cloud. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email reminders | From [Resend](https://resend.com). Without them, reminders are saved but no email is sent. |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Email reminders | From [Brevo](https://www.brevo.com): an API key and a verified sender address. Without them, reminders are saved but no email is sent. |
 | `CRON_SECRET` | Daily reminder job | Any long random string. Vercel Cron sends it, so only Vercel can run the job. |
 | `UNSPLASH_ACCESS_KEY` | Destination photos | Server-side only. Responses are cached for a week. |
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Live flight fares | Without a token, fares are estimates. |

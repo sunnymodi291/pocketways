@@ -4,21 +4,30 @@ export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100"
 
 export interface Mail { to: string; subject: string; text: string; html: string }
 
-/** Sends one email through Resend. Returns false (and logs) when email is not configured or the send fails. */
+/**
+ * Sends one email through Brevo's transactional API (https://developers.brevo.com).
+ * Needs BREVO_API_KEY and a sender address verified in Brevo (BREVO_SENDER_EMAIL, optional BREVO_SENDER_NAME).
+ * Returns false (and logs) when email is not configured or the send fails.
+ */
 export async function sendEmail(m: Mail): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  if (!key || !from) { console.warn("email not configured: set RESEND_API_KEY and EMAIL_FROM"); return false; }
-  const r = await fetch("https://api.resend.com/emails", {
+  const key = process.env.BREVO_API_KEY;
+  const senderEmail = process.env.BREVO_SENDER_EMAIL;
+  if (!key || !senderEmail) { console.warn("email not configured: set BREVO_API_KEY and BREVO_SENDER_EMAIL"); return false; }
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+    headers: { "api-key": key, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: process.env.BREVO_SENDER_NAME || LEGAL.product, email: senderEmail },
+      to: [{ email: m.to }],
+      subject: m.subject,
+      htmlContent: m.html,
+      textContent: m.text,
+    }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
   if (!r?.ok) console.error("email failed", r?.status, await r?.text().catch(() => ""));
   return !!r?.ok;
 }
-
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** One simple, readable layout for every reminder. */
