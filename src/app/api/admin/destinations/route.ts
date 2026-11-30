@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DbNotConfigured, getDb } from "@/db";
 import { catalogItems, destinations } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
-import { destinationSchema, originSchema, vibeSchema } from "@/lib/destination-schema";
+import { destinationWriteSchema, originSchema, vibeSchema } from "@/lib/destination-schema";
 import { loadCatalogFresh, refreshCatalog } from "@/lib/catalog-server";
 import { fail, ok } from "@/lib/http";
 
@@ -12,7 +12,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
 const KINDS = ["destination", "origin", "vibe"] as const;
 type Kind = (typeof KINDS)[number];
-const SCHEMA: Record<Kind, z.ZodType<{ id: string }>> = { destination: destinationSchema, origin: originSchema, vibe: vibeSchema };
+const SCHEMA: Record<Kind, z.ZodType<{ id: string }>> = { destination: destinationWriteSchema, origin: originSchema, vibe: vibeSchema };
 const kindOf = (req: Request): Kind | null => {
   const k = new URL(req.url).searchParams.get("kind") ?? "destination";
   return (KINDS as readonly string[]).includes(k) ? (k as Kind) : null;

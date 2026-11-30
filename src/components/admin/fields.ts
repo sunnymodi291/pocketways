@@ -8,8 +8,8 @@ export type Field = {
   opts?: string[];
   hint?: string;
   required?: boolean;
-  /** why this field matters; shown as an "Important" badge */
-  important?: string;
+  /** with `required`: how many entries are needed for a list or month picker (default 1) */
+  min?: number;
   /** the tab this field is on */
   group: string;
   /** a small heading inside the tab */
@@ -27,7 +27,7 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "intl", label: "This place is outside India", type: "bool", group: TAB.place },
     { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place },
     { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place },
-    { key: "iata", label: "Nearest airport code", type: "text", group: TAB.place, important: "Needed for live flight prices", hint: "three letters, such as GOI. Leave empty if people can't fly there." },
+    { key: "iata", label: "Nearest airport code", type: "text", group: TAB.place, required: true, hint: "Needed for live flight prices. Three letters, such as GOI. If the place has no airport, use the nearest one." },
     { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "used in links, such as /guides/goa. Can't be changed later." },
     { key: "stay", label: "Room per night (₹)", type: "number", required: true, group: TAB.costs },
     { key: "food", label: "Food per person per day (₹)", type: "number", required: true, group: TAB.costs },
@@ -35,7 +35,7 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "act", label: "Activities per person per day (₹)", type: "number", required: true, group: TAB.costs },
     { key: "rail", label: "Road km to a railway station", type: "nnumber", group: TAB.costs, hint: "leave empty if there is no train option" },
     { key: "air", label: "Road km to an airport", type: "nnumber", group: TAB.costs, hint: "leave empty if there is no flight option" },
-    { key: "best", label: "Best months to go", type: "months", group: TAB.season, important: "Decides how high it ranks each month and what its page says" },
+    { key: "best", label: "Best months to go", type: "months", group: TAB.season, required: true, hint: "Decides how high it ranks each month and what its page says. Pick at least one." },
     { key: "avoid", label: "Months to avoid", type: "months", group: TAB.season },
     { key: "clim", label: "Climate", type: "select", opts: ["beach", "desert", "gulf", "high", "hill", "plain", "trop"], required: true, group: TAB.season },
     { key: "for", label: "Good for", type: "multi", opts: ["friends", "couple", "family", "solo"], group: TAB.season },
@@ -48,9 +48,9 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "visa", label: "Visa note", type: "text", group: TAB.season, section: "Good to know", wide: true },
     { key: "rating", label: "Rating (0 to 5)", type: "number", required: true, group: TAB.guide },
     { key: "desc", label: "Description", type: "long", required: true, group: TAB.guide, wide: true },
-    { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, important: "People find this place through the vibe filters, and the planner ranks by them" },
-    { key: "hl", label: "Highlights (one per line)", type: "lines", group: TAB.guide, important: "Becomes the sights in the day-by-day plan", hint: "6 to 9 real sights, in a sensible order" },
-    { key: "eat", label: "What to eat (one per line)", type: "lines", group: TAB.guide, important: "Becomes the veg and non-veg meal suggestions in the plan", hint: "5 to 8 dishes, a mix of veg and non-veg" },
+    { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, required: true, hint: "People find this place through the vibe filters. Pick at least one." },
+    { key: "hl", label: "Highlights (one per line)", type: "lines", group: TAB.guide, required: true, min: 3, hint: "Become the sights in the day-by-day plan. At least 3, ideally 6 to 9 real sights." },
+    { key: "eat", label: "What to eat (one per line)", type: "lines", group: TAB.guide, required: true, min: 3, hint: "Become the veg and non-veg meal suggestions. At least 3, ideally 5 to 8 dishes." },
     { key: "tips", label: "Tips (one per line)", type: "lines", group: TAB.guide },
     { key: "skip", label: "What to skip (one per line)", type: "lines", group: TAB.guide },
     { key: "near", label: "Nearby place", type: "text", group: TAB.guide, wide: true },

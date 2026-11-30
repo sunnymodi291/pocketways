@@ -58,7 +58,15 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
     setForm((f) => ({ ...f, [key]: v }));
     setAuto((a) => { if (!a.has(key)) return a; const n = new Set(a); n.delete(key); return n; });
   };
-  const missing = (f: Field) => f.required && (f.type === "text" || f.type === "long" || f.type === "number") && String(form[f.key] ?? "").trim() === "";
+  /** how many entries a required field has, or whether it is filled in */
+  const filled = (f: Field) => {
+    const v = form[f.key];
+    if (f.type === "lines") return ((v as string[]) ?? []).filter((s) => s.trim()).length;
+    if (f.type === "multi" || f.type === "months") return ((v as unknown[]) ?? []).length;
+    return String(v ?? "").trim() === "" ? 0 : 1;
+  };
+  const missing = (f: Field) => !!f.required && f.type !== "bool" && f.type !== "select" && filled(f) < (f.min ?? 1);
+  const need = (f: Field) => (f.type === "lines" ? `Add at least ${f.min ?? 1}` : f.type === "multi" || f.type === "months" ? "Pick at least one" : "This is needed");
   const tabMissing = (t: string) => fields.some((f) => f.group === t && missing(f));
 
   /** Asks the AI to write the guide and costs for the place in the form, and fills what is still empty. */
@@ -113,7 +121,7 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
   const save = async () => {
     setTried(true);
     const firstBad = fields.find(missing);
-    if (firstBad) { setTab(firstBad.group); return void toast(`Please fill in “${firstBad.label}”`); }
+    if (firstBad) { setTab(firstBad.group); return void toast(`Can't save yet: “${firstBad.label}” is needed (${need(firstBad).toLowerCase()})`); }
     setBusy(true);
     setError("");
     try {
@@ -149,12 +157,7 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
     const v = form[f.key];
     const id = `f-${f.key}`;
     const bad = tried && missing(f);
-    const badge = (
-      <>
-        {f.important && <Badge tone="warn" className="ml-2" title={f.important}>Important</Badge>}
-        {auto.has(f.key) && <Badge tone="primary" className="ml-2"><Sparkles className="mr-1 size-3" />Filled for you</Badge>}
-      </>
-    );
+    const badge = auto.has(f.key) ? <Badge tone="primary" className="ml-2"><Sparkles className="mr-1 size-3" />Filled for you</Badge> : null;
     // vibes are picked from the ones that exist; anything already on the place stays visible so it can be removed
     const opts = f.key === "tags" ? [...new Set([...vibeIds, ...((v as string[]) ?? [])])] : f.opts;
     if (f.type === "bool")
@@ -184,8 +187,8 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
           <input id={id} type={f.type === "text" ? "text" : "number"} step="any" inputMode={f.type === "text" ? undefined : "decimal"} value={String(v)}
             disabled={f.key === "id" && !isNew} aria-invalid={bad} maxLength={f.key === "iata" ? 3 : undefined} onChange={(e) => set(f.key, f.key === "iata" ? e.target.value.toUpperCase().replace(/[^A-Z]/g, "") : e.target.value)} className={cn(input, bad && "border-bad")} />
         )}
-        {bad && <span role="alert" className="mt-1 block text-[11px] text-bad">This is needed</span>}
-        {!bad && (f.important || f.hint) && <span className="mt-1 block text-[11px] text-muted-foreground">{[f.important, f.hint].filter(Boolean).join(". ")}</span>}
+        {bad && <span role="alert" className="mt-1 block text-[11px] text-bad">{need(f)}</span>}
+        {!bad && f.hint && <span className="mt-1 block text-[11px] text-muted-foreground">{f.hint}</span>}
       </div>
     );
   };

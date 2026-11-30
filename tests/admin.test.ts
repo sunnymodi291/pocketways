@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { isAdminEmail } from "@/lib/admin-emails";
 import { BLANK, FIELDS, fromForm, toForm, type Item } from "@/components/admin/fields";
-import { destinationSchema, originSchema, vibeSchema } from "@/lib/destination-schema";
+import { destinationSchema, destinationWriteSchema, originSchema, parseDestination, vibeSchema } from "@/lib/destination-schema";
 import { TEST_DESTINATIONS, TEST_ORIGINS, TEST_VIBES } from "./fixtures/destinations";
 
 describe("admin access", () => {
@@ -23,6 +23,30 @@ describe("admin access", () => {
   });
 });
 
+describe("required fields when saving a destination", () => {
+  const ok = TEST_DESTINATIONS[0];
+  const msgs = (v: unknown) => { const r = destinationWriteSchema.safeParse(v); return r.success ? [] : r.error.issues.map((i) => String(i.path[0])); };
+
+  it("accepts a complete destination", () => {
+    for (const d of TEST_DESTINATIONS) expect(msgs(d), d.id).toEqual([]);
+  });
+  it("refuses one without an airport code, vibes, best months, three highlights or three dishes", () => {
+    expect(msgs({ ...ok, iata: undefined })).toEqual(["iata"]);
+    expect(msgs({ ...ok, tags: [] })).toEqual(["tags"]);
+    expect(msgs({ ...ok, best: [] })).toEqual(["best"]);
+    expect(msgs({ ...ok, hl: ["one", "two"] })).toEqual(["hl"]);
+    expect(msgs({ ...ok, eat: ["one"] })).toEqual(["eat"]);
+    expect(msgs({ ...ok, iata: undefined, tags: [], best: [] }).sort()).toEqual(["best", "iata", "tags"]);
+  });
+  it("still shows a destination that was saved earlier with less, so the site does not lose it", () => {
+    expect(parseDestination({ ...ok, iata: undefined, tags: [], hl: [] })).not.toBeNull();
+  });
+  it("the form marks exactly these as required", () => {
+    const req = FIELDS.destination.filter((f) => f.required).map((f) => f.key);
+    for (const k of ["iata", "tags", "best", "hl", "eat"]) expect(req, k).toContain(k);
+  });
+});
+
 describe("admin form", () => {
   it("an item survives form and back, and still passes the schema", () => {
     for (const d of TEST_DESTINATIONS) {
@@ -35,7 +59,7 @@ describe("admin form", () => {
   });
   it("empty optional fields are left out, and an empty distance means not possible", () => {
     const f = toForm("destination", BLANK.destination);
-    const item = fromForm("destination", { ...f, id: "x-place", name: "X", state: "S", lat: "10", lng: "20", stay: "1", food: "1", local: "1", act: "1", desc: "d" });
+    const item = fromForm("destination", { ...f, id: "x-place", name: "X", state: "S", iata: "GOI", lat: "10", lng: "20", stay: "1", food: "1", local: "1", act: "1", desc: "d" });
     expect("country" in item).toBe(false);
     expect("visa" in item).toBe(false);
     expect(item.rail).toBeNull();

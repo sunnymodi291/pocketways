@@ -44,6 +44,19 @@ export const destinationSchema = z.object({
   near: z.string().trim().max(200),
 });
 
+/**
+ * What an admin must provide to add or change a destination. Stricter than reading, so a destination saved earlier
+ * with less is still shown on the site; it just has to be completed before it can be saved again.
+ */
+export const destinationWriteSchema = destinationSchema.superRefine((d, ctx) => {
+  const need = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+  if (!d.iata) need("iata", "the nearest airport code is needed (it is used for flight prices)");
+  if (!d.tags.length) need("tags", "pick at least one vibe");
+  if (!d.best.length) need("best", "pick at least one best month");
+  if (d.hl.length < 3) need("hl", "add at least three highlights (they become the day-by-day plan)");
+  if (d.eat.length < 3) need("eat", "add at least three dishes (they become the meal suggestions)");
+});
+
 export const parseDestination = (v: unknown): Destination | null => {
   const r = destinationSchema.safeParse(v);
   return r.success ? (r.data as Destination) : null;
