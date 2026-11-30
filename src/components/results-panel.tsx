@@ -20,7 +20,7 @@ import { useResults, useTrip, useTripFor } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { DishCards } from "./itinerary-view";
 import { EditableItinerary } from "./editable-itinerary";
-import { editKey } from "@/lib/edits";
+import { editKey, useEdits } from "@/lib/edits";
 import { TripExport } from "./trip-export";
 import { DestPhoto } from "./dest-photo";
 import { FareAlert } from "./fare-alert";
@@ -189,8 +189,13 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
   const fareDisabled = useTrip((s) => s.fareDisabled);
   const r = useTripFor(id);
   useEffect(() => { fetchFare(id); }, [id, S.from, S.month, fetchFare]);
-  const [livePlan, setLivePlan] = useState<DayPlan[] | null>(null);
+  const edits = useEdits((s) => s.plans);
+  useEffect(() => { useEdits.getState().hydrate(); }, []);
   const days = useMemo(() => (r ? itinerary(S, r) : []), [S, r]);
+  // the plan shown everywhere (itinerary, PDF, calendar, share text): the traveller's edits for these exact
+  // settings, otherwise the suggested plan. It follows the left panel on its own.
+  const edited = edits[editKey(id, S.from, S.days)];
+  const plan = useMemo(() => (edited?.length === days.length ? edited : days), [edited, days]);
   const [tab, setTab] = useState<TabId>("overview");
   const tabsRef = useRef<HTMLDivElement>(null);
   const tabEls = useRef<(HTMLButtonElement | null)[]>([]);
@@ -238,7 +243,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
     const h = Math.max(0, (Date.now() - new Date(String(iso)).getTime()) / 36e5);
     return h < 1 ? "just now" : h < 24 ? `${Math.round(h)}h ago` : `${Math.round(h / 24)}d ago`;
   };
-  const text = () => planText(S, r, location.href, livePlan ?? undefined);
+  const text = () => planText(S, r, location.href, plan);
 
   return (
     <div className="h-full min-h-0 overflow-y-auto overscroll-contain">
@@ -325,8 +330,8 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
 
         {tab === "plan" && (
           <Section title={`Your ${S.days}-day plan`}>
-            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days)} onChange={setLivePlan} />
-            <TripExport days={livePlan ?? days} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
+            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days)} />
+            <TripExport days={plan} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
               title: `${d.name} trip plan`,
               subtitle: `${originOf(S.from)?.name ?? "Home"} to ${d.name} · ${S.days} days · ${MONTHS[S.month - 1]} · ${S.travelers} ${S.travelers === 1 ? "traveller" : "travellers"}`,
               facts: [

@@ -2,7 +2,7 @@
 
 import { useAccount } from "@/lib/use-account";
 import { BellRing, CalendarDays, CalendarPlus, ChevronDown, ExternalLink, Link2, Loader2, Printer, Share2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { DayPlan } from "@/lib/engine";
 import { buildIcs, download, googleCalUrl, slotLines } from "@/lib/export";
@@ -33,6 +33,8 @@ export interface ShareInfo { destId: string; from: string; travelers: number; st
 
 export function TripExport({ days, destName, month, doc, share }: { days: DayPlan[]; destName: string; month: number; doc?: PrintMeta; share?: ShareInfo }) {
   const [start, setStart] = useState(() => defaultStart(month));
+  const picked = useRef(false); // once the traveller picks a date, the month in the left panel no longer overrides it
+  useEffect(() => { if (!picked.current) setStart(defaultStart(month)); }, [month]);
   const [gOpen, setGOpen] = useState(false);
   const startDate = () => { const [y, m, d] = start.split("-").map(Number); return new Date(y, m - 1, d); };
   const { isSignedIn, user } = useAccount();
@@ -136,7 +138,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
         <h3 className="text-sm font-semibold">Take it with you</h3>
         <span className="ml-auto flex items-center gap-2">
           <label htmlFor="trip-start" className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Trip starts</label>
-          <input id="trip-start" type="date" value={start} onChange={(e) => setStart(e.target.value)}
+          <input id="trip-start" type="date" value={start} onChange={(e) => { picked.current = true; setStart(e.target.value); }}
             className="h-8 rounded-lg border border-line bg-surface-2 px-2.5 text-xs font-medium text-foreground outline-none transition-colors [color-scheme:light] focus:border-primary dark:[color-scheme:dark]" />
         </span>
         <p className="w-full text-[11px] text-muted-foreground">{fmtDate(start, 0)} to {fmtDate(start, days.length - 1)} · {days.length} day{days.length > 1 ? "s" : ""}. Calendar, reminders and the PDF use these dates.</p>

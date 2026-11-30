@@ -25,9 +25,12 @@ export function FareAlert({ from, destId, month, price }: { from: string; destId
   const [watch, setWatch] = useState<Watch | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // a new month or fare means a new suggested price (an alert that is already set keeps its own, below)
+  useEffect(() => { setValue(String(roundTo100(price * 0.9))); }, [price, month, destId, from]);
+
   // is there already an alert for this fare?
   useEffect(() => {
-    if (!isSignedIn) { setWatch(null); return; }
+    setWatch(null);
     let on = true;
     fetch("/api/me/reminders")
       .then((r) => (r.ok ? r.json() : { reminders: [] }))

@@ -33,6 +33,8 @@ export function EditableItinerary({ base, storeKey, onChange }: { base: DayPlan[
   const [draft, setDraft] = useState({ a: "", b: "" });
   const [adding, setAdding] = useState<number | null>(null);
   const [add, setAdd] = useState({ time: "Afternoon", text: "" });
+  // a different trip, or new days/month from the left panel: drop any half-finished edit so it can't land on the wrong stop
+  useEffect(() => { setEditing(null); setAdding(null); }, [storeKey]);
 
   const commit = (fn: (p: DayPlan[]) => void) => {
     const next = clone(plan);
