@@ -4,7 +4,7 @@ import { CalendarRange, ChevronRight, Info } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { computeResults, fmt, guideState, hrsLabel, MONTHS } from "@/lib/engine";
-import { breakName, upcomingBreaks, type Break } from "@/lib/holidays";
+import { breakName, upcomingBreaks, type Break, type Holiday } from "@/lib/holidays";
 import { iconByName } from "@/lib/icons";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -70,8 +70,17 @@ export function LongWeekends() {
   const [from, setFrom] = useState(home);
   const [budget, setBudget] = useState(15000);
   const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => setNow(new Date()), []); // dates depend on today, so compute them in the browser
-  const breaks = useMemo(() => (now ? upcomingBreaks(now, 12) : []), [now]);
+  /** null while loading; an empty list means the live feed was unavailable, so the built-in rules are used */
+  const [feed, setFeed] = useState<Holiday[] | null>(null);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    setNow(new Date()); // dates depend on today, so compute them in the browser
+    fetch("/api/holidays")
+      .then((r) => (r.ok ? r.json() : { holidays: [] }))
+      .then((d: { holidays?: Holiday[] }) => { setFeed(d.holidays ?? []); setLive(!!d.holidays?.length); })
+      .catch(() => setFeed([]));
+  }, []);
+  const breaks = useMemo(() => (now && feed ? upcomingBreaks(now, 12, feed) : []), [now, feed]);
 
   return (
     <>
@@ -93,7 +102,7 @@ export function LongWeekends() {
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {!now ? (
+          {!now || feed === null ? (
             Array.from({ length: 4 }, (_, i) => <div key={i} className="h-60 animate-pulse rounded-xl border border-line bg-surface" />)
           ) : breaks.length ? (
             breaks.map((b) => <BreakCard key={b.start.toISOString()} b={b} from={from} budget={budget} />)
@@ -101,7 +110,7 @@ export function LongWeekends() {
             <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted-foreground md:col-span-2">No long weekends found in the next 12 months.</p>
           )}
         </div>
-        <p className="mt-6 text-xs text-muted-foreground">Dates follow national holidays. State and regional holidays differ, so check your local calendar. Costs are estimates for two travellers.</p>
+        <p className="mt-6 text-xs text-muted-foreground">{live ? "Holiday dates come from Google's public India holiday calendar and update on their own each year." : "Holiday dates use the built-in list because the live calendar could not be reached."} These are national holidays; state and regional holidays differ, so check your local calendar. Costs are estimates for two travellers.</p>
       </main>
       <SiteFooter />
     </>

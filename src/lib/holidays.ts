@@ -1,9 +1,10 @@
 /**
  * Public holidays that make long weekends in India.
  *
- * Fixed-date holidays are generated for any year. Festivals that follow the lunar calendar move every year, so
- * they are listed per year below. REVIEW THIS LIST EACH YEAR against the official holiday list, and add the new
- * year. The planner shows a "check the date" note on moving festivals.
+ * The live list comes from Google's public India holiday calendar (see holiday-feed.ts). It covers many years
+ * ahead and includes the festivals that move every year. This file is the fallback for when that feed cannot be
+ * reached: fixed-date holidays are generated for any year, Good Friday is calculated, and the few lunar festivals
+ * in MOVING are listed by hand. The planner shows a "check the date" note on moving festivals.
  */
 export interface Holiday {
   /** YYYY-MM-DD */
@@ -31,7 +32,7 @@ function easter(y: number) {
   return new Date(y, month - 1, day);
 }
 
-/** Festivals that move with the lunar calendar. Add each new year here. */
+/** Fallback only: festivals that move with the lunar calendar, for when the live feed is unavailable. */
 const MOVING: Holiday[] = [
   { date: "2026-11-08", name: "Diwali", moves: true },
   { date: "2027-03-22", name: "Holi", moves: true },
@@ -61,15 +62,21 @@ export interface Break {
   holidays: Holiday[];
 }
 
+/** Holidays for one year. A year the live feed covers uses the feed; any other year uses the built-in rules. */
+function holidaysFor(y: number, feed: Holiday[]): Holiday[] {
+  const live = feed.filter((h) => h.date.startsWith(String(y)));
+  return live.length >= 5 ? live : holidaysForYear(y);
+}
+
 /**
- * Upcoming breaks of three or more days built around a holiday.
+ * Upcoming breaks of three or more days built around a holiday, for any year. Pass the live `feed` when you have it.
  * Includes "bridge" breaks: a holiday next to one working day that, taken off, joins it to a weekend.
  */
-export function upcomingBreaks(now = new Date(), months = 12): Break[] {
+export function upcomingBreaks(now = new Date(), months = 12, feed: Holiday[] = []): Break[] {
   const today = startOfDay(now);
   const horizon = addDays(today, months * 31);
   const all = new Map<string, Holiday>();
-  for (let y = today.getFullYear(); y <= horizon.getFullYear(); y++) for (const h of holidaysForYear(y)) all.set(h.date, h);
+  for (let y = today.getFullYear(); y <= horizon.getFullYear(); y++) for (const h of holidaysFor(y, feed)) all.set(h.date, h);
   const isOff = (d: Date) => d.getDay() === 0 || d.getDay() === 6 || all.has(ymd(d));
 
   const found = new Map<string, Break>();

@@ -26,11 +26,36 @@ describe("unsubscribe links", () => {
 });
 
 describe("email layout", () => {
-  it("escapes text and always carries the unsubscribe link", () => {
-    const m = layout({ heading: "Hi <b>", lines: ["a & b"], cta: { label: "Open", href: "https://x.test/?a=1&b=2" }, unsubscribe: "https://x.test/u" });
-    expect(m.html).not.toContain("<b>");
-    expect(m.html).toContain("a &amp; b");
+  const spec = {
+    preheader: "Day 1 is arrive",
+    eyebrow: "Trip reminder",
+    heading: "Goa starts <tomorrow>",
+    name: "Asha",
+    intro: ["Rain & sun"],
+    blocks: [
+      { type: "summary" as const, title: "Your trip", rows: [["Dates", "Fri 25 Dec"]] as [string, string][] },
+      { type: "weather" as const, title: "Forecast", days: [{ label: "Fri 25", icon: "☀️", hi: 31, lo: 22, rain: 70, flag: true }] },
+      { type: "timeline" as const, title: "Day 1", rows: [{ label: "Morning", text: "Train to Goa" }] },
+      { type: "note" as const, tone: "warn" as const, text: "Carry a rain jacket" },
+    ],
+    cta: { label: "Open", href: "https://x.test/?a=1&b=2" },
+    unsubscribe: "https://x.test/u",
+  };
+  it("is personal, escapes text and always carries the unsubscribe link", () => {
+    const m = layout(spec);
+    expect(m.html).toContain("Hi Asha,");
+    expect(m.text).toContain("Hi Asha,");
+    expect(m.html).not.toContain("<tomorrow>");
+    expect(m.html).toContain("Rain &amp; sun");
     expect(m.html).toContain("https://x.test/u");
     expect(m.text).toContain("https://x.test/u");
+  });
+  it("falls back to a neutral greeting when there is no name", () => {
+    expect(layout({ ...spec, name: undefined }).html).toContain("Hi there,");
+  });
+  it("renders every block type in both versions", () => {
+    const m = layout(spec);
+    for (const bit of ["Fri 25 Dec", "70% rain", "Train to Goa", "Carry a rain jacket"]) { expect(m.html).toContain(bit); }
+    for (const bit of ["Dates: Fri 25 Dec", "70% rain", "Morning: Train to Goa", "Carry a rain jacket"]) { expect(m.text).toContain(bit); }
   });
 });
