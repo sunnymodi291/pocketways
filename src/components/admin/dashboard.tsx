@@ -2,6 +2,7 @@
 
 import { BellRing, Building2, ExternalLink, LayoutDashboard, Link2, MapPin, Menu, Sparkles, TrendingUp, Users, Vote } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { Catalog } from "@/lib/catalog-store";
@@ -12,9 +13,9 @@ import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
 import { OverviewSection, type Overview } from "./overview";
+import { hrefOf, keyOfHash, keyOfPath, type Key } from "./sections";
 import { TrendingSection, useTrending, type Prefill } from "./trending";
 
-type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | DataSection;
 const NAV: { group: string; items: { key: Key; label: string; blurb: string; icon: typeof Users }[] }[] = [
   { group: "", items: [{ key: "overview", label: "Overview", blurb: "How the app is doing and what needs your attention.", icon: LayoutDashboard }] },
   { group: "Content", items: [
@@ -35,7 +36,7 @@ const ALL = NAV.flatMap((g) => g.items);
 /** The admin dashboard: everything in the database, in one place, without opening the database. */
 export function AdminDashboard({ initial }: { initial: Catalog }) {
   const [catalog, setCatalog] = useState(initial);
-  const [key, setKey] = useState<Key>("overview");
+  const key = keyOfPath(usePathname());
   const [filter, setFilter] = useState<string | undefined>();
   const [prefill, setPrefill] = useState<Prefill | undefined>();
   const tr = useTrending(catalog.destinations.map((x) => x.name));
@@ -43,9 +44,9 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
   const [menu, setMenu] = useState(false);
   const { user } = useAccount();
 
-  useEffect(() => { // eslint-disable-line react-hooks/set-state-in-effect
-    const h = location.hash.slice(1) as Key;
-    if (ALL.some((i) => i.key === h)) setKey(h);
+  useEffect(() => { // an older link such as /admin#polls moves to /admin/polls
+    const old = keyOfHash(location.hash);
+    if (old) history.replaceState(null, "", hrefOf(old));
   }, []);
   const loadOverview = useCallback(() => {
     fetch("/api/admin/data?section=overview").then((r) => (r.ok ? r.json() : null)).then((d) => setData(d)).catch(() => setData(null));
@@ -53,11 +54,10 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
   useEffect(loadOverview, [loadOverview, key]);
 
   const go = (k: string, opts?: { filter?: string; prefill?: Prefill }) => {
-    setKey(k as Key);
+    history.pushState(null, "", hrefOf(k as Key));
     setFilter(opts?.filter);
     setPrefill(opts?.prefill);
     setMenu(false);
-    history.replaceState(null, "", `#${k}`);
     window.scrollTo({ top: 0 });
   };
   const current = ALL.find((i) => i.key === key)!;
@@ -80,12 +80,12 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
               const n = count(i.key);
               return (
                 <li key={i.key}>
-                  <button type="button" onClick={() => go(i.key)} aria-current={i.key === key ? "page" : undefined}
+                  <Link href={hrefOf(i.key)} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); go(i.key); } }} aria-current={i.key === key ? "page" : undefined}
                     className={cn("group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors", i.key === key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}>
                     {i.key === key && <span aria-hidden className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full bg-primary" />}
                     <i.icon className="size-4" /> <span className="flex-1 text-left">{i.label}</span>
                     {n !== undefined && <span className="rounded-full bg-surface-2 px-2 text-[11px] tabular-nums text-muted-foreground">{n}</span>}
-                  </button>
+                  </Link>
                 </li>
               );
             })}

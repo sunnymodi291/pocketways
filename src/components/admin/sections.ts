@@ -1,0 +1,20 @@
+export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "users" | "polls" | "shares" | "reminders";
+
+/** The address of each admin section: /admin, /admin/destinations, /admin/cities ... */
+export const SLUG: Record<Key, string> = {
+  overview: "", destinations: "destinations", trending: "trending", origins: "cities", vibes: "vibes",
+  users: "users", polls: "polls", shares: "shared-links", reminders: "reminders",
+};
+export const hrefOf = (k: Key) => (SLUG[k] ? `/admin/${SLUG[k]}` : "/admin");
+
+/** The section for a slug such as "cities", or null when there is no such section. "" is the overview. */
+export const keyOfSlug = (slug: string): Key | null => (Object.keys(SLUG) as Key[]).find((k) => SLUG[k] === slug) ?? null;
+
+/** The section for a full path such as /admin/polls. */
+export const keyOfPath = (path: string): Key => keyOfSlug(path.replace(/^\/admin\/?/, "").split("/")[0] ?? "") ?? "overview";
+
+/** Older links used #polls style addresses. */
+export const keyOfHash = (hash: string): Key | null => {
+  const h = hash.replace(/^#/, "");
+  return (Object.keys(SLUG) as Key[]).find((k) => k === h) ?? null;
+};
