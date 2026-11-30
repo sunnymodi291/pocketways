@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { PlaceCandidate, Suggestion } from "@/lib/place-suggest";
 import { cn } from "@/lib/utils";
-import { BLANK, FIELDS, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
+import { dishType } from "@/lib/engine";
+import { BLANK, FIELDS, SECTION_NOTE, TAB, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
+import { ListEditor } from "./list-editor";
 import { AnimatedTabs } from "@/components/animated-tabs";
 import { PlaceFinder } from "./place-finder";
 import type { Prefill } from "./trending";
@@ -169,9 +171,15 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
         {f.type === "select" ? (
           <select id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} className={input}>{f.opts!.map((o) => <option key={o}>{o}</option>)}</select>
         ) : f.type === "long" ? (
-          <textarea id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} rows={4} aria-invalid={bad} className={cn(input, "h-auto py-2", bad && "border-bad")} />
+          <>
+            <textarea id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} rows={3} placeholder={f.placeholder} aria-invalid={bad} className={cn(input, "h-auto py-2", bad && "border-bad")} />
+            {f.key === "desc" && <span className={cn("mt-1 block text-right text-[11px] tabular-nums", String(v).length > 140 ? "text-warn" : "text-muted-foreground")}>{String(v).length} / 140</span>}
+          </>
         ) : f.type === "lines" ? (
-          <textarea id={id} value={(v as string[]).join("\n")} onChange={(e) => set(f.key, e.target.value.split("\n"))} rows={5} className={cn(input, "h-auto py-2")} />
+          <>
+            <ListEditor id={id} value={v as string[]} onChange={(n) => set(f.key, n)} placeholder={f.placeholder} rec={f.rec} bad={bad} badge={f.key === "eat" ? dishBadge : undefined} />
+            {f.key === "eat" && dietNote && <span className="mt-1.5 block pl-6 text-[11px] text-warn">{dietNote}</span>}
+          </>
         ) : f.type === "multi" ? (
           <div className="flex flex-wrap gap-1.5">
             {opts!.map((o) => { const on = (v as string[]).includes(o); return (
@@ -196,15 +204,30 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
 
   const perDay = kind === "destination" ? Math.round(Number(form.stay || 0) / 2 + Number(form.food || 0) + Number(form.act || 0)) : 0;
   const gapList = gaps(kind, current);
+  const DISH: Record<string, [string, "good" | "bad" | "warn" | "muted"]> = { veg: ["Veg", "good"], nonveg: ["Non-veg", "bad"], both: ["Veg + non-veg", "muted"], snack: ["Sweet or drink", "muted"] };
+  const dishBadge = (text: string) => { const [label, tone] = DISH[dishType(text)]; return <Badge tone={tone}>{label}</Badge>; };
+  const dishes = ((form.eat as string[]) ?? []).filter((s) => s.trim());
+  const dietNote = dishes.length >= 3 && !dishes.some((d) => ["veg", "both"].includes(dishType(d))) ? "Every dish is non-vegetarian. Add a vegetarian dish too, so vegetarians get a real meal suggestion." : dishes.length >= 3 && !dishes.some((d) => ["nonveg", "both"].includes(dishType(d))) ? "Every dish is vegetarian. Add a non-vegetarian one if the place has it." : "";
   const inTab = fields.filter((f) => f.group === tab);
   const sections = [...new Set(inTab.map((f) => f.section ?? ""))];
 
   // what is on the current tab: its fields, and any error from the server
   const body = (
     <>
+      {tab === TAB.guide && kind === "destination" && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-3">
+          <p className="min-w-[220px] flex-1 text-xs text-muted-foreground">This is what visitors read on the destination page, and what builds the day-by-day plan and meal suggestions. Items marked <span className="text-bad">*</span> are needed to save.</p>
+          <Button type="button" size="sm" variant="outline" onClick={draftFromForm} disabled={drafting}>{drafting ? <Loader2 className="animate-spin" /> : <Wand2 />} Write with AI</Button>
+        </div>
+      )}
         {sections.map((s) => (
           <fieldset key={s || "main"} className="mb-6 last:mb-0">
-            {s && <legend className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{s}</legend>}
+            {s && (
+              <legend className="mb-3 w-full">
+                <span className="block text-sm font-semibold text-foreground">{s}</span>
+                {SECTION_NOTE[s] && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{SECTION_NOTE[s]}</span>}
+              </legend>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {inTab.filter((f) => (f.section ?? "") === s).map((f) => (
                 <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi") && "sm:col-span-2", f.type === "bool" && "sm:col-span-1")}>{control(f)}</div>

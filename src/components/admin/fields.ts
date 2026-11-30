@@ -10,6 +10,10 @@ export type Field = {
   required?: boolean;
   /** with `required`: how many entries are needed for a list or month picker (default 1) */
   min?: number;
+  /** for a list: the number of entries that works well, as [least, most] */
+  rec?: [number, number];
+  /** an example shown in the empty first row or box */
+  placeholder?: string;
   /** the tab this field is on */
   group: string;
   /** a small heading inside the tab */
@@ -17,7 +21,15 @@ export type Field = {
   wide?: boolean;
 };
 
-export const TAB = { place: "Place", costs: "Costs", season: "Season and travellers", guide: "Guide content" };
+export const TAB = { place: "Place", costs: "Costs", season: "Season and travellers", guide: "Guide" };
+
+/** What each part of the guide tab does, in plain words. */
+export const SECTION_NOTE: Record<string, string> = {
+  "About the place": "Shown on the destination card, in search results and at the top of its guide page.",
+  "Day-by-day plan": "These build the itinerary: the sights fill each day, in this order.",
+  "Food": "These become the breakfast, lunch and dinner suggestions, each with a veg and a non-veg option.",
+  "Visitor tips": "Shown on the guide page and in the PDF people download.",
+};
 
 export const FIELDS: Record<Kind, Field[]> = {
   destination: [
@@ -46,15 +58,14 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "offbeat", label: "Offbeat pick", type: "bool", group: TAB.season, section: "Good to know" },
     { key: "visaEasy", label: "Visa is easy", type: "bool", group: TAB.season, section: "Good to know" },
     { key: "visa", label: "Visa note", type: "text", group: TAB.season, section: "Good to know", wide: true },
-    { key: "rating", label: "Rating (0 to 5)", type: "number", required: true, group: TAB.guide },
-    { key: "desc", label: "Description", type: "long", required: true, group: TAB.guide, wide: true },
-    { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, required: true, hint: "People find this place through the vibe filters. Pick at least one." },
-    { key: "hl", label: "Highlights (one per line)", type: "lines", group: TAB.guide, required: true, min: 3, hint: "Become the sights in the day-by-day plan. At least 3, ideally 6 to 9 real sights." },
-    { key: "eat", label: "What to eat (one per line)", type: "lines", group: TAB.guide, required: true, min: 3, hint: "Become the veg and non-veg meal suggestions. At least 3, ideally 5 to 8 dishes." },
-    { key: "tips", label: "Tips (one per line)", type: "lines", group: TAB.guide },
-    { key: "skip", label: "What to skip (one per line)", type: "lines", group: TAB.guide },
-    { key: "near", label: "Nearby place", type: "text", group: TAB.guide, wide: true },
-  ],
+    { key: "rating", label: "Rating", type: "number", required: true, group: TAB.guide, section: "About the place", hint: "Out of 5. Shown on the card and used to rank results." },
+    { key: "desc", label: "One-line description", type: "long", required: true, group: TAB.guide, section: "About the place", wide: true, placeholder: "Beaches, Portuguese lanes, sunsets and nightlife.", hint: "Keep it to one sentence, under 140 characters." },
+    { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, section: "About the place", required: true, hint: "People find this place through the vibe filters. Pick at least one." },
+    { key: "hl", label: "Things to see and do", type: "lines", group: TAB.guide, section: "Day-by-day plan", required: true, min: 3, rec: [6, 9], placeholder: "Fort Aguada sunset and Sinquerim beach", hint: "Real sights, in a sensible order. At least 3." },
+    { key: "near", label: "Day trip nearby", type: "text", group: TAB.guide, section: "Day-by-day plan", wide: true, placeholder: "Gokarna (2 h)", hint: "Added as a day-trip idea in longer plans. Say how far it is." },
+    { key: "eat", label: "Dishes to try", type: "lines", group: TAB.guide, section: "Food", required: true, min: 3, rec: [5, 8], placeholder: "Goan fish thali", hint: "Just the dish name. Add some vegetarian and some non-vegetarian. At least 3." },
+    { key: "tips", label: "Practical tips", type: "lines", group: TAB.guide, section: "Visitor tips", rec: [3, 5], placeholder: "Rent a scooter for ₹300–500 a day, the cheapest way around" },
+    { key: "skip", label: "What to skip", type: "lines", group: TAB.guide, section: "Visitor tips", rec: [1, 3], placeholder: "Water-sports touts on the beach: compare prices first" },  ],
   origin: [
     { key: "name", label: "City name", type: "text", required: true, group: TAB.place },
     { key: "iata", label: "Airport code", type: "text", group: TAB.place, hint: "three capital letters, if the city has an airport" },
