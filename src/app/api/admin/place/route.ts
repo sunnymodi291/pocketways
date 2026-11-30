@@ -2,6 +2,7 @@ import { z } from "zod";
 import { adminId } from "@/lib/admin";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { fail, ok } from "@/lib/http";
+import { loadAirports } from "@/lib/airports";
 import { suggestDestination, suggestOrigin, type MonthlyClimate, type PlaceCandidate } from "@/lib/place-suggest";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +38,11 @@ export async function POST(req: Request) {
   if (!parsed.success) return fail(400, "bad data");
   const { kind, place } = parsed.data;
   const cat = await ensureCatalog();
-  const known = [...cat.origins, ...cat.destinations];
-  if (kind === "origin") return ok(suggestOrigin(place, known, cat.origins.map((o) => o.id)));
+  // every airport in the world with flights, so the nearest one can be filled in; the catalog's own airports are the fallback
+  const airports = await loadAirports();
+  const known = airports ?? [...cat.origins, ...cat.destinations];
+  const within = airports ? 150 : 60;
+  if (kind === "origin") return ok(suggestOrigin(place, known, cat.origins.map((o) => o.id), within));
 
   // last full year of weather, as monthly figures
   const year = new Date().getFullYear() - 1;
@@ -57,5 +61,5 @@ export async function POST(req: Request) {
       if (n.every((x) => x > 0)) climate = { temp: temp.map((s, i) => s / n[i]), rain };
     }
   }
-  return ok(suggestDestination(place, climate, known, cat.destinations.map((x) => x.id)));
+  return ok(suggestDestination(place, climate, known, cat.destinations.map((x) => x.id), within));
 }

@@ -67,6 +67,19 @@ describe("suggestions for a new place", () => {
     expect(s.fill.iata).toBeUndefined(); // too far from any known airport to guess
   });
 
+  it("fills the nearest airport from a full airport list, when it is within reach", () => {
+    const airports = [
+      { iata: "HBX", name: "Hubli Airport", lat: 15.3587, lng: 75.0861 },
+      { iata: "BLR", name: "Bengaluru Airport", lat: 13.1986, lng: 77.7066 },
+    ];
+    const s = suggestDestination(hampi, monsoon, airports, [], 150);
+    expect(s.fill.iata).toBe("HBX");
+    expect(Number(s.fill.air)).toBeGreaterThan(50);
+    expect(s.notes.join(" ")).toMatch(/Hubli/);
+    // the same list with a tighter reach only mentions it
+    expect(suggestDestination(hampi, monsoon, airports, [], 30).fill.iata).toBeUndefined();
+  });
+
   it("still works when the weather could not be looked up", () => {
     const s = suggestDestination(hampi, null, known, []);
     expect(s.fill.best).toBeUndefined();

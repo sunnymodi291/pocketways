@@ -35,7 +35,8 @@ export function km(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
 }
 
 /** The closest place we already know an airport code for. */
-export function nearestAirport(p: { lat: number; lng: number }, known: ((Destination | Origin) & { iata?: string })[]) {
+export type AirportLike = { iata?: string; name: string; lat: number; lng: number };
+export function nearestAirport(p: { lat: number; lng: number }, known: AirportLike[]) {
   let best: { iata: string; name: string; km: number } | null = null;
   for (const k of known) {
     if (!k.iata) continue;
@@ -84,7 +85,8 @@ export interface Suggestion {
 }
 
 /** Everything we can work out about a new destination from where it is. */
-export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | null, known: ((Destination | Origin) & { iata?: string })[], takenIds: string[]): Suggestion {
+/** `fillWithin`: an airport this close (km) is filled in automatically; further away it is only mentioned. */
+export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | null, known: AirportLike[], takenIds: string[], fillWithin = 60): Suggestion {
   const intl = p.countryCode.toUpperCase() !== "IN";
   const notes: string[] = [];
   const fill: Record<string, unknown> = {
@@ -106,7 +108,7 @@ export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | 
   } else notes.push("Couldn't look up the weather, so pick the best months yourself.");
   const air = nearestAirport(p, known);
   if (air) {
-    if (air.km <= 60) { fill.iata = air.iata; notes.push(`Airport code set to ${air.iata} (${air.name} is ${air.km} km away). Change it if there is a closer airport.`); }
+    if (air.km <= fillWithin) { fill.iata = air.iata; notes.push(`Airport code set to ${air.iata} (${air.name}, about ${air.km} km away). Check it is the one people fly to.`); }
     else notes.push(`The nearest airport we know is ${air.name} (${air.iata}), about ${air.km} km away. Enter the right code if there is a closer one.`);
     if (air.km <= 300) fill.air = String(Math.round(air.km * 1.25));
   }
@@ -114,7 +116,7 @@ export function suggestDestination(p: PlaceCandidate, climate: MonthlyClimate | 
   return { fill, notes };
 }
 
-export function suggestOrigin(p: PlaceCandidate, known: ((Destination | Origin) & { iata?: string })[], takenIds: string[]): Suggestion {
+export function suggestOrigin(p: PlaceCandidate, known: AirportLike[], takenIds: string[], fillWithin = 60): Suggestion {
   const notes: string[] = [];
   const fill: Record<string, unknown> = {
     id: uniqueId(p.name, p.countryCode, takenIds),
@@ -123,7 +125,7 @@ export function suggestOrigin(p: PlaceCandidate, known: ((Destination | Origin) 
     lng: String(Math.round(p.lng * 10000) / 10000),
   };
   const air = nearestAirport(p, known);
-  if (air && air.km <= 60) { fill.iata = air.iata; notes.push(`Airport code set to ${air.iata} (${air.name} is ${air.km} km away).`); }
+  if (air && air.km <= fillWithin) { fill.iata = air.iata; notes.push(`Airport code set to ${air.iata} (${air.name}, about ${air.km} km away).`); }
   else notes.push(air ? `The nearest airport we know is ${air.name} (${air.iata}), about ${air.km} km away. Enter this city's airport code if it has one.` : "Enter this city's airport code if it has one.");
   return { fill, notes };
 }

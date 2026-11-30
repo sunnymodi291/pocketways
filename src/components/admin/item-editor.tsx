@@ -175,7 +175,7 @@ export function ItemEditor({ kind, item, prefill, taken, onSaved, onDeleted, reg
           </div>
         ) : (
           <input id={id} type={f.type === "text" ? "text" : "number"} step="any" inputMode={f.type === "text" ? undefined : "decimal"} value={String(v)}
-            disabled={f.key === "id" && !isNew} aria-invalid={bad} onChange={(e) => set(f.key, e.target.value)} className={cn(input, bad && "border-bad")} />
+            disabled={f.key === "id" && !isNew} aria-invalid={bad} maxLength={f.key === "iata" ? 3 : undefined} onChange={(e) => set(f.key, f.key === "iata" ? e.target.value.toUpperCase().replace(/[^A-Z]/g, "") : e.target.value)} className={cn(input, bad && "border-bad")} />
         )}
         {bad && <span role="alert" className="mt-1 block text-[11px] text-bad">This is needed</span>}
         {!bad && f.hint && <span className="mt-1 block text-[11px] text-muted-foreground">{f.hint}</span>}

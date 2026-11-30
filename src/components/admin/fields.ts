@@ -25,7 +25,7 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "intl", label: "This place is outside India", type: "bool", group: TAB.place },
     { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place },
     { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place },
-    { key: "iata", label: "Airport code", type: "text", group: TAB.place, hint: "three capital letters, used for flight fares" },
+    { key: "iata", label: "Nearest airport code", type: "text", group: TAB.place, hint: "three letters, such as GOI. Needed for live flight prices. Leave empty if people can't fly there." },
     { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "used in links, such as /guides/goa. Can't be changed later." },
     { key: "stay", label: "Room per night (₹)", type: "number", required: true, group: TAB.costs },
     { key: "food", label: "Food per person per day (₹)", type: "number", required: true, group: TAB.costs },
