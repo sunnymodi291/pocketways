@@ -1,5 +1,7 @@
 import { desc, eq } from "drizzle-orm";
+import { after } from "next/server";
 import { z } from "zod";
+import { mailChangeRejected } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { catalogChanges } from "@/db/schema";
 import { staffMember } from "@/lib/admin";
@@ -46,6 +48,8 @@ export async function POST(req: Request) {
     const stamp = { reviewedBy: me.name || me.email, reviewed: Math.floor(Date.now() / 1000), note: d.data.note || null };
     if (d.data.decision === "reject") {
       await db.update(catalogChanges).set({ ...stamp, status: "rejected" }).where(eq(catalogChanges.id, row.id));
+      const rec = row.data as Record<string, unknown>;
+      if (row.authorEmail) after(() => mailChangeRejected(row.authorEmail, { name: row.authorName, kind: row.kind === "origin" ? "city" : row.kind, item: String(row.kind === "vibe" ? rec.label : rec.name) || row.itemId, note: d.data.note }));
       return ok({ id: row.id, status: "rejected" });
     }
     if (!isKind(row.kind)) return fail(400, "bad kind");

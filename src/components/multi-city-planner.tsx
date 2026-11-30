@@ -82,7 +82,7 @@ export function MultiCityPlanner() {
   const trip = useMemo(() => planMulti(st, stops), [st, stops]);
   const taken = new Set(stops.map((s) => s.id));
   const addOptions = DESTINATIONS.filter((d) => !taken.has(d.id)).map((d) => ({ v: d.id, label: `${d.name} · ${d.country ?? d.state}` }));
-  const o = originOf(from)!;
+  const o = originOf(from) ?? { name: "Your city" }; // the list can be empty while the database is
 
   const setDays = (i: number, days: number) => setStops((s) => s.map((x, k) => (k === i ? { ...x, days } : x)));
   const move = (i: number, dir: -1 | 1) => setStops((s) => {

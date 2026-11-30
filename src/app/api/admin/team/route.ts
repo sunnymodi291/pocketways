@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
-import { mailEditorApproved } from "@/lib/staff-mail";
+import { mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, staff, staffRequests } from "@/db/schema";
 import { adminId, forgetEditors } from "@/lib/admin";
@@ -52,7 +52,8 @@ export async function DELETE(req: Request) {
   try {
     const db = await getDb();
     if (decline) { // ?request=... declines someone's request
-      await db.delete(staffRequests).where(eq(staffRequests.email, e.data));
+      const [gone] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name });
+      if (gone) after(() => mailEditorDeclined(e.data, gone.name));
       return ok({ declined: e.data });
     }
     await db.delete(staff).where(eq(staff.email, e.data));

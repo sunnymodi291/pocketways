@@ -1,5 +1,6 @@
 import { fail, ok } from "@/lib/http";
 import { runReminders } from "@/lib/reminder-job";
+import { remindAdmins } from "@/lib/staff-mail";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -10,7 +11,9 @@ export async function GET(req: Request) {
   if (!secret) return fail(503, "CRON_SECRET is not set");
   if (req.headers.get("authorization") !== `Bearer ${secret}`) return fail(401, "unauthorised");
   try {
-    return ok(await runReminders());
+    const result = await runReminders();
+    const adminReminders = await remindAdmins().catch((e) => (console.error("admin reminder failed", e), 0)); // a failure here must not hide the traveller reminders
+    return ok({ ...result, adminReminders });
   } catch (e) {
     console.error("reminder job failed", e);
     return fail(500, "job failed");

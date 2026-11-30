@@ -158,6 +158,8 @@ export const staffRequests = pgTable("staff_requests", {
   name: text("name").notNull().default(""),
   note: text("note").notNull().default(""),
   created: integer("created").notNull(),
+  /** when the admins were reminded once about this request (unix seconds) */
+  reminded: integer("reminded"),
 });
 
 /** A change an editor made to a destination, city or vibe. It goes live only after an admin approves it. */
@@ -174,6 +176,8 @@ export const catalogChanges = pgTable("catalog_changes", {
   reviewedBy: text("reviewed_by"),
   reviewed: integer("reviewed"),
   note: text("note"),
+  /** when the admins were reminded once about this waiting change (unix seconds) */
+  reminded: integer("reminded"),
 });
 
 /** Home cities and trip vibes: `kind` is "origin" or "vibe". */

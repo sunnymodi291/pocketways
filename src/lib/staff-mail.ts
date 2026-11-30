@@ -1,3 +1,6 @@
+import { and, eq, isNull, lt } from "drizzle-orm";
+import { getDb } from "@/db";
+import { catalogChanges, staffRequests } from "@/db/schema";
 import { adminEmailList } from "./admin-emails";
 import { SITE, layout, sendEmail, type EmailSpec } from "./email";
 
@@ -10,12 +13,12 @@ async function toAdmins(subject: string, spec: Omit<EmailSpec, "footer">) {
 }
 
 /** Tells the admins that someone asked to become an editor. Never throws. */
-export async function mailEditorRequest(r: { name: string; email: string; note: string }) {
+export async function mailEditorRequest(r: { name: string; email: string; note: string; reminder?: boolean }) {
   try {
-    await toAdmins(`${r.name || r.email} wants to become an editor`, {
+    await toAdmins(`${r.reminder ? "Reminder: " : ""}${r.name || r.email} wants to become an editor`, {
       preheader: "Approve or decline from the Editors page.",
-      eyebrow: "Editor request",
-      heading: "Someone wants to help",
+      eyebrow: r.reminder ? "Reminder" : "Editor request",
+      heading: r.reminder ? "Still waiting for your answer" : "Someone wants to help",
       intro: [`${r.name || r.email} asked for editor access. Editors can change destinations, cities and vibes, and you approve every change.`],
       blocks: [{ type: "summary", rows: [["Name", r.name || "Not given"], ["Email", r.email], ...(r.note ? ([["Note", r.note]] as [string, string][]) : [])] }],
       cta: { label: "Review the request", href: `${SITE}/admin/team` },
@@ -53,4 +56,73 @@ export async function mailEditorApproved(to: string, name?: string) {
     });
     await sendEmail({ to, subject: "You're now an editor on Pocketways", ...m });
   } catch (e) { console.error("approval email", e); }
+}
+
+/** Tells an editor that an admin rejected their change, with the admin's reason if there is one. Never throws. */
+export async function mailChangeRejected(to: string, c: { name?: string; kind: string; item: string; note?: string | null }) {
+  try {
+    const m = layout({
+      preheader: `Your change to ${c.item} was not approved.`,
+      eyebrow: "Change not approved",
+      heading: "Your change wasn't approved",
+      name: first(c.name),
+      intro: [`An admin looked at your change to the ${c.kind} “${c.item}” and did not approve it, so it has not gone live.`, "You can edit it and send it again."],
+      blocks: c.note ? [{ type: "note", tone: "warn", text: `Admin's note: ${c.note}` }] : [],
+      cta: { label: "Open the editor dashboard", href: `${SITE}/admin/changes` },
+      footer: FOOTER,
+    });
+    await sendEmail({ to, subject: `Your change to ${c.item} wasn't approved`, ...m });
+  } catch (e) { console.error("rejection email", e); }
+}
+
+/** Tells someone their request for editor access was declined. Never throws. */
+export async function mailEditorDeclined(to: string, name?: string) {
+  try {
+    const m = layout({
+      preheader: "Your request for editor access was not approved.",
+      eyebrow: "Editor access",
+      heading: "Your request wasn't approved",
+      name: first(name),
+      intro: ["An admin looked at your request to become an editor and did not approve it this time.", "Thanks for offering to help. You can keep using Pocketways as usual."],
+      footer: FOOTER,
+    });
+    await sendEmail({ to, subject: "About your Pocketways editor request", ...m });
+  } catch (e) { console.error("decline email", e); }
+}
+
+const REMIND_AFTER = 24 * 3600; // a request or change nobody has answered for a day
+
+/**
+ * One reminder to the admins, once, for each editor request or waiting change that has been left for a day.
+ * Everything due goes in a single email, and each item is marked so it is never reminded about again.
+ * Run by the daily job. Returns how many items it reminded about.
+ */
+export async function remindAdmins(): Promise<number> {
+  const db = await getDb();
+  const now = Math.floor(Date.now() / 1000);
+  const old = now - REMIND_AFTER;
+  const reqs = await db.select().from(staffRequests).where(and(isNull(staffRequests.reminded), lt(staffRequests.created, old)));
+  const changes = await db.select().from(catalogChanges).where(and(eq(catalogChanges.status, "pending"), isNull(catalogChanges.reminded), lt(catalogChanges.created, old)));
+  if (!reqs.length && !changes.length) return 0;
+
+  const rows: [string, string][] = [
+    ...reqs.map((r): [string, string] => ["Wants to be an editor", r.name || r.email]),
+    ...changes.map((c): [string, string] => {
+      const d = c.data as Record<string, unknown>;
+      return [`${c.authorName || c.authorEmail} changed`, String(c.kind === "vibe" ? d.label : d.name) || c.itemId];
+    }),
+  ];
+  const n = rows.length;
+  await toAdmins(`Reminder: ${n} ${n === 1 ? "item is" : "items are"} still waiting for you`, {
+    preheader: "These have been waiting for a day.",
+    eyebrow: "Reminder",
+    heading: "Still waiting for you",
+    intro: ["This is a one-time reminder. These have been waiting for more than a day and are not repeated."],
+    blocks: [{ type: "summary", rows }],
+    cta: { label: reqs.length && !changes.length ? "Open the Editors page" : "Review what's waiting", href: `${SITE}/admin/${reqs.length && !changes.length ? "team" : "changes"}` },
+    ...(reqs.length && changes.length ? { secondary: { label: "Editor requests are on the Editors page", href: `${SITE}/admin/team` } } : {}),
+  });
+  await db.update(staffRequests).set({ reminded: now }).where(and(isNull(staffRequests.reminded), lt(staffRequests.created, old)));
+  await db.update(catalogChanges).set({ reminded: now }).where(and(eq(catalogChanges.status, "pending"), isNull(catalogChanges.reminded), lt(catalogChanges.created, old)));
+  return n;
 }

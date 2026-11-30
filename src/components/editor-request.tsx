@@ -11,11 +11,12 @@ export function EditorRequestDialog({ open, onClose }: { open: boolean; onClose:
   const [state, setState] = useState<"loading" | "none" | "waiting" | "member">("loading");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [canRemind, setCanRemind] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setState("loading");
-    fetch("/api/staff-request").then((r) => (r.ok ? r.json() : { state: "none" })).then((d) => setState(d.state)).catch(() => setState("none"));
+    fetch("/api/staff-request").then((r) => (r.ok ? r.json() : { state: "none" })).then((d) => { setState(d.state); setCanRemind(d.canRemind === true); }).catch(() => setState("none"));
   }, [open]);
 
   const send = async () => {
@@ -26,6 +27,17 @@ export function EditorRequestDialog({ open, onClose }: { open: boolean; onClose:
       if (!r.ok) return void toast(j.error || "Couldn't send your request");
       setState("waiting");
       toast("Request sent. An admin will look at it.");
+    } finally { setBusy(false); }
+  };
+
+  const remind = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/staff-request", { method: "PUT" });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) { toast(j.error || "Couldn't send the reminder"); setCanRemind(false); return; }
+      setCanRemind(false);
+      toast("Reminder sent to the admins.");
     } finally { setBusy(false); }
   };
 
@@ -46,6 +58,9 @@ export function EditorRequestDialog({ open, onClose }: { open: boolean; onClose:
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>{state === "none" ? "Cancel" : "Close"}</Button>
+          {state === "waiting" && (
+            <Button type="button" onClick={remind} disabled={busy || !canRemind} title={canRemind ? undefined : "You can remind the admins once a day"}>{busy && <Loader2 className="animate-spin" />} {canRemind ? "Remind admins" : "Reminder sent"}</Button>
+          )}
           {state === "none" && <Button type="button" onClick={send} disabled={busy}>{busy && <Loader2 className="animate-spin" />} Send request</Button>}
         </DialogFooter>
       </DialogContent>

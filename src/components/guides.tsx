@@ -142,15 +142,18 @@ export function GuideIndex() {
         <Wallet className="size-5 text-primary" /> Budget trip lists
       </H2>
       <div className="flex flex-wrap gap-2">
-        {UNDER_CITIES.flatMap((c) =>
-          UNDER_AMOUNTS.map((a) => (
-            <Link key={c + a} href={`/guides/under-${a}-from-${c}`}>
-              <Chip>
-                Trips under {fmt(a)} from {originOf(c)!.name}
-              </Chip>
-            </Link>
-          )),
-        )}
+        {UNDER_CITIES.flatMap((c) => {
+          const city = originOf(c); // a city can be missing, for example while the database is empty
+          return city
+            ? UNDER_AMOUNTS.map((a) => (
+                <Link key={c + a} href={`/guides/under-${a}-from-${c}`}>
+                  <Chip>
+                    Trips under {fmt(a)} from {city.name}
+                  </Chip>
+                </Link>
+              ))
+            : [];
+        })}
       </div>
       <H2>
         <Compass className="size-5 text-primary" /> All destinations
