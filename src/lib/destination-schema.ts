@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DISH_KINDS, dishCoverage } from "./dishes";
 import type { Destination, Origin, Vibe } from "./types";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -55,6 +56,7 @@ export const destinationWriteSchema = destinationSchema.superRefine((d, ctx) => 
   if (!d.best.length) need("best", "pick at least one best month");
   if (d.hl.length < 3) need("hl", "add at least three highlights (they become the day-by-day plan)");
   if (d.eat.length < 3) need("eat", "add at least three dishes (they become the meal suggestions)");
+  else { const c = dishCoverage(d.eat); if (!c.ok) need("eat", `add at least one ${c.missing.map((m) => DISH_KINDS.find((k) => k.id === m)!.short).join(", one ")} dish (every meal needs a veg and a non-veg option, plus a treat)`); }
 });
 
 export const parseDestination = (v: unknown): Destination | null => {

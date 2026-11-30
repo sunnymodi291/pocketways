@@ -1,3 +1,5 @@
+import { dishCoverage } from "@/lib/dishes";
+
 export type Kind = "destination" | "origin" | "vibe";
 export type Item = { id: string } & Record<string, unknown>;
 
@@ -92,7 +94,7 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "desc", label: "One-line description", type: "long", required: true, group: TAB.guide, section: "About the place", wide: true, placeholder: "Beaches, Portuguese lanes, sunsets and nightlife.", hint: "One sentence, under 140 characters." },
     { key: "tags", label: "Vibes", type: "multi", group: TAB.guide, section: "About the place", required: true, hint: "People find this place through the vibe filters. Pick at least one." },
     { key: "hl", label: "Things to see and do", type: "lines", group: TAB.guide, section: "Day-by-day plan", required: true, min: 3, rec: [6, 9], placeholder: "Fort Aguada sunset and Sinquerim beach", hint: "Real sights, in a sensible order. At least 3." },
-    { key: "eat", label: "Dishes to try", type: "lines", group: TAB.guide, section: "Food", required: true, min: 3, rec: [5, 8], placeholder: "Goan fish thali", hint: "Just the dish name. Add some vegetarian and some non-vegetarian. At least 3." },
+    { key: "eat", label: "Dishes to try", type: "lines", group: TAB.guide, section: "Food", required: true, min: 3, rec: [5, 8], placeholder: "Goan fish thali", hint: "Just the dish name. At least 3 dishes, covering each kind in the box above." },
     { key: "tips", label: "Practical tips", type: "lines", group: TAB.guide, section: "Visitor tips", rec: [3, 5], placeholder: "Rent a scooter for ₹300–500 a day, the cheapest way around" },
     { key: "near", label: "Day trip nearby", type: "text", group: TAB.guide, advanced: true, wide: true, placeholder: "Gokarna (2 h)", hint: "Added as a day-trip idea in longer plans. Say how far it is." },
     { key: "skip", label: "What to skip", type: "lines", group: TAB.guide, advanced: true, rec: [1, 3], placeholder: "Water-sports touts on the beach: compare prices first" },
@@ -156,6 +158,7 @@ export function gaps(kind: Kind, item: Item): string[] {
   if (!Array.isArray(item.best) || !item.best.length) out.push("no best months");
   if (!Array.isArray(item.hl) || !item.hl.length) out.push("no highlights");
   if (!Array.isArray(item.eat) || !item.eat.length) out.push("nothing to eat listed");
+  else { const c = dishCoverage(item.eat as string[]); for (const m of c.missing) out.push(m === "veg" ? "no vegetarian dish" : m === "nonveg" ? "no non-veg dish" : "no sweet, snack or drink"); }
   if (!Array.isArray(item.tags) || !item.tags.length) out.push("no vibes");
   if (typeof item.desc === "string" && /Write one or two sentences/.test(item.desc)) out.push("description still a placeholder");
   return out;

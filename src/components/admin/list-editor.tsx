@@ -1,18 +1,21 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 /**
  * A list of short texts, one row each: type in a row, press Enter for the next one, reorder with the arrows, remove
  * with the cross. Pasting several lines splits them into rows. Empty rows are dropped when saving.
  */
-export function ListEditor({ id, value, onChange, placeholder, rec, badge, bad }: {
+export function ListEditor({ id, value, onChange, placeholder, rec, badge, bad, focusToken, rowPlaceholders }: {
   id: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string; rec?: [number, number];
+  /** move the cursor to this row whenever `n` changes (used when a row is added from outside) */ focusToken?: { row: number; n: number };
+  /** an example for a specific empty row */ rowPlaceholders?: Record<number, string>;
   /** a small label for a row, such as veg or non-veg */ badge?: (text: string) => React.ReactNode; bad?: boolean;
 }) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => { if (focusToken) requestAnimationFrame(() => refs.current[focusToken.row]?.focus()); }, [focusToken]);
   const rows = value.length ? value : [""];
   const count = value.filter((s) => s.trim()).length;
   const set = (i: number, v: string) => onChange(rows.map((r, j) => (j === i ? v : r)));
@@ -28,7 +31,7 @@ export function ListEditor({ id, value, onChange, placeholder, rec, badge, bad }
         {rows.map((r, i) => (
           <li key={i} className="group flex items-center gap-1.5">
             <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{i + 1}</span>
-            <input id={i === 0 ? id : undefined} ref={(el) => { refs.current[i] = el; }} value={r} placeholder={i === 0 ? placeholder : undefined} aria-label={`Item ${i + 1}`} aria-invalid={bad && !r.trim()}
+            <input id={i === 0 ? id : undefined} ref={(el) => { refs.current[i] = el; }} value={r} placeholder={rowPlaceholders?.[i] ?? (i === 0 ? placeholder : undefined)} aria-label={`Item ${i + 1}`} aria-invalid={bad && !r.trim()}
               onChange={(e) => set(i, e.target.value)}
               onPaste={(e) => {
                 const lines = e.clipboardData.getData("text").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);

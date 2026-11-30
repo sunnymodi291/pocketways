@@ -1,12 +1,13 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Loader2, Save, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, Plus, Save, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { PlaceCandidate, Suggestion } from "@/lib/place-suggest";
 import { cn } from "@/lib/utils";
 import { ORIGINS } from "@/lib/catalog-store";
+import { DISH_KINDS, dishCoverage, fillMissingDishes } from "@/lib/dishes";
 import { dishType, evaluate, guideState } from "@/lib/engine";
 import type { Destination } from "@/lib/types";
 import { BLANK, FIELDS, SECTION_NOTE, TAB, TAB_NOTE, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
@@ -38,6 +39,9 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
   const [error, setError] = useState("");
   const [tried, setTried] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [eatFocus, setEatFocus] = useState<{ row: number; n: number } | undefined>();
+  const [eatHints, setEatHints] = useState<Record<number, string>>({});
+  const [suggesting, setSuggesting] = useState(false);
   const tabs = useMemo(() => [...new Set(fields.map((f) => f.group))], [fields]);
   const [tab, setTab] = useState(tabs[0]);
 
@@ -71,8 +75,9 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
     if (f.type === "multi" || f.type === "months") return ((v as unknown[]) ?? []).length;
     return String(v ?? "").trim() === "" ? 0 : 1;
   };
-  const missing = (f: Field) => !!f.required && f.type !== "bool" && f.type !== "select" && filled(f) < (f.min ?? 1);
-  const need = (f: Field) => (f.type === "lines" ? `Add at least ${f.min ?? 1}` : f.type === "multi" || f.type === "months" ? "Pick at least one" : "This is needed");
+  const eatCoverage = () => dishCoverage((form.eat as string[]) ?? []);
+  const missing = (f: Field) => !!f.required && f.type !== "bool" && f.type !== "select" && (filled(f) < (f.min ?? 1) || (f.key === "eat" && !eatCoverage().ok));
+  const need = (f: Field) => (f.key === "eat" && filled(f) >= (f.min ?? 1) ? `Add at least one ${eatCoverage().missing.map((m) => DISH_KINDS.find((k) => k.id === m)!.short).join(", one ")} dish` : f.type === "lines" ? `Add at least ${f.min ?? 1}` : f.type === "multi" || f.type === "months" ? "Pick at least one" : "This is needed");
   const tabMissing = (t: string) => fields.some((f) => f.group === t && missing(f));
 
   /** Asks the AI to write the guide and costs for the place in the form, and fills what is still empty. */
@@ -214,8 +219,9 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
           </>
         ) : f.type === "lines" ? (
           <>
-            <ListEditor id={id} value={v as string[]} onChange={(n) => set(f.key, n)} placeholder={f.placeholder} rec={f.rec} bad={bad} badge={f.key === "eat" ? dishBadge : undefined} />
-            {f.key === "eat" && dietNote && <span className="mt-1.5 block pl-6 text-[11px] text-warn">{dietNote}</span>}
+            {f.key === "eat" && foodChecklist}
+            <ListEditor id={id} value={v as string[]} onChange={(n) => set(f.key, n)} placeholder={f.placeholder} rec={f.key === "eat" ? undefined : f.rec} bad={bad} badge={f.key === "eat" ? dishBadge : undefined}
+              focusToken={f.key === "eat" ? eatFocus : undefined} rowPlaceholders={f.key === "eat" ? eatHints : undefined} />
           </>
         ) : f.type === "multi" ? (
           <div className="flex flex-wrap gap-1.5">
@@ -255,10 +261,54 @@ export function ItemEditor({ kind, item, prefill, vibeIds = [], taken, onSaved, 
 
   const perDay = kind === "destination" ? Math.round(Number(form.stay || 0) / 2 + Number(form.food || 0) + Number(form.act || 0)) : 0;
   const gapList = gaps(kind, current);
-  const DISH: Record<string, [string, "good" | "bad" | "warn" | "muted"]> = { veg: ["Veg", "good"], nonveg: ["Non-veg", "bad"], both: ["Veg + non-veg", "muted"], snack: ["Sweet or drink", "muted"] };
+  const DISH: Record<string, [string, "good" | "bad" | "warn" | "muted"]> = { veg: ["Veg", "good"], nonveg: ["Non-veg", "bad"], both: ["Veg + non-veg", "muted"], snack: ["Sweet, snack or drink", "muted"] };
   const dishBadge = (text: string) => { const [label, tone] = DISH[dishType(text)]; return <Badge tone={tone}>{label}</Badge>; };
   const dishes = ((form.eat as string[]) ?? []).filter((s) => s.trim());
-  const dietNote = dishes.length >= 3 && !dishes.some((d) => ["veg", "both"].includes(dishType(d))) ? "Every dish is non-vegetarian. Add a vegetarian dish too, so vegetarians get a real meal suggestion." : dishes.length >= 3 && !dishes.some((d) => ["nonveg", "both"].includes(dishType(d))) ? "Every dish is vegetarian. Add a non-vegetarian one if the place has it." : "";
+  const cov = dishCoverage(dishes);
+  /** Adds an empty row to the dishes, with an example for the kind being asked for. */
+  const addDish = (kind: (typeof DISH_KINDS)[number]) => {
+    const next = [...((form.eat as string[]) ?? []).filter((s) => s.trim()), ""];
+    set("eat", next);
+    setEatHints((h) => ({ ...h, [next.length - 1]: `For example: ${kind.example}` }));
+    setEatFocus((f) => ({ row: next.length - 1, n: (f?.n ?? 0) + 1 }));
+  };
+  const suggestDishes = async () => {
+    const f = formRef.current;
+    if (!String(f.name ?? "").trim()) return void toast("Add the name first");
+    setSuggesting(true);
+    try {
+      const r = await fetch("/api/admin/draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: String(f.name), state: String(f.state ?? "") || undefined, country: String(f.country ?? "") || undefined, intl: f.intl === true }) });
+      const j = (await r.json().catch(() => ({}))) as { fill?: { eat?: string[] }; error?: string };
+      if (!r.ok || !j.fill) return void toast(j.error || "Couldn''t get suggestions. Add the dishes yourself.");
+      const have = ((formRef.current.eat as string[]) ?? []).filter((s) => s.trim());
+      const add = fillMissingDishes(have, j.fill.eat ?? []);
+      if (!add.length) return void toast("The AI had nothing new for the missing kinds. Add one yourself.");
+      set("eat", [...have, ...add]);
+      toast(`Added ${add.length} dish${add.length > 1 ? "es" : ""}: ${add.join(", ")}`);
+    } finally { setSuggesting(false); }
+  };
+  const foodChecklist = (
+    <div className="mb-3 rounded-xl border border-line bg-surface-2/40 p-3">
+      <p className="mb-2 text-xs text-muted-foreground">Every place needs <b className="text-foreground">1 or 2 of each</b> of these, so every meal can offer a veg and a non-veg choice and a treat. More dishes are welcome too.</p>
+      <div className="flex flex-wrap gap-2">
+        {DISH_KINDS.map((k) => {
+          const n = cov.count[k.id];
+          const ok = n > 0;
+          return (
+            <button key={k.id} type="button" onClick={() => addDish(k)} title={ok ? `Add another ${k.short} dish` : `Add a ${k.short} dish`}
+              className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors", ok ? "border-good/50 bg-good/10 text-good hover:border-good" : "border-warn/60 bg-warn/10 text-warn hover:border-warn")}>
+              {ok ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
+              {k.label}: {n}{!ok && " · add 1"}{n > 2 && " · plenty"}
+            </button>
+          );
+        })}
+        {kind === "destination" && !cov.ok && (
+          <Button type="button" size="sm" variant="outline" onClick={suggestDishes} disabled={suggesting}>{suggesting ? <Loader2 className="animate-spin" /> : <Wand2 />} Suggest the missing ones</Button>
+        )}
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">Momos-style dishes that are served both ways count as veg and non-veg. Each dish is labelled as the app will read it.</p>
+    </div>
+  );
   const shown = (f: Field) => !f.showIf || f.showIf(form);
   const inTab = fields.filter((f) => f.group === tab && shown(f));
   const main = inTab.filter((f) => !f.advanced);

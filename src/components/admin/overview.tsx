@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Catalog } from "@/lib/catalog-store";
 import { gaps, type Item } from "./fields";
+import { FixDishes } from "./fix-dishes";
 import { TrendingPreview, type Prefill, type Trending } from "./trending";
 import { Bars, EmptyState, StatCard } from "./ui";
 
@@ -26,7 +27,7 @@ const ago = (ms: number) => {
 };
 const ICON: Record<string, typeof Users> = { user: UserPlus, share: Link2, poll: Vote, reminder: BellRing };
 
-export function OverviewSection({ catalog, data, go, tr }: { catalog: Catalog; data: Overview | null; go: Go; tr: Trending }) {
+export function OverviewSection({ catalog, data, go, tr, onDestinations }: { catalog: Catalog; data: Overview | null; go: Go; tr: Trending; onDestinations: (items: Item[]) => void }) {
   const c = data?.counts;
   const weekLabels = Array.from({ length: 8 }, (_, i) => (i === 7 ? "Now" : `-${7 - i}w`));
   const thisWeek = data?.signups?.[7] ?? 0;
@@ -78,6 +79,7 @@ export function OverviewSection({ catalog, data, go, tr }: { catalog: Catalog; d
             </ul>
           )}
           {needs.length > 0 && <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => go("destinations", { filter: "attention" })}>Review them</Button>}
+          <FixDishes destinations={catalog.destinations as unknown as Item[]} onUpdated={onDestinations} />
         </section>
 
         <section className="rounded-xl border border-line bg-surface p-4">

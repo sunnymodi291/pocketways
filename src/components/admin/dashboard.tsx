@@ -126,7 +126,7 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
             <h1 className="text-2xl font-semibold">{current.label}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">{current.blurb}</p>
           </div>
-          {key === "overview" && <OverviewSection catalog={catalog} data={data} go={go} tr={tr} />}
+          {key === "overview" && <OverviewSection catalog={catalog} data={data} go={go} tr={tr} onDestinations={(n) => setCatalog((c) => ({ ...c, destinations: n as never }))} />}
           {key === "trending" && <TrendingSection tr={tr} onAdd={(p) => go("destinations", { filter: "new", prefill: p })} />}
           {key === "destinations" && <ContentSection key="d" kind="destination" items={catalog.destinations as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} prefill={prefill} vibeIds={catalog.vibes.map((x) => x.id)} onChange={(n) => setCatalog({ ...catalog, destinations: n as never })} />}
           {key === "origins" && <ContentSection key="o" kind="origin" items={catalog.origins as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} onChange={(n) => setCatalog({ ...catalog, origins: n as never })} />}

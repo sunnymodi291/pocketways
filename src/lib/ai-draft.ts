@@ -1,4 +1,5 @@
 import { groqCall } from "./ai";
+import { DISH_KINDS, dishCoverage } from "./dishes";
 import type { Destination } from "./types";
 
 const CLIMATES = ["beach", "desert", "gulf", "high", "hill", "plain", "trop"];
@@ -56,6 +57,10 @@ export function sanitizeDraft(raw: unknown, ctx: { vibeIds: string[]; intl: bool
   const hl = (fill.hl as string[] | undefined)?.length ?? 0, eat = (fill.eat as string[] | undefined)?.length ?? 0;
   if (hl < 3) notes.push("The AI gave fewer than three highlights, so the day-by-day plan will be thin. Add more.");
   if (eat < 3) notes.push("The AI gave fewer than three dishes. Add more so every meal has a suggestion.");
+  else {
+    const c = dishCoverage((fill.eat as string[]) ?? []);
+    if (!c.ok) notes.push(`The AI left out: ${c.missing.map((m) => DISH_KINDS.find((k) => k.id === m)!.label.toLowerCase()).join(", ")}. Use "Suggest the missing ones" or add them yourself.`);
+  }
   return { fill, notes };
 }
 
@@ -67,7 +72,7 @@ const SYSTEM = `You write travel guide data for Pocketways, a budget trip planne
 Be accurate and specific. Never invent places, dishes or prices you are not fairly sure about; prefer well-known real ones.
 All money is in Indian rupees (INR) for the BUDGET style of travel: "stay" is one budget double room per night, "food" is per person per day, "local" is local transport for one vehicle per day, "act" is activities per person per day.
 "rail" and "air" are road kilometres from the place to the nearest useful railway station and airport (0 if it is right there, null if there is none).
-"hl" are 6 to 9 short real sights or things to do, each under 90 characters, in a sensible order. "eat" are 5 to 8 real local dishes or drinks, a mix of vegetarian and non-vegetarian where the place has both, with the dish name only. "tips" are 3 to 5 practical tips. "skip" are 1 to 3 things to avoid. "near" is one real nearby place for a day trip, with travel time. "desc" is one sentence of at most 140 characters.
+"hl" are 6 to 9 short real sights or things to do, each under 90 characters, in a sensible order. "eat" are 6 to 8 real local dishes or drinks, with the dish name only. It MUST include 2 vegetarian dishes, 2 non-vegetarian dishes (fish, meat, chicken or egg; if the place has few, pick the best known ones) and 1 or 2 sweets, snacks or drinks (such as a dessert, chai, lassi or street snack). "tips" are 3 to 5 practical tips. "skip" are 1 to 3 things to avoid. "near" is one real nearby place for a day trip, with travel time. "desc" is one sentence of at most 140 characters.
 "tags" use only these vibe names: {VIBES}. "for" uses only: friends, couple, family, solo. "clim" is one of: beach, desert, gulf, high, hill, plain, trop. "rating" is between 3.8 and 4.8. "iata" is the three-letter code of the nearest airport. Add true flags only when they clearly apply: kids, noKids, easy, offbeat{VISA}.
 Use exactly these keys: desc, tags, for, clim, stay, food, local, act, rail, air, iata, rating, hl, eat, tips, skip, near, kids, noKids, easy, offbeat{VISAKEYS}.`;
 

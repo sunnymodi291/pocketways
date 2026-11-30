@@ -58,7 +58,8 @@ const RAW: Destination[] = [
       "Goan fish thali",
       "Prawn balchão",
       "Pork vindaloo",
-      "Bebinca"
+      "Bebinca",
+      "Vegetable xacuti"
     ],
     "tips": [
       "Rent a scooter for ₹300–500/day, the cheapest way around",
@@ -126,7 +127,8 @@ const RAW: Destination[] = [
       "Siddu",
       "Trout fish",
       "Himachali dham",
-      "Momos & thukpa"
+      "Momos & thukpa",
+      "Seabuckthorn tea"
     ],
     "tips": [
       "Overnight Volvo from Delhi is cheaper than flying to Bhuntar",
@@ -191,7 +193,8 @@ const RAW: Destination[] = [
     "eat": [
       "Chana madra",
       "Siddu",
-      "Mall Road bakery treats"
+      "Mall Road bakery treats",
+      "Himachali mutton curry"
     ],
     "tips": [
       "Book the toy train early, it sells out",
@@ -264,7 +267,9 @@ const RAW: Destination[] = [
       "Pad thai",
       "Mango sticky rice",
       "Tom yum",
-      "Veg options at Indian restaurants"
+      "Veg options at Indian restaurants",
+      "Thai chicken green curry",
+      "Thai iced tea"
     ],
     "tips": [
       "AirAsia/IndiGo sales can make return flights cheaper than domestic",
