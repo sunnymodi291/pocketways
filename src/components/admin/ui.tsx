@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useGlide } from "@/lib/use-glide";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -99,21 +99,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
   value: T; onChange: (v: T) => void; label: string; className?: string;
   options: { value: T; label: string; badge?: number }[];
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const els = useRef<(HTMLButtonElement | null)[]>([]);
-  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-  const [glide, setGlide] = useState(false); // only glide after the first placement, so it does not fly in on load
-  const index = options.findIndex((o) => o.value === value);
-  const count = options.length;
-
-  useEffect(() => {
-    const measure = () => { const el = els.current[index]; if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth }); };
-    measure();
-    const raf = requestAnimationFrame(() => setGlide(true));
-    const ro = new ResizeObserver(measure);
-    if (box.current) ro.observe(box.current);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [index, count]);
+  const { box, item, marker: pill, glide } = useGlide(options.findIndex((o) => o.value === value), options.length);
 
   return (
     <div ref={box} role="radiogroup" aria-label={label}
@@ -122,7 +108,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
       {options.map((o, i) => {
         const on = o.value === value;
         return (
-          <button key={o.value} ref={(el) => { els.current[i] = el; }} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+          <button key={o.value} ref={item(i)} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
             className={cn("relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95", on ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             <span className={cn("inline-block transition-transform duration-300 ease-[var(--ease)]", on && "scale-105")}>{o.label}</span>
             {o.badge !== undefined && o.badge > 0 && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 tabular-nums transition-colors", on ? "bg-primary-foreground/25" : "bg-warn/20 text-warn")}>{o.badge}</span>}

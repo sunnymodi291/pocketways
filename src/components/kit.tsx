@@ -1,6 +1,7 @@
 "use client";
 
 import { Select as S } from "radix-ui";
+import { useGlide } from "@/lib/use-glide";
 import { Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -47,19 +48,23 @@ export function Seg<T extends string>({
   /** icon above the label (used for the "who is going" control) */
   stack?: boolean;
 }) {
+  const { box, item, marker, glide } = useGlide(options.findIndex((o) => o.v === value), options.length);
   return (
-    <div role="group" className={cn("flex gap-0.5 rounded-lg border border-line bg-surface-2 p-[3px]", className)}>
-      {options.map((o) => (
+    <div ref={box} role="group" className={cn("relative flex gap-0.5 rounded-lg border border-line bg-surface-2 p-[3px]", className)}>
+      {/* one pill that glides to the chosen option and stretches to its width */}
+      {marker && <span aria-hidden className={cn("pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-md bg-primary", glide && "transition-[transform,width] duration-300 ease-[var(--ease)]")} style={{ width: marker.width, transform: `translateX(${marker.left}px)` }} />}
+      {options.map((o, i) => (
         <button
           key={o.v}
+          ref={item(i)}
           type="button"
           aria-pressed={value === o.v}
           onClick={() => onChange(o.v)}
           className={cn(
             stack && "flex-col gap-1 py-2.5",
-            "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-200 [&_svg]:size-3.5",
+            "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95 [&_svg]:size-3.5",
             size === "sm" ? "h-6 flex-none px-2.5 text-xs" : stack ? "px-1 text-xs [&_svg]:size-3" : "h-7 px-1 text-xs [&_svg]:size-3",
-            value === o.v ? "tw-wipe bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            value === o.v ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Globe, Luggage, SlidersHorizontal } from "lucide-react";
+import { useGlide } from "@/lib/use-glide";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -191,14 +192,17 @@ export function AppShell() {
 
   const o = originOf(S.from)!;
   const setTab = useTrip((s) => s.setTab);
-  const tabBtn = (id: "filters" | "trips" | "map", icon: React.ReactNode, label: React.ReactNode) => (
+  const TAB_IDS = ["filters", "trips", "map"] as const;
+  const nav = useGlide<HTMLElement>(TAB_IDS.indexOf(tab as (typeof TAB_IDS)[number]), TAB_IDS.length);
+  const tabBtn = (id: (typeof TAB_IDS)[number], icon: React.ReactNode, label: React.ReactNode) => (
     <button
+      ref={nav.item(TAB_IDS.indexOf(id))}
       type="button"
       onClick={() => setTab(id)}
       aria-current={tab === id}
-      className={cn("flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors", tab === id ? "text-primary" : "text-muted-foreground")}
+      className={cn("flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[color,transform] duration-200 active:scale-95", tab === id ? "text-primary" : "text-muted-foreground")}
     >
-      {icon}
+      <span className={cn("transition-transform duration-300 ease-[var(--ease)]", tab === id && "-translate-y-0.5 scale-110")}>{icon}</span>
       {label}
     </button>
   );
@@ -249,7 +253,9 @@ export function AppShell() {
             {selectedId ? <TripDetail onShareCard={(id) => setCardInput({ kind: "trip", trip: { id, from: S.from, days: S.days, travelers: S.travelers, stay: S.stay }, month: S.month })} /> : <ResultsList onSurprise={surprise} />}
           </aside>
 
-          <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[60px] border-t border-line bg-surface min-[1101px]:hidden" aria-label="Sections">
+          <nav ref={nav.box} className="fixed inset-x-0 bottom-0 z-40 flex h-[60px] border-t border-line bg-surface min-[1101px]:hidden" aria-label="Sections">
+            {/* one bar that glides along the top edge to the open section */}
+            {nav.marker && <span aria-hidden className={cn("pointer-events-none absolute top-0 left-0 h-0.5 rounded-full bg-primary", nav.glide && "transition-[transform,width] duration-300 ease-[var(--ease)]")} style={{ width: Math.max(0, nav.marker.width - 32), transform: `translateX(${nav.marker.left + 16}px)` }} />}
             {tabBtn("filters", <SlidersHorizontal className="size-5" />, "Filters")}
             {tabBtn("trips", <Luggage className="size-5" />, <>Trips{results.length ? ` (${results.length})` : ""}</>)}
             {tabBtn("map", <Globe className="size-5" />, "Map")}
