@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import type { PlaceCandidate } from "@/lib/place-suggest";
 
 /** Type a place name, pick the right one, and the form fills in what it can from the location. */
-export function PlaceFinder({ what, onPick, onSkip, busy }: { what: string; onPick: (p: PlaceCandidate) => void; onSkip: () => void; busy: boolean }) {
-  const [q, setQ] = useState("");
+export function PlaceFinder({ what, onPick, onSkip, busy, initialQuery = "" }: { what: string; onPick: (p: PlaceCandidate) => void; onSkip: () => void; busy: boolean; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
   const [list, setList] = useState<PlaceCandidate[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");

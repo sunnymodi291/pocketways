@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Building2, ExternalLink, LayoutDashboard, Link2, MapPin, Menu, Sparkles, Users, Vote } from "lucide-react";
+import { BellRing, Building2, ExternalLink, LayoutDashboard, Link2, MapPin, Menu, Sparkles, TrendingUp, Users, Vote } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -12,12 +12,14 @@ import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
 import { OverviewSection, type Overview } from "./overview";
+import { TrendingSection, useTrending, type Prefill } from "./trending";
 
-type Key = "overview" | "destinations" | "origins" | "vibes" | DataSection;
+type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | DataSection;
 const NAV: { group: string; items: { key: Key; label: string; blurb: string; icon: typeof Users }[] }[] = [
   { group: "", items: [{ key: "overview", label: "Overview", blurb: "How the app is doing and what needs your attention.", icon: LayoutDashboard }] },
   { group: "Content", items: [
     { key: "destinations", label: "Destinations", blurb: "The places people can plan trips to. Add, edit or remove them.", icon: MapPin },
+    { key: "trending", label: "Trending", blurb: "Places travellers are heading to that you have not added yet.", icon: TrendingUp },
     { key: "origins", label: "Home cities", blurb: "The cities people can start their trip from.", icon: Building2 },
     { key: "vibes", label: "Vibes", blurb: "The filter chips people use to pick a kind of trip.", icon: Sparkles },
   ] },
@@ -35,6 +37,8 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
   const [catalog, setCatalog] = useState(initial);
   const [key, setKey] = useState<Key>("overview");
   const [filter, setFilter] = useState<string | undefined>();
+  const [prefill, setPrefill] = useState<Prefill | undefined>();
+  const tr = useTrending(catalog.destinations.map((x) => x.name));
   const [data, setData] = useState<Overview | null>(null);
   const [menu, setMenu] = useState(false);
   const { user } = useAccount();
@@ -48,9 +52,10 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
   }, []);
   useEffect(loadOverview, [loadOverview, key]);
 
-  const go = (k: string, opts?: { filter?: string }) => {
+  const go = (k: string, opts?: { filter?: string; prefill?: Prefill }) => {
     setKey(k as Key);
     setFilter(opts?.filter);
+    setPrefill(opts?.prefill);
     setMenu(false);
     history.replaceState(null, "", `#${k}`);
     window.scrollTo({ top: 0 });
@@ -60,6 +65,7 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
     if (k === "destinations") return catalog.destinations.length;
     if (k === "origins") return catalog.origins.length;
     if (k === "vibes") return catalog.vibes.length;
+    if (k === "trending") return tr.configured && tr.loaded ? tr.visible.length : undefined;
     const c = data?.counts;
     return k === "users" ? c?.users : k === "polls" ? c?.polls : k === "shares" ? c?.shares : k === "reminders" ? c?.reminders : undefined;
   };
@@ -120,8 +126,9 @@ export function AdminDashboard({ initial }: { initial: Catalog }) {
             <h1 className="text-2xl font-semibold">{current.label}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">{current.blurb}</p>
           </div>
-          {key === "overview" && <OverviewSection catalog={catalog} data={data} go={go} />}
-          {key === "destinations" && <ContentSection key="d" kind="destination" items={catalog.destinations as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} onChange={(n) => setCatalog({ ...catalog, destinations: n as never })} />}
+          {key === "overview" && <OverviewSection catalog={catalog} data={data} go={go} tr={tr} />}
+          {key === "trending" && <TrendingSection tr={tr} onAdd={(p) => go("destinations", { filter: "new", prefill: p })} />}
+          {key === "destinations" && <ContentSection key="d" kind="destination" items={catalog.destinations as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} prefill={prefill} onChange={(n) => setCatalog({ ...catalog, destinations: n as never })} />}
           {key === "origins" && <ContentSection key="o" kind="origin" items={catalog.origins as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} onChange={(n) => setCatalog({ ...catalog, origins: n as never })} />}
           {key === "vibes" && <ContentSection key="v" kind="vibe" items={catalog.vibes as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} onChange={(n) => setCatalog({ ...catalog, vibes: n as never })} />}
           {(key === "users" || key === "polls" || key === "shares" || key === "reminders") && <DataSectionView key={key} section={key} />}

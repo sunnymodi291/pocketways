@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { cn } from "@/lib/utils";
 import { gaps, type Item, type Kind } from "./fields";
 import { ItemEditor, labelOf } from "./item-editor";
+import type { Prefill } from "./trending";
 import { Badge, ConfirmDialog, EmptyState, MonthStrip } from "./ui";
 
 const NAMES: Record<Kind, { one: string; many: string; add: string; icon: typeof MapPin }> = {
@@ -23,12 +24,12 @@ const FILTERS: Record<Kind, [string, string][]> = {
 const perDay = (x: Item) => Math.round(Number(x.stay ?? 0) / 2 + Number(x.food ?? 0) + Number(x.act ?? 0));
 
 /** A table of destinations, cities or vibes. Click a row to edit it in a panel that slides in. */
-export function ContentSection({ kind, items, destinations, onChange, initialFilter }: { kind: Kind; items: Item[]; destinations: Item[]; onChange: (next: Item[]) => void; initialFilter?: string }) {
+export function ContentSection({ kind, items, destinations, onChange, initialFilter, prefill }: { kind: Kind; items: Item[]; destinations: Item[]; onChange: (next: Item[]) => void; initialFilter?: string; prefill?: Prefill }) {
   const n = NAMES[kind];
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState(initialFilter && FILTERS[kind].some(([k]) => k === initialFilter) ? initialFilter : "all");
   const [sort, setSort] = useState<Sort>({ key: "name", dir: 1 });
-  const [editing, setEditing] = useState<{ item: Item | null } | null>(() => (initialFilter === "new" ? { item: null } : null)); // "new" comes from a quick action
+  const [editing, setEditing] = useState<{ item: Item | null; prefill?: Prefill } | null>(() => (initialFilter === "new" ? { item: null, prefill } : null)); // "new" comes from a quick action
   const [dirty, setDirty] = useState(false);
   const [askDiscard, setAskDiscard] = useState(false);
 
@@ -138,7 +139,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
             <SheetDescription>{editing?.item ? "Change anything, then save. The site updates within a few minutes." : "Fill in the details and add it. Required fields are marked."}</SheetDescription>
           </div>
           {editing && (
-            <ItemEditor key={editing.item?.id ?? "new"} kind={kind} item={editing.item} taken={items.map((x) => x.id)} onSaved={saved} onDeleted={deleted} onClose={close} registerDirty={setDirty} requestClose={requestClose} />
+            <ItemEditor key={editing.item?.id ?? "new"} kind={kind} item={editing.item} prefill={editing.prefill} taken={items.map((x) => x.id)} onSaved={saved} onDeleted={deleted} onClose={close} registerDirty={setDirty} requestClose={requestClose} />
           )}
         </SheetContent>
       </Sheet>

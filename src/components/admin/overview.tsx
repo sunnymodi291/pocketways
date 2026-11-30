@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Catalog } from "@/lib/catalog-store";
 import { gaps, type Item } from "./fields";
+import { TrendingPreview, type Prefill, type Trending } from "./trending";
 import { Bars, EmptyState, StatCard } from "./ui";
 
 export type Overview = {
@@ -12,7 +13,7 @@ export type Overview = {
   signups: number[];
   activity: { type: string; text: string; at: number }[];
 };
-export type Go = (section: string, opts?: { filter?: string }) => void;
+export type Go = (section: string, opts?: { filter?: string; prefill?: Prefill }) => void;
 
 const ago = (ms: number) => {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
@@ -25,7 +26,7 @@ const ago = (ms: number) => {
 };
 const ICON: Record<string, typeof Users> = { user: UserPlus, share: Link2, poll: Vote, reminder: BellRing };
 
-export function OverviewSection({ catalog, data, go }: { catalog: Catalog; data: Overview | null; go: Go }) {
+export function OverviewSection({ catalog, data, go, tr }: { catalog: Catalog; data: Overview | null; go: Go; tr: Trending }) {
   const c = data?.counts;
   const weekLabels = Array.from({ length: 8 }, (_, i) => (i === 7 ? "Now" : `-${7 - i}w`));
   const thisWeek = data?.signups?.[7] ?? 0;
@@ -57,6 +58,8 @@ export function OverviewSection({ catalog, data, go }: { catalog: Catalog; data:
           </div>
         </section>
       </div>
+
+      <TrendingPreview tr={tr} onAdd={(p) => go("destinations", { filter: "new", prefill: p })} onAll={() => go("trending")} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-xl border border-line bg-surface p-4">

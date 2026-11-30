@@ -1,13 +1,14 @@
 "use client";
 
-import { AlertTriangle, Loader2, Save, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Loader2, Save, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { PlaceCandidate, Suggestion } from "@/lib/place-suggest";
 import { cn } from "@/lib/utils";
 import { BLANK, FIELDS, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
 import { PlaceFinder } from "./place-finder";
+import type { Prefill } from "./trending";
 import { Badge, ConfirmDialog, MonthStrip } from "./ui";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -15,18 +16,19 @@ const input = "h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-
 const WHAT: Record<Kind, string> = { destination: "destination", origin: "city", vibe: "vibe" };
 export const labelOf = (kind: Kind, x: Item) => String(kind === "vibe" ? x.label : x.name);
 
-type Props = { kind: Kind; item: Item | null; taken: string[]; onSaved: (item: Item) => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
+type Props = { kind: Kind; item: Item | null; prefill?: Prefill; taken: string[]; onSaved: (item: Item) => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
 
 /** The form for one destination, city or vibe. For a new destination or city it starts by finding the place. */
-export function ItemEditor({ kind, item, taken, onSaved, onDeleted, registerDirty, requestClose }: Props) {
+export function ItemEditor({ kind, item, prefill, taken, onSaved, onDeleted, registerDirty, requestClose }: Props) {
   const fields = FIELDS[kind];
   const isNew = item === null;
-  const [step, setStep] = useState<"find" | "form">(isNew && kind !== "vibe" ? "find" : "form");
+  const [step, setStep] = useState<"find" | "auto" | "form">(isNew && kind !== "vibe" ? (prefill ? "auto" : "find") : "form");
   const [form, setForm] = useState<Record<string, unknown>>(() => toForm(kind, item ?? BLANK[kind]));
   const [auto, setAuto] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState("");
   const [tried, setTried] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -38,6 +40,20 @@ export function ItemEditor({ kind, item, taken, onSaved, onDeleted, registerDirt
   const dirty = JSON.stringify(current) !== initial;
   useEffect(() => registerDirty(dirty && step === "form"), [dirty, step, registerDirty]);
 
+  // always the latest values, for work that finishes later (the AI takes a few seconds)
+  const formRef = useRef(form); formRef.current = form;
+  const autoRef = useRef(auto); autoRef.current = auto;
+  const isEmpty = (v: unknown) => v === "" || v === false || v == null || (Array.isArray(v) && v.length === 0);
+  /** Puts values into the form. Without `force`, only fields that are empty or still hold something filled for you; what the admin typed is kept. */
+  const apply = (fill: Record<string, unknown>, force = false) => {
+    const next = { ...formRef.current };
+    const done = new Set(autoRef.current);
+    for (const [k, v] of Object.entries(fill)) {
+      if (force || isEmpty(next[k]) || done.has(k)) { next[k] = v; done.add(k); }
+    }
+    formRef.current = next; autoRef.current = done;
+    setForm(next); setAuto(done);
+  };
   const set = (key: string, v: unknown) => {
     setForm((f) => ({ ...f, [key]: v }));
     setAuto((a) => { if (!a.has(key)) return a; const n = new Set(a); n.delete(key); return n; });
@@ -45,18 +61,54 @@ export function ItemEditor({ kind, item, taken, onSaved, onDeleted, registerDirt
   const missing = (f: Field) => f.required && (f.type === "text" || f.type === "long" || f.type === "number") && String(form[f.key] ?? "").trim() === "";
   const tabMissing = (t: string) => fields.some((f) => f.group === t && missing(f));
 
-  const pick = async (place: PlaceCandidate) => {
+  /** Asks the AI to write the guide and costs for the place in the form, and fills what is still empty. */
+  const draft = async (p: { name: string; state?: string; country?: string; intl: boolean; lat?: number; lng?: number }) => {
+    setDrafting(true);
+    try {
+      const r = await fetch("/api/admin/draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const j = (await r.json().catch(() => ({}))) as { fill?: Record<string, unknown>; notes?: string[]; error?: string };
+      if (!r.ok || !j.fill) { setNotes((n) => [...n, j.error || "The guide could not be written automatically. Fill it in yourself."]); return; }
+      apply(j.fill);
+      setNotes((n) => [...n, "The guide, plan ideas and costs were drafted by AI. Please read them before saving.", ...(j.notes ?? [])]);
+    } finally { setDrafting(false); }
+  };
+  const draftFromForm = () => {
+    const f = formRef.current;
+    if (!String(f.name ?? "").trim()) return void toast("Add the name first");
+    void draft({ name: String(f.name), state: String(f.state ?? "") || undefined, country: String(f.country ?? "") || undefined, intl: f.intl === true, lat: f.lat !== "" ? Number(f.lat) : undefined, lng: f.lng !== "" ? Number(f.lng) : undefined });
+  };
+
+  const pick = async (place: PlaceCandidate): Promise<boolean> => {
     setFinding(true);
     try {
       const r = await fetch("/api/admin/place", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, place }) });
       const j = (await r.json().catch(() => ({}))) as Suggestion & { error?: string };
-      if (!r.ok) return void toast(j.error || "Couldn't look that place up. You can enter the details yourself.");
-      setForm((f) => ({ ...f, ...j.fill }));
-      setAuto(new Set(Object.keys(j.fill)));
+      if (!r.ok) { toast(j.error || "Couldn't look that place up. You can enter the details yourself."); return false; }
+      apply(j.fill, true);
       setNotes(j.notes);
       setStep("form");
+      if (kind === "destination") { // the AI works while the admin looks at the form
+        const intl = j.fill.intl === true;
+        void draft({ name: String(j.fill.name), state: String(j.fill.state ?? ""), country: intl ? String(j.fill.country ?? "") : "India", intl, lat: Number(j.fill.lat), lng: Number(j.fill.lng) });
+      }
+      return true;
     } finally { setFinding(false); }
   };
+
+  // opened from "trending": find the place ourselves and carry on, so one click starts a full draft
+  useEffect(() => {
+    if (step !== "auto" || !prefill) return;
+    let live = true;
+    (async () => {
+      const r = await fetch(`/api/admin/place?q=${encodeURIComponent(prefill.name)}`).catch(() => null);
+      const j = r?.ok ? ((await r.json().catch(() => ({}))) as { places?: PlaceCandidate[] }) : {};
+      const found = j.places?.find((p) => prefill.countryCode && p.countryCode === prefill.countryCode) ?? j.places?.[0];
+      if (!live) return;
+      if (!found || !(await pick(found))) setStep("find");
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const save = async () => {
     setTried(true);
@@ -90,7 +142,8 @@ export function ItemEditor({ kind, item, taken, onSaved, onDeleted, registerDirt
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (step === "find") return <PlaceFinder what={WHAT[kind]} busy={finding} onPick={pick} onSkip={() => setStep("form")} />;
+  if (step === "auto") return <div className="grid flex-1 place-items-center p-8 text-center"><div><Loader2 className="mx-auto size-6 animate-spin text-primary" /><p className="mt-3 text-sm text-muted-foreground">Looking up {prefill?.name} and getting it ready…</p></div></div>;
+  if (step === "find") return <PlaceFinder what={WHAT[kind]} busy={finding} initialQuery={prefill?.name} onPick={(p) => void pick(p)} onSkip={() => setStep("form")} />;
 
   const control = (f: Field) => {
     const v = form[f.key];
@@ -152,8 +205,16 @@ export function ItemEditor({ kind, item, taken, onSaved, onDeleted, registerDirt
               <span className="text-xs text-muted-foreground">about <b className="text-foreground tabular-nums">₹{perDay.toLocaleString("en-IN")}</b> per person a day</span>
             </>
           )}
-          {dirty && <Badge tone="warn" className="ml-auto">Unsaved changes</Badge>}
+          <span className="ml-auto flex items-center gap-2">
+            {kind === "destination" && (
+              <Button type="button" size="sm" variant="outline" onClick={draftFromForm} disabled={drafting} title="Fills the empty guide and cost fields. Anything you typed is kept."><Wand2 /> Write with AI</Button>
+            )}
+            {dirty && <Badge tone="warn">Unsaved changes</Badge>}
+          </span>
         </div>
+        {drafting && (
+          <p role="status" className="mt-3 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs"><Loader2 className="size-3.5 animate-spin text-primary" />Writing the guide, plan ideas and costs with AI. You can keep editing meanwhile.</p>
+        )}
         {notes.length > 0 && (
           <ul className="mt-3 space-y-1 rounded-lg bg-primary/10 px-3 py-2 text-xs text-foreground">
             {notes.map((n) => <li key={n} className="flex gap-2"><Sparkles className="mt-0.5 size-3 shrink-0 text-primary" />{n}</li>)}
