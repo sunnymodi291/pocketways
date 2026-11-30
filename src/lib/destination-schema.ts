@@ -14,7 +14,6 @@ export const destinationSchema = z.object({
   state: text(80),
   country: text(60).optional(),
   intl: z.boolean().optional(),
-  emoji: text(8),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   tags: list(20, 40),
@@ -36,7 +35,6 @@ export const destinationSchema = z.object({
   easy: z.boolean().optional(),
   kids: z.boolean().optional(),
   noKids: z.boolean().optional(),
-  nopass: z.boolean().optional(),
   offbeat: z.boolean().optional(),
   desc: text(1000),
   hl: list(40),
@@ -63,7 +61,6 @@ export const originSchema = z.object({
 export const vibeSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{2,32}$/, "id: lowercase letters, numbers and dashes"),
   label: text(40),
-  icon: text(8),
 });
 
 export const parseOrigin = (v: unknown): Origin | null => {

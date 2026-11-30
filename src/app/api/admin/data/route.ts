@@ -29,7 +29,24 @@ export async function GET(req: Request) {
       const [users, pollsN, votesN, shares, rem, dests, cat, saved] = await Promise.all([
         count(db, authUsers), count(db, polls), count(db, votes), count(db, sharedTrips), count(db, reminders), count(db, destinations), count(db, catalogItems), count(db, userData),
       ]);
-      return ok({ counts: { users, polls: pollsN, votes: votesN, shares, reminders: rem, destinations: dests, catalogItems: cat, syncedAccounts: saved } });
+      // latest things people did, and sign-ups per week for the last 8 weeks
+      const [lastUsers, lastShares, lastPolls, lastReminders, joined] = await Promise.all([
+        db.select({ name: authUsers.name, at: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(5),
+        db.select({ destId: sharedTrips.destId, at: sharedTrips.created }).from(sharedTrips).orderBy(desc(sharedTrips.created)).limit(5),
+        db.select({ title: polls.title, at: polls.created }).from(polls).orderBy(desc(polls.created)).limit(5),
+        db.select({ kind: reminders.kind, destId: reminders.destId, at: reminders.created }).from(reminders).orderBy(desc(reminders.created)).limit(5),
+        db.select({ at: authUsers.createdAt }).from(authUsers).where(sql`${authUsers.createdAt} > now() - interval '8 weeks'`),
+      ]);
+      const week = 7 * 86400_000, nowMs = Date.now();
+      const signups = Array<number>(8).fill(0);
+      for (const j of joined) { const i = 7 - Math.floor((nowMs - j.at.getTime()) / week); if (i >= 0 && i < 8) signups[i]++; }
+      const activity = [
+        ...lastUsers.map((x) => ({ type: "user", text: `${x.name || "Someone"} signed up`, at: x.at.getTime() })),
+        ...lastShares.map((x) => ({ type: "share", text: `A ${x.destId} trip was shared`, at: x.at * 1000 })),
+        ...lastPolls.map((x) => ({ type: "poll", text: `Poll created: ${x.title}`, at: x.at * 1000 })),
+        ...lastReminders.map((x) => ({ type: "reminder", text: `${x.kind === "fare" ? "Fare alert" : "Trip reminder"} set for ${x.destId}`, at: x.at * 1000 })),
+      ].sort((a, b) => b.at - a.at).slice(0, 8);
+      return ok({ counts: { users, polls: pollsN, votes: votesN, shares, reminders: rem, destinations: dests, catalogItems: cat, syncedAccounts: saved }, signups, activity });
     }
     if (section === "users") {
       const rows = await db.select({ id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(LIMIT);

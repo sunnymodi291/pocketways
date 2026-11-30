@@ -1,0 +1,203 @@
+"use client";
+
+import { AlertTriangle, Loader2, Save, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import type { PlaceCandidate, Suggestion } from "@/lib/place-suggest";
+import { cn } from "@/lib/utils";
+import { BLANK, FIELDS, fromForm, gaps, toForm, type Field, type Item, type Kind } from "./fields";
+import { PlaceFinder } from "./place-finder";
+import { Badge, ConfirmDialog, MonthStrip } from "./ui";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const input = "h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none transition-colors focus:border-primary disabled:opacity-60";
+const WHAT: Record<Kind, string> = { destination: "destination", origin: "city", vibe: "vibe" };
+export const labelOf = (kind: Kind, x: Item) => String(kind === "vibe" ? x.label : x.name);
+
+type Props = { kind: Kind; item: Item | null; taken: string[]; onSaved: (item: Item) => void; onDeleted: (id: string) => void; onClose: () => void; registerDirty: (d: boolean) => void; requestClose: () => void };
+
+/** The form for one destination, city or vibe. For a new destination or city it starts by finding the place. */
+export function ItemEditor({ kind, item, taken, onSaved, onDeleted, registerDirty, requestClose }: Props) {
+  const fields = FIELDS[kind];
+  const isNew = item === null;
+  const [step, setStep] = useState<"find" | "form">(isNew && kind !== "vibe" ? "find" : "form");
+  const [form, setForm] = useState<Record<string, unknown>>(() => toForm(kind, item ?? BLANK[kind]));
+  const [auto, setAuto] = useState<Set<string>>(new Set());
+  const [notes, setNotes] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [error, setError] = useState("");
+  const [tried, setTried] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const tabs = useMemo(() => [...new Set(fields.map((f) => f.group))], [fields]);
+  const [tab, setTab] = useState(tabs[0]);
+
+  const initial = useMemo(() => JSON.stringify(fromForm(kind, toForm(kind, item ?? BLANK[kind]))), [kind, item]);
+  const current = fromForm(kind, form);
+  const dirty = JSON.stringify(current) !== initial;
+  useEffect(() => registerDirty(dirty && step === "form"), [dirty, step, registerDirty]);
+
+  const set = (key: string, v: unknown) => {
+    setForm((f) => ({ ...f, [key]: v }));
+    setAuto((a) => { if (!a.has(key)) return a; const n = new Set(a); n.delete(key); return n; });
+  };
+  const missing = (f: Field) => f.required && (f.type === "text" || f.type === "long" || f.type === "number") && String(form[f.key] ?? "").trim() === "";
+  const tabMissing = (t: string) => fields.some((f) => f.group === t && missing(f));
+
+  const pick = async (place: PlaceCandidate) => {
+    setFinding(true);
+    try {
+      const r = await fetch("/api/admin/place", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, place }) });
+      const j = (await r.json().catch(() => ({}))) as Suggestion & { error?: string };
+      if (!r.ok) return void toast(j.error || "Couldn't look that place up. You can enter the details yourself.");
+      setForm((f) => ({ ...f, ...j.fill }));
+      setAuto(new Set(Object.keys(j.fill)));
+      setNotes(j.notes);
+      setStep("form");
+    } finally { setFinding(false); }
+  };
+
+  const save = async () => {
+    setTried(true);
+    const firstBad = fields.find(missing);
+    if (firstBad) { setTab(firstBad.group); return void toast(`Please fill in “${firstBad.label}”`); }
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch(`/api/admin/destinations?kind=${kind}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) { setError(j.error || "Couldn't save"); return; }
+      toast(`Saved ${labelOf(kind, current)}. It goes live on the site within a few minutes.`);
+      onSaved(current);
+    } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    if (!item) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/admin/destinations?kind=${kind}&id=${item.id}`, { method: "DELETE" });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) { setConfirmDelete(false); return void toast(j.error || "Couldn't delete"); }
+      toast("Deleted");
+      onDeleted(item.id);
+    } finally { setBusy(false); }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (step === "form" && !busy) void save(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (step === "find") return <PlaceFinder what={WHAT[kind]} busy={finding} onPick={pick} onSkip={() => setStep("form")} />;
+
+  const control = (f: Field) => {
+    const v = form[f.key];
+    const id = `f-${f.key}`;
+    const bad = tried && missing(f);
+    const badge = auto.has(f.key) ? <Badge tone="primary" className="ml-2"><Sparkles className="mr-1 size-3" />Filled for you</Badge> : null;
+    if (f.type === "bool")
+      return <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm"><input id={id} type="checkbox" checked={v === true} onChange={(e) => set(f.key, e.target.checked)} className="size-4 accent-[var(--color-primary)]" />{f.label}{badge}</label>;
+    return (
+      <div>
+        <label htmlFor={id} className="mb-1.5 flex items-center text-xs font-medium text-muted-foreground">{f.label}{f.required && <span className="ml-0.5 text-bad">*</span>}{badge}</label>
+        {f.type === "select" ? (
+          <select id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} className={input}>{f.opts!.map((o) => <option key={o}>{o}</option>)}</select>
+        ) : f.type === "long" ? (
+          <textarea id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} rows={4} aria-invalid={bad} className={cn(input, "h-auto py-2", bad && "border-bad")} />
+        ) : f.type === "lines" ? (
+          <textarea id={id} value={(v as string[]).join("\n")} onChange={(e) => set(f.key, e.target.value.split("\n"))} rows={5} className={cn(input, "h-auto py-2")} />
+        ) : f.type === "multi" ? (
+          <div className="flex flex-wrap gap-1.5">
+            {f.opts!.map((o) => { const on = (v as string[]).includes(o); return (
+              <button key={o} type="button" aria-pressed={on} onClick={() => set(f.key, on ? (v as string[]).filter((x) => x !== o) : [...(v as string[]), o])}
+                className={cn("h-8 rounded-full border px-3.5 text-xs font-medium capitalize transition-colors", on ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary")}>{o}</button>); })}
+          </div>
+        ) : f.type === "months" ? (
+          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
+            {MONTHS.map((m, i) => { const on = (v as number[]).includes(i + 1); return (
+              <button key={m} type="button" aria-pressed={on} onClick={() => set(f.key, on ? (v as number[]).filter((x) => x !== i + 1) : [...(v as number[]), i + 1])}
+                className={cn("h-9 rounded-lg border text-xs font-medium transition-colors", on ? (f.key === "avoid" ? "border-bad bg-bad/10 text-bad" : "border-good bg-good/10 text-good") : "border-line text-muted-foreground hover:border-primary")}>{m}</button>); })}
+          </div>
+        ) : (
+          <input id={id} type={f.type === "text" ? "text" : "number"} step="any" inputMode={f.type === "text" ? undefined : "decimal"} value={String(v)}
+            disabled={f.key === "id" && !isNew} aria-invalid={bad} onChange={(e) => set(f.key, e.target.value)} className={cn(input, bad && "border-bad")} />
+        )}
+        {bad && <span role="alert" className="mt-1 block text-[11px] text-bad">This is needed</span>}
+        {!bad && f.hint && <span className="mt-1 block text-[11px] text-muted-foreground">{f.hint}</span>}
+      </div>
+    );
+  };
+
+  const perDay = kind === "destination" ? Math.round(Number(form.stay || 0) / 2 + Number(form.food || 0) + Number(form.act || 0)) : 0;
+  const gapList = gaps(kind, current);
+  const inTab = fields.filter((f) => f.group === tab);
+  const sections = [...new Set(inTab.map((f) => f.section ?? ""))];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* preview: how this shows up */}
+      <div className="border-b border-line px-6 py-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <b className="block truncate text-base font-semibold">{labelOf(kind, current) || `New ${WHAT[kind]}`}</b>
+            <span className="block truncate text-xs text-muted-foreground">
+              {kind === "destination" ? [current.state, current.country].filter(Boolean).join(", ") || "Region not set" : kind === "origin" ? (current.iata ? `Airport ${current.iata}` : "No airport code") : "Filter chip"}
+            </span>
+          </div>
+          {kind === "destination" && (
+            <>
+              <MonthStrip best={current.best} avoid={current.avoid} />
+              <span className="text-xs text-muted-foreground">about <b className="text-foreground tabular-nums">₹{perDay.toLocaleString("en-IN")}</b> per person a day</span>
+            </>
+          )}
+          {dirty && <Badge tone="warn" className="ml-auto">Unsaved changes</Badge>}
+        </div>
+        {notes.length > 0 && (
+          <ul className="mt-3 space-y-1 rounded-lg bg-primary/10 px-3 py-2 text-xs text-foreground">
+            {notes.map((n) => <li key={n} className="flex gap-2"><Sparkles className="mt-0.5 size-3 shrink-0 text-primary" />{n}</li>)}
+          </ul>
+        )}
+        {!isNew && gapList.length > 0 && (
+          <p className="mt-3 flex items-start gap-2 rounded-lg bg-warn/10 px-3 py-2 text-xs"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" /><span>Could be better: {gapList.join(", ")}.</span></p>
+        )}
+      </div>
+
+      {tabs.length > 1 && (
+        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line px-4">
+          {tabs.map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}
+              className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors", t === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {t}{tried && tabMissing(t) && <span className="size-1.5 rounded-full bg-bad" aria-label="needs attention" />}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        {sections.map((s) => (
+          <fieldset key={s || "main"} className="mb-6 last:mb-0">
+            {s && <legend className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{s}</legend>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {inTab.filter((f) => (f.section ?? "") === s).map((f) => (
+                <div key={f.key} className={cn((f.wide || f.type === "months" || f.type === "long" || f.type === "multi") && "sm:col-span-2", f.type === "bool" && "sm:col-span-1")}>{control(f)}</div>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-6 py-3">
+        <Button type="button" onClick={save} disabled={busy || (!isNew && !dirty)}>{busy ? <Loader2 className="animate-spin" /> : <Save />} {isNew ? "Add" : "Save changes"}</Button>
+        <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>Cancel</Button>
+        <span className="hidden text-xs text-muted-foreground sm:inline">or press Ctrl+S</span>
+        {item && <Button type="button" variant="ghost" onClick={() => setConfirmDelete(true)} disabled={busy} className="ml-auto text-bad hover:text-bad"><Trash2 /> Delete</Button>}
+      </div>
+      <ConfirmDialog open={confirmDelete} busy={busy} title={`Delete ${item ? labelOf(kind, item) : ""}?`}
+        text="It disappears from the site straight away. This can't be undone, but you can add it again."
+        confirmLabel="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+    </div>
+  );
+}

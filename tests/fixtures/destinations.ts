@@ -8,7 +8,6 @@ const RAW: Destination[] = [
     "id": "goa",
     "name": "Goa",
     "state": "Goa",
-    "emoji": "🏖️",
     "lat": 15.4909,
     "lng": 73.8278,
     "tags": [
@@ -75,7 +74,6 @@ const RAW: Destination[] = [
     "id": "manali",
     "name": "Manali",
     "state": "Himachal Pradesh",
-    "emoji": "🏔️",
     "lat": 32.2432,
     "lng": 77.1892,
     "tags": [
@@ -144,7 +142,6 @@ const RAW: Destination[] = [
     "id": "shimla",
     "name": "Shimla",
     "state": "Himachal Pradesh",
-    "emoji": "🚂",
     "lat": 31.1048,
     "lng": 77.1734,
     "tags": [
@@ -212,7 +209,6 @@ const RAW: Destination[] = [
     "state": "Thailand",
     "country": "Thailand",
     "intl": true,
-    "emoji": "🇹🇭",
     "lat": 13.7563,
     "lng": 100.5018,
     "tags": [
@@ -293,9 +289,9 @@ export const TEST_ORIGINS: Origin[] = [
 ];
 
 export const TEST_VIBES: Vibe[] = [
-  { id: "beach", label: "Beach", icon: "🏖️" },
-  { id: "mountains", label: "Mountains", icon: "🏔️" },
-  { id: "heritage", label: "Heritage", icon: "🏰" },
+  { id: "beach", label: "Beach" },
+  { id: "mountains", label: "Mountains" },
+  { id: "heritage", label: "Heritage" },
 ];
 
 export const TEST_CATALOG: Catalog = { destinations: TEST_DESTINATIONS, origins: TEST_ORIGINS, vibes: TEST_VIBES };

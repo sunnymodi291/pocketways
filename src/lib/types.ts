@@ -15,7 +15,6 @@ export interface Origin {
 export interface Vibe {
   id: string;
   label: string;
-  icon: string;
 }
 
 export interface Destination {
@@ -24,7 +23,6 @@ export interface Destination {
   state: string;
   country?: string;
   intl?: boolean;
-  emoji: string;
   lat: number;
   lng: number;
   tags: string[];
@@ -53,7 +51,6 @@ export interface Destination {
   easy?: boolean;
   kids?: boolean;
   noKids?: boolean;
-  nopass?: boolean;
   offbeat?: boolean;
   desc: string;
   hl: string[];

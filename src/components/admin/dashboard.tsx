@@ -1,114 +1,137 @@
 "use client";
 
-import { BellRing, Building2, LayoutDashboard, Link2, MapPin, Sparkles, Users, Vote } from "lucide-react";
+import { BellRing, Building2, ExternalLink, LayoutDashboard, Link2, MapPin, Menu, Sparkles, Users, Vote } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useCallback, useEffect, useState } from "react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { Catalog } from "@/lib/catalog-store";
+import { useAccount } from "@/lib/use-account";
 import { cn } from "@/lib/utils";
-import { ContentEditor } from "./content-editor";
+import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
+import { OverviewSection, type Overview } from "./overview";
 
 type Key = "overview" | "destinations" | "origins" | "vibes" | DataSection;
-const NAV: { group: string; items: { key: Key; label: string; icon: typeof Users }[] }[] = [
-  { group: "", items: [{ key: "overview", label: "Overview", icon: LayoutDashboard }] },
+const NAV: { group: string; items: { key: Key; label: string; blurb: string; icon: typeof Users }[] }[] = [
+  { group: "", items: [{ key: "overview", label: "Overview", blurb: "How the app is doing and what needs your attention.", icon: LayoutDashboard }] },
   { group: "Content", items: [
-    { key: "destinations", label: "Destinations", icon: MapPin },
-    { key: "origins", label: "Home cities", icon: Building2 },
-    { key: "vibes", label: "Vibes", icon: Sparkles },
+    { key: "destinations", label: "Destinations", blurb: "The places people can plan trips to. Add, edit or remove them.", icon: MapPin },
+    { key: "origins", label: "Home cities", blurb: "The cities people can start their trip from.", icon: Building2 },
+    { key: "vibes", label: "Vibes", blurb: "The filter chips people use to pick a kind of trip.", icon: Sparkles },
   ] },
-  { group: "People and activity", items: [
-    { key: "users", label: "Users", icon: Users },
-    { key: "polls", label: "Polls", icon: Vote },
-    { key: "shares", label: "Shared links", icon: Link2 },
-    { key: "reminders", label: "Reminders", icon: BellRing },
+  { group: "People", items: [
+    { key: "users", label: "Users", blurb: "Everyone who signed in with Google.", icon: Users },
+    { key: "polls", label: "Polls", blurb: "Group polls people created to pick a trip.", icon: Vote },
+    { key: "shares", label: "Shared links", blurb: "Public trip pages people shared.", icon: Link2 },
+    { key: "reminders", label: "Reminders", blurb: "Trip reminders and fare alerts people asked for.", icon: BellRing },
   ] },
 ];
 const ALL = NAV.flatMap((g) => g.items);
-type Counts = { users: number; polls: number; votes: number; shares: number; reminders: number; destinations: number; catalogItems: number; syncedAccounts: number };
-
-function Overview({ catalog, go }: { catalog: Catalog; go: (k: Key) => void }) {
-  const [c, setC] = useState<Counts | null>(null);
-  useEffect(() => { fetch("/api/admin/data?section=overview").then((r) => (r.ok ? r.json() : null)).then((d) => setC(d?.counts ?? null)).catch(() => setC(null)); }, []);
-  const cards: { key: Key; label: string; n: number | undefined; note: string }[] = [
-    { key: "destinations", label: "Destinations", n: catalog.destinations.length, note: "shown in the planner and guides" },
-    { key: "origins", label: "Home cities", n: catalog.origins.length, note: "places people start from" },
-    { key: "vibes", label: "Vibes", n: catalog.vibes.length, note: "filter chips" },
-    { key: "users", label: "Users", n: c?.users, note: "signed in with Google" },
-    { key: "polls", label: "Polls", n: c?.polls, note: c ? `${c.votes} votes in total` : "" },
-    { key: "shares", label: "Shared links", n: c?.shares, note: "public trip pages" },
-    { key: "reminders", label: "Reminders", n: c?.reminders, note: "trip emails and fare alerts" },
-  ];
-  return (
-    <div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((x) => (
-          <button key={x.key} type="button" onClick={() => go(x.key)} className="rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:border-primary">
-            <span className="block text-xs font-semibold tracking-wide text-muted-foreground uppercase">{x.label}</span>
-            <b className="mt-1 block text-3xl font-semibold">{x.n === undefined ? <Skeleton className="mt-1 h-8 w-14" /> : x.n}</b>
-            <span className="mt-1 block text-xs text-muted-foreground">{x.note}</span>
-          </button>
-        ))}
-      </div>
-      <div className="mt-5 rounded-xl border border-line bg-surface p-4 text-sm text-muted-foreground">
-        <b className="block text-foreground">How this works</b>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Destinations, home cities and vibes are edited here. Changes are checked, saved and live on the site within a few minutes.</li>
-          <li>Users, polls, shared links and reminders are what people created. You can look at them and delete them. Deleting a user also removes their saved trips, reminders and share links.</li>
-          <li>Only people whose email is in the ADMIN_EMAILS setting can open this page. To everyone else it looks like a page that does not exist.</li>
-        </ul>
-      </div>
-    </div>
-  );
-}
 
 /** The admin dashboard: everything in the database, in one place, without opening the database. */
 export function AdminDashboard({ initial }: { initial: Catalog }) {
   const [catalog, setCatalog] = useState(initial);
   const [key, setKey] = useState<Key>("overview");
+  const [filter, setFilter] = useState<string | undefined>();
+  const [data, setData] = useState<Overview | null>(null);
+  const [menu, setMenu] = useState(false);
+  const { user } = useAccount();
+
   useEffect(() => { // eslint-disable-line react-hooks/set-state-in-effect
     const h = location.hash.slice(1) as Key;
     if (ALL.some((i) => i.key === h)) setKey(h);
   }, []);
-  const go = (k: Key) => { setKey(k); history.replaceState(null, "", `#${k}`); window.scrollTo({ top: 0 }); };
+  const loadOverview = useCallback(() => {
+    fetch("/api/admin/data?section=overview").then((r) => (r.ok ? r.json() : null)).then((d) => setData(d)).catch(() => setData(null));
+  }, []);
+  useEffect(loadOverview, [loadOverview, key]);
+
+  const go = (k: string, opts?: { filter?: string }) => {
+    setKey(k as Key);
+    setFilter(opts?.filter);
+    setMenu(false);
+    history.replaceState(null, "", `#${k}`);
+    window.scrollTo({ top: 0 });
+  };
   const current = ALL.find((i) => i.key === key)!;
+  const count = (k: Key): number | undefined => {
+    if (k === "destinations") return catalog.destinations.length;
+    if (k === "origins") return catalog.origins.length;
+    if (k === "vibes") return catalog.vibes.length;
+    const c = data?.counts;
+    return k === "users" ? c?.users : k === "polls" ? c?.polls : k === "shares" ? c?.shares : k === "reminders" ? c?.reminders : undefined;
+  };
+
+  const nav = (
+    <nav aria-label="Admin sections" className="space-y-4">
+      {NAV.map((g) => (
+        <div key={g.group || "top"}>
+          {g.group && <span className="mb-1 block px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{g.group}</span>}
+          <ul className="space-y-0.5">
+            {g.items.map((i) => {
+              const n = count(i.key);
+              return (
+                <li key={i.key}>
+                  <button type="button" onClick={() => go(i.key)} aria-current={i.key === key ? "page" : undefined}
+                    className={cn("group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors", i.key === key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}>
+                    {i.key === key && <span className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-primary" />}
+                    <i.icon className="size-4" /> <span className="flex-1 text-left">{i.label}</span>
+                    {n !== undefined && <span className="rounded-full bg-surface-2 px-2 text-[11px] tabular-nums text-muted-foreground">{n}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
 
   return (
-    <main id="main" className="mx-auto max-w-7xl px-4 py-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Admin dashboard</h1>
-        <Link href="/" className="text-sm font-medium text-primary hover:underline">Back to the planner</Link>
-      </div>
-      <div className="grid gap-5 md:grid-cols-[220px_1fr]">
-        <nav aria-label="Admin sections" className="md:sticky md:top-4 md:self-start">
-          <ul className="flex gap-1 overflow-x-auto md:flex-col md:gap-0.5">
-            {NAV.map((g) => (
-              <li key={g.group || "top"} className="contents md:block">
-                {g.group && <span className="mt-3 mb-1 hidden px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:block">{g.group}</span>}
-                <ul className="contents md:flex md:flex-col md:gap-0.5">
-                  {g.items.map((i) => (
-                    <li key={i.key}>
-                      <button type="button" onClick={() => go(i.key)} aria-current={i.key === key ? "page" : undefined}
-                        className={cn("flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors hover:bg-surface-2", i.key === key ? "bg-surface-2 text-primary" : "text-muted-foreground hover:text-foreground")}>
-                        <i.icon className="size-4" /> {i.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="min-w-0">
-          <h2 className="mb-3 text-base font-semibold">{current.label}</h2>
-          {key === "overview" && <Overview catalog={catalog} go={go} />}
-          {key === "destinations" && <ContentEditor key="d" kind="destination" items={catalog.destinations as unknown as Item[]} onChange={(n) => setCatalog({ ...catalog, destinations: n as never })} />}
-          {key === "origins" && <ContentEditor key="o" kind="origin" items={catalog.origins as unknown as Item[]} onChange={(n) => setCatalog({ ...catalog, origins: n as never })} />}
-          {key === "vibes" && <ContentEditor key="v" kind="vibe" items={catalog.vibes as unknown as Item[]} onChange={(n) => setCatalog({ ...catalog, vibes: n as never })} />}
-          {(key === "users" || key === "polls" || key === "shares" || key === "reminders") && <DataSectionView key={key} section={key} />}
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4">
+          <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 md:hidden"><Menu className="size-5" /></button>
+          <span className="flex items-center gap-2">
+            <b className="text-[15px] font-semibold">Pocketways</b>
+            <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">Admin</span>
+          </span>
+          <span className="ml-auto flex items-center gap-3">
+            <Link href="/" target="_blank" className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:inline-flex">View the site <ExternalLink className="size-3.5" /></Link>
+            {user && (
+              <span className="flex items-center gap-2">
+                <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-surface-2 text-xs font-bold text-primary">
+                  {user.image ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={user.image} alt="" className="size-full object-cover" referrerPolicy="no-referrer" /> : (user.name || "A")[0]}
+                </span>
+                <span className="hidden max-w-[140px] truncate text-sm font-medium lg:inline">{user.name}</span>
+              </span>
+            )}
+          </span>
         </div>
+      </header>
+
+      <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-6 md:grid-cols-[230px_1fr]">
+        <aside className="hidden md:block"><div className="sticky top-20">{nav}</div></aside>
+        <main id="main" className="min-w-0">
+          <div className="mb-5">
+            <h1 className="text-2xl font-semibold">{current.label}</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">{current.blurb}</p>
+          </div>
+          {key === "overview" && <OverviewSection catalog={catalog} data={data} go={go} />}
+          {key === "destinations" && <ContentSection key="d" kind="destination" items={catalog.destinations as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} onChange={(n) => setCatalog({ ...catalog, destinations: n as never })} />}
+          {key === "origins" && <ContentSection key="o" kind="origin" items={catalog.origins as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} initialFilter={filter} onChange={(n) => setCatalog({ ...catalog, origins: n as never })} />}
+          {key === "vibes" && <ContentSection key="v" kind="vibe" items={catalog.vibes as unknown as Item[]} destinations={catalog.destinations as unknown as Item[]} onChange={(n) => setCatalog({ ...catalog, vibes: n as never })} />}
+          {(key === "users" || key === "polls" || key === "shares" || key === "reminders") && <DataSectionView key={key} section={key} />}
+        </main>
       </div>
-    </main>
+
+      <Sheet open={menu} onOpenChange={setMenu}>
+        <SheetContent side="left" className="w-72 gap-0 border-line p-4 sm:max-w-xs">
+          <SheetTitle className="mb-4 text-base">Admin menu</SheetTitle>
+          {nav}
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }

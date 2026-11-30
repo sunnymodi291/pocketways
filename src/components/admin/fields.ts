@@ -8,69 +8,68 @@ export type Field = {
   opts?: string[];
   hint?: string;
   required?: boolean;
-  /** shown in the group with this title */
+  /** the tab this field is on */
   group: string;
+  /** a small heading inside the tab */
+  section?: string;
   wide?: boolean;
 };
 
-const G = { basics: "Basics", costs: "Costs (budget stay style, INR)", when: "When and who", flags: "Good to know", content: "Content" };
+export const TAB = { place: "Place", costs: "Costs", season: "Season and travellers", guide: "Guide content" };
 
 export const FIELDS: Record<Kind, Field[]> = {
   destination: [
-    { key: "id", label: "Id", type: "text", required: true, group: G.basics, hint: "lowercase, letters, numbers and dashes. Used in links." },
-    { key: "name", label: "Name", type: "text", required: true, group: G.basics },
-    { key: "state", label: "State or region", type: "text", required: true, group: G.basics },
-    { key: "country", label: "Country (abroad only)", type: "text", group: G.basics },
-    { key: "emoji", label: "Emoji", type: "text", required: true, group: G.basics },
-    { key: "iata", label: "Airport code", type: "text", group: G.basics, hint: "three capital letters, for flight fares" },
-    { key: "lat", label: "Latitude", type: "number", required: true, group: G.basics },
-    { key: "lng", label: "Longitude", type: "number", required: true, group: G.basics },
-    { key: "rating", label: "Rating (0 to 5)", type: "number", required: true, group: G.basics },
-    { key: "stay", label: "Room per night", type: "number", required: true, group: G.costs },
-    { key: "food", label: "Food per person per day", type: "number", required: true, group: G.costs },
-    { key: "local", label: "Local transport per vehicle per day", type: "number", required: true, group: G.costs },
-    { key: "act", label: "Activities per person per day", type: "number", required: true, group: G.costs },
-    { key: "rail", label: "Road km to a railway station", type: "nnumber", group: G.costs, hint: "empty = not possible" },
-    { key: "air", label: "Road km to an airport", type: "nnumber", group: G.costs, hint: "empty = not possible" },
-    { key: "clim", label: "Climate", type: "select", opts: ["beach", "desert", "gulf", "high", "hill", "plain", "trop"], required: true, group: G.when },
-    { key: "for", label: "Good for", type: "multi", opts: ["friends", "couple", "family", "solo"], group: G.when },
-    { key: "modes", label: "Travel modes (empty = automatic)", type: "multi", opts: ["flight", "train", "bus", "car"], group: G.when },
-    { key: "best", label: "Best months", type: "months", group: G.when },
-    { key: "avoid", label: "Months to avoid", type: "months", group: G.when },
-    { key: "intl", label: "Outside India", type: "bool", group: G.flags },
-    { key: "visaEasy", label: "Easy visa", type: "bool", group: G.flags },
-    { key: "easy", label: "Easy trip", type: "bool", group: G.flags },
-    { key: "kids", label: "Good with kids", type: "bool", group: G.flags },
-    { key: "noKids", label: "Not for kids", type: "bool", group: G.flags },
-    { key: "nopass", label: "No pass needed", type: "bool", group: G.flags },
-    { key: "offbeat", label: "Offbeat", type: "bool", group: G.flags },
-    { key: "visa", label: "Visa note", type: "text", group: G.flags, wide: true },
-    { key: "desc", label: "Description", type: "long", required: true, group: G.content, wide: true },
-    { key: "tags", label: "Tags (one per line)", type: "lines", group: G.content, hint: "match the vibe ids, such as beach or heritage" },
-    { key: "hl", label: "Highlights (one per line)", type: "lines", group: G.content },
-    { key: "eat", label: "What to eat (one per line)", type: "lines", group: G.content },
-    { key: "tips", label: "Tips (one per line)", type: "lines", group: G.content },
-    { key: "skip", label: "What to skip (one per line)", type: "lines", group: G.content },
-    { key: "near", label: "Nearby place", type: "text", group: G.content, wide: true },
+    { key: "name", label: "Name", type: "text", required: true, group: TAB.place },
+    { key: "state", label: "State or region", type: "text", required: true, group: TAB.place },
+    { key: "country", label: "Country", type: "text", group: TAB.place, hint: "only for places outside India" },
+    { key: "intl", label: "This place is outside India", type: "bool", group: TAB.place },
+    { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place },
+    { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place },
+    { key: "iata", label: "Airport code", type: "text", group: TAB.place, hint: "three capital letters, used for flight fares" },
+    { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "used in links, such as /guides/goa. Can't be changed later." },
+    { key: "stay", label: "Room per night (₹)", type: "number", required: true, group: TAB.costs },
+    { key: "food", label: "Food per person per day (₹)", type: "number", required: true, group: TAB.costs },
+    { key: "local", label: "Local transport per day (₹)", type: "number", required: true, group: TAB.costs, hint: "per vehicle" },
+    { key: "act", label: "Activities per person per day (₹)", type: "number", required: true, group: TAB.costs },
+    { key: "rail", label: "Road km to a railway station", type: "nnumber", group: TAB.costs, hint: "leave empty if there is no train option" },
+    { key: "air", label: "Road km to an airport", type: "nnumber", group: TAB.costs, hint: "leave empty if there is no flight option" },
+    { key: "best", label: "Best months to go", type: "months", group: TAB.season },
+    { key: "avoid", label: "Months to avoid", type: "months", group: TAB.season },
+    { key: "clim", label: "Climate", type: "select", opts: ["beach", "desert", "gulf", "high", "hill", "plain", "trop"], required: true, group: TAB.season },
+    { key: "for", label: "Good for", type: "multi", opts: ["friends", "couple", "family", "solo"], group: TAB.season },
+    { key: "modes", label: "Ways to get there", type: "multi", opts: ["flight", "train", "bus", "car"], group: TAB.season, hint: "leave all off to allow every option" },
+    { key: "kids", label: "Good with kids", type: "bool", group: TAB.season, section: "Good to know" },
+    { key: "noKids", label: "Not suited to young kids", type: "bool", group: TAB.season, section: "Good to know" },
+    { key: "easy", label: "Easy trip", type: "bool", group: TAB.season, section: "Good to know" },
+    { key: "offbeat", label: "Offbeat pick", type: "bool", group: TAB.season, section: "Good to know" },
+    { key: "visaEasy", label: "Visa is easy", type: "bool", group: TAB.season, section: "Good to know" },
+    { key: "visa", label: "Visa note", type: "text", group: TAB.season, section: "Good to know", wide: true },
+    { key: "rating", label: "Rating (0 to 5)", type: "number", required: true, group: TAB.guide },
+    { key: "desc", label: "Description", type: "long", required: true, group: TAB.guide, wide: true },
+    { key: "tags", label: "Vibes (one per line)", type: "lines", group: TAB.guide, hint: "use vibe names such as beach, heritage" },
+    { key: "hl", label: "Highlights (one per line)", type: "lines", group: TAB.guide },
+    { key: "eat", label: "What to eat (one per line)", type: "lines", group: TAB.guide },
+    { key: "tips", label: "Tips (one per line)", type: "lines", group: TAB.guide },
+    { key: "skip", label: "What to skip (one per line)", type: "lines", group: TAB.guide },
+    { key: "near", label: "Nearby place", type: "text", group: TAB.guide, wide: true },
   ],
   origin: [
-    { key: "id", label: "Id", type: "text", required: true, group: G.basics, hint: "lowercase, letters, numbers and dashes" },
-    { key: "name", label: "City name", type: "text", required: true, group: G.basics },
-    { key: "iata", label: "Airport code", type: "text", group: G.basics, hint: "three capital letters" },
-    { key: "lat", label: "Latitude", type: "number", required: true, group: G.basics },
-    { key: "lng", label: "Longitude", type: "number", required: true, group: G.basics },
+    { key: "name", label: "City name", type: "text", required: true, group: TAB.place },
+    { key: "iata", label: "Airport code", type: "text", group: TAB.place, hint: "three capital letters, if the city has an airport" },
+    { key: "lat", label: "Latitude", type: "number", required: true, group: TAB.place },
+    { key: "lng", label: "Longitude", type: "number", required: true, group: TAB.place },
+    { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "lowercase letters, numbers and dashes. Can't be changed later." },
   ],
   vibe: [
-    { key: "id", label: "Id", type: "text", required: true, group: G.basics, hint: "should match a tag used in destinations" },
-    { key: "label", label: "Label", type: "text", required: true, group: G.basics },
-    { key: "icon", label: "Emoji", type: "text", required: true, group: G.basics },
+    { key: "label", label: "Name shown on the chip", type: "text", required: true, group: TAB.place },
+    { key: "id", label: "Link name", type: "text", required: true, group: TAB.place, hint: "destinations with a matching vibe name are listed under it. Can't be changed later." },
   ],
 };
 
 export const BLANK: Record<Kind, Item> = {
-  destination: { id: "", name: "", state: "", emoji: "📍", clim: "plain", for: ["friends", "couple"], best: [], avoid: [], tags: [], hl: [], eat: [], tips: [], skip: [], near: "", desc: "", lat: "", lng: "", rating: "4", stay: "", food: "", local: "", act: "", rail: "", air: "" } as Item,
+  destination: { id: "", name: "", state: "", clim: "plain", for: ["friends", "couple"], best: [], avoid: [], tags: [], hl: [], eat: [], tips: [], skip: [], near: "", desc: "", lat: "", lng: "", rating: "4", stay: "", food: "", local: "", act: "", rail: "", air: "" } as Item,
   origin: { id: "", name: "", lat: "", lng: "", iata: "" } as Item,
-  vibe: { id: "", label: "", icon: "✨" } as Item,
+  vibe: { id: "", label: "" } as Item,
 };
 
 /** An item as the form edits it: numbers as text, so typing "4." works. */
@@ -96,10 +95,23 @@ export function fromForm(kind: Kind, form: Record<string, unknown>): Item {
       case "nnumber": out[f.key] = v === "" || v == null ? null : Number(v); break;
       case "bool": if (v === true) out[f.key] = true; break;
       case "lines": out[f.key] = ((v as string[]) ?? []).map((s) => s.trim()).filter(Boolean); break;
-      case "multi": { const a = (v as string[]) ?? []; if (a.length || f.required || f.key === "for") out[f.key] = a; break; }
+      case "multi": { const a = (v as string[]) ?? []; if (a.length || f.key === "for") out[f.key] = a; break; }
       case "months": out[f.key] = [...((v as number[]) ?? [])].sort((a, b) => a - b); break;
       default: { const s = typeof v === "string" ? v.trim() : ""; if (s || f.required || f.key === "near") out[f.key] = s; }
     }
   }
   return out as Item;
+}
+
+/** What is missing before a destination is good to publish, as short plain sentences. Shown as "needs attention". */
+export function gaps(kind: Kind, item: Item): string[] {
+  if (kind !== "destination") return kind === "origin" && !item.iata ? ["no airport code, so no flight fares from here"] : [];
+  const out: string[] = [];
+  if (!item.iata) out.push("no airport code");
+  if (!Array.isArray(item.best) || !item.best.length) out.push("no best months");
+  if (!Array.isArray(item.hl) || !item.hl.length) out.push("no highlights");
+  if (!Array.isArray(item.eat) || !item.eat.length) out.push("nothing to eat listed");
+  if (!Array.isArray(item.tags) || !item.tags.length) out.push("no vibes");
+  if (typeof item.desc === "string" && /Write one or two sentences/.test(item.desc)) out.push("description still a placeholder");
+  return out;
 }

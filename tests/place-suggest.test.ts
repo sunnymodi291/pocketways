@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { guessClimate, km, nearestAirport, seasons, slugify, suggestDestination, suggestOrigin, uniqueId, type MonthlyClimate, type PlaceCandidate } from "@/lib/place-suggest";
+import { TEST_DESTINATIONS, TEST_ORIGINS } from "./fixtures/destinations";
+
+const known = [...TEST_ORIGINS, ...TEST_DESTINATIONS];
+// a place with a hot, wet monsoon (Jun-Sep) and mild winters
+const monsoon: MonthlyClimate = {
+  temp: [22, 24, 28, 31, 32, 29, 27, 27, 27, 27, 25, 23],
+  rain: [5, 5, 10, 20, 60, 520, 640, 520, 340, 120, 30, 10],
+};
+const hampi: PlaceCandidate = { name: "Hampi", admin1: "Karnataka", country: "India", countryCode: "IN", lat: 15.335, lng: 76.46, elevation: 480 };
+const bali: PlaceCandidate = { name: "Bali", admin1: "Bali", country: "Indonesia", countryCode: "ID", lat: -8.34, lng: 115.09, elevation: 20 };
+
+describe("place helpers", () => {
+  it("makes tidy ids and avoids clashes", () => {
+    expect(slugify("Kasol & Tosh!")).toBe("kasol-tosh");
+    expect(slugify("Zürich")).toBe("zurich");
+    expect(uniqueId("Goa", "IN", [])).toBe("goa");
+    expect(uniqueId("Goa", "IN", ["goa"])).toBe("goa-in");
+    expect(uniqueId("Goa", "IN", ["goa", "goa-in"])).toBe("goa-2");
+  });
+
+  it("measures distance", () => {
+    expect(Math.round(km({ lat: 28.6139, lng: 77.209 }, { lat: 19.076, lng: 72.8777 }))).toBeGreaterThan(1100);
+    expect(km({ lat: 10, lng: 10 }, { lat: 10, lng: 10 })).toBe(0);
+  });
+
+  it("finds the closest known airport", () => {
+    const a = nearestAirport({ lat: 15.4, lng: 73.9 }, known)!;
+    expect(a.iata).toBe("GOI");
+    expect(a.km).toBeLessThan(40);
+    expect(nearestAirport({ lat: 0, lng: 0 }, [])).toBeNull();
+  });
+
+  it("picks good months and months to avoid from the weather", () => {
+    const s = seasons(monsoon);
+    expect(s.best.length).toBeGreaterThanOrEqual(3);
+    expect(s.best).toContain(12);
+    expect(s.best).not.toContain(7);
+    expect(s.avoid).toContain(7);
+    expect(s.avoid.every((m) => !s.best.includes(m))).toBe(true);
+  });
+
+  it("guesses the climate from height and rain", () => {
+    expect(guessClimate(3500, null)).toBe("high");
+    expect(guessClimate(1800, null)).toBe("hill");
+    expect(guessClimate(100, { temp: Array(12).fill(30), rain: Array(12).fill(10) })).toBe("desert");
+    expect(guessClimate(100, { temp: Array(12).fill(28), rain: Array(12).fill(180) })).toBe("trop");
+    expect(guessClimate(undefined, null)).toBe("plain");
+  });
+});
+
+describe("suggestions for a new place", () => {
+  it("fills a destination in India from its location", () => {
+    const s = suggestDestination(hampi, monsoon, known, ["goa"]);
+    expect(s.fill).toMatchObject({ id: "hampi", name: "Hampi", state: "Karnataka", intl: false, lat: "15.335", lng: "76.46" });
+    expect(s.fill.country).toBeUndefined();
+    expect(Array.isArray(s.fill.best) && (s.fill.best as number[]).length).toBeGreaterThan(0);
+    expect(Number(s.fill.stay)).toBeGreaterThan(0);
+    expect(s.notes.some((n) => /costs/i.test(n))).toBe(true);
+  });
+
+  it("marks a place abroad and sets the country and higher starting costs", () => {
+    const s = suggestDestination(bali, monsoon, known, []);
+    expect(s.fill).toMatchObject({ intl: true, country: "Indonesia" });
+    expect(Number(s.fill.stay)).toBeGreaterThan(3000);
+    expect(s.fill.iata).toBeUndefined(); // too far from any known airport to guess
+  });
+
+  it("still works when the weather could not be looked up", () => {
+    const s = suggestDestination(hampi, null, known, []);
+    expect(s.fill.best).toBeUndefined();
+    expect(s.notes.some((n) => /best months/i.test(n))).toBe(true);
+  });
+
+  it("fills a home city and its airport when one is close", () => {
+    const s = suggestOrigin({ name: "Navi Mumbai", admin1: "Maharashtra", country: "India", countryCode: "IN", lat: 19.03, lng: 73.03 }, known, ["mumbai"]);
+    expect(s.fill).toMatchObject({ id: "navi-mumbai", name: "Navi Mumbai", iata: "BOM" });
+  });
+});

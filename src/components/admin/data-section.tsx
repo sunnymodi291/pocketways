@@ -1,9 +1,11 @@
 "use client";
 
-import { ExternalLink, Loader2, Trash2 } from "lucide-react";
+import { BellRing, Download, ExternalLink, Link2, Loader2, Search, Trash2, Users, Vote } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog, EmptyState } from "./ui";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +16,7 @@ const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-IN", { day:
 const dest = (id: unknown) => destOf(String(id))?.name ?? String(id);
 const city = (id: unknown) => originOf(String(id))?.name ?? String(id);
 
+const ICON = { users: Users, polls: Vote, shares: Link2, reminders: BellRing } as const;
 const CONFIG: Record<DataSection, { empty: string; noun: string; cols: { h: string; cell: (r: Row) => React.ReactNode }[]; text: (r: Row) => string; link?: (r: Row) => string; confirm: (r: Row) => string }> = {
   users: {
     empty: "No signed-in users yet.", noun: "user",
@@ -67,6 +70,7 @@ export function DataSectionView({ section }: { section: DataSection }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState<Row | null>(null);
 
   const load = useCallback(() => {
     setRows(null);
@@ -75,7 +79,6 @@ export function DataSectionView({ section }: { section: DataSection }) {
   useEffect(load, [load]);
 
   const remove = async (r: Row) => {
-    if (!confirm(cfg.confirm(r))) return;
     setBusy(r.id);
     try {
       const res = await fetch(`/api/admin/data?section=${section}&id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
@@ -83,20 +86,38 @@ export function DataSectionView({ section }: { section: DataSection }) {
       if (!res.ok) return void toast(j.error || "Couldn't delete");
       setRows((l) => (l ?? []).filter((x) => x.id !== r.id));
       toast("Deleted");
-    } finally { setBusy(null); }
+    } finally { setBusy(null); setAsking(null); }
+  };
+
+  const exportCsv = () => {
+    const esc = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+    const head = cfg.cols.map((c) => esc(c.h)).join(",");
+    const lines = shown.map((r) => cfg.cols.map((c) => esc(typeof c.cell(r) === "string" ? c.cell(r) : "")).join(","));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([[head, ...lines].join("\n")], { type: "text/csv" }));
+    a.download = `pocketways-${section}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
   const shown = useMemo(() => (rows ?? []).filter((r) => !q || cfg.text(r).toLowerCase().includes(q.toLowerCase())), [rows, q, cfg]);
-  if (rows === null) return <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>;
+  if (rows === null) return <div className="space-y-2 rounded-xl border border-line bg-surface p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>;
+  const Icon = ICON[section];
   return (
     <div className="rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label={`Search ${cfg.noun}s`}
-          className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface-2 px-2.5 text-sm outline-none focus:border-primary" />
-        <span className="text-xs text-muted-foreground">{shown.length} of {rows.length} {cfg.noun}{rows.length === 1 ? "" : "s"}{rows.length >= 500 ? " (latest 500)" : ""}</span>
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label={`Search ${cfg.noun}s`}
+            className="h-10 w-full rounded-lg border border-line bg-surface-2 pr-3 pl-9 text-sm outline-none focus:border-primary" />
+        </div>
+        <span className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">{shown.length} of {rows.length} {cfg.noun}{rows.length === 1 ? "" : "s"}{rows.length >= 500 ? " (latest 500)" : ""}</span>
+          <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}><Download /> Export CSV</Button>
+        </span>
       </div>
       {!shown.length ? (
-        <p className="p-6 text-center text-sm text-muted-foreground">{rows.length ? "Nothing matches that search." : cfg.empty}</p>
+        <EmptyState icon={Icon} title={rows.length ? "Nothing matches that search" : cfg.empty} text={rows.length ? "Try a different word." : undefined} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
@@ -110,7 +131,7 @@ export function DataSectionView({ section }: { section: DataSection }) {
                   <td className="px-3 py-2.5">
                     <span className="flex items-center justify-end gap-1">
                       {cfg.link && <a href={cfg.link(r)} target="_blank" rel="noopener" aria-label="Open" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-primary"><ExternalLink className="size-4" /></a>}
-                      <button type="button" onClick={() => remove(r)} disabled={busy === r.id} aria-label={`Delete ${cfg.noun}`} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-bad disabled:opacity-60">
+                      <button type="button" onClick={() => setAsking(r)} disabled={busy === r.id} aria-label={`Delete ${cfg.noun}`} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-bad disabled:opacity-60">
                         {busy === r.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
                       </button>
                     </span>
@@ -121,6 +142,7 @@ export function DataSectionView({ section }: { section: DataSection }) {
           </table>
         </div>
       )}
+      <ConfirmDialog open={!!asking} busy={!!busy} title={`Delete this ${cfg.noun}?`} text={asking ? cfg.confirm(asking) : ""} onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)} />
     </div>
   );
 }
