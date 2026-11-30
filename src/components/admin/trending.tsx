@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Loader2, Plus, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { Crown, EyeOff, Loader2, Plus, RefreshCw, TrendingUp, Undo2, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,13 +41,14 @@ export function useTrending(existingNames: string[]) {
   // places added since the list was made drop out straight away
   const open = useMemo(() => (trends ?? []).filter((t) => !isCovered(t.name, existing)), [trends, existing]);
   const visible = useMemo(() => open.filter((t) => !dismissed.includes(norm(t.name))), [open, dismissed]);
-  const dismiss = (t: Trend) => {
-    const next = [...dismissed, norm(t.name)];
-    setDismissed(next);
-    try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ }
-  };
+  const dismiss = (t: Trend) => save([...dismissed, norm(t.name)]);
+  const hidden = useMemo(() => open.filter((t) => dismissed.includes(norm(t.name))), [open, dismissed]);
+  const save = (next: string[]) => { setDismissed(next); try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ } };
+  const restore = (t: Trend) => save(dismissed.filter((x) => x !== norm(t.name)));
+  const restoreAll = () => save(dismissed.filter((x) => !hidden.some((t) => norm(t.name) === x)));
+  // ideas the AI gave that are not in the list: places you already cover, and repeats
   const covered = Math.max(0, suggested - open.length);
-  return { visible, loaded: trends !== null, configured, error, loading, refresh: () => load(true), dismiss, suggested, covered };
+  return { visible, hidden, loaded: trends !== null, configured, error, loading, refresh: () => load(true), dismiss, restore, restoreAll, suggested, covered };
 }
 export type Trending = ReturnType<typeof useTrending>;
 
@@ -163,17 +164,18 @@ function Card({ t, onAdd, onDismiss, compact }: { t: Trend; onAdd: () => void; o
 /** Why the list is as short as it is. */
 function Why({ tr }: { tr: Trending }) {
   if (!tr.loaded || !tr.suggested) return null;
-  return (
-    <p className="text-xs text-muted-foreground">
-      The AI looked at {tr.suggested} ideas. {tr.covered > 0 ? `${tr.covered} ${tr.covered === 1 ? "is" : "are"} already covered by the places you have, so ` : ""}{tr.visible.length === 0 ? "nothing is left to add." : `${tr.visible.length} ${tr.visible.length === 1 ? "is" : "are"} new to you.`}
-    </p>
-  );
+  const parts = [
+    `${tr.visible.length} new to you`,
+    tr.hidden.length > 0 && `${tr.hidden.length} hidden by you`,
+    tr.covered > 0 && `${tr.covered} already covered by your places, or repeats`,
+  ].filter(Boolean);
+  return <p className="text-xs text-muted-foreground">The AI looked at {tr.suggested} ideas: {parts.join(", ")}.</p>;
 }
-
 /** The full list, as its own page. */
 export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefill) => void }) {
   const [where, setWhere] = useState<"all" | "india" | "abroad">("all");
   const [order, setOrder] = useState<"visitors" | "now" | "found">("visitors");
+  const [showHidden, setShowHidden] = useState(false);
   const now = new Date().getMonth();
   const shown = useMemo(() => {
     const list = tr.visible.filter((t) => where === "all" || (where === "india") === (!t.countryCode || t.countryCode === "IN"));
@@ -202,6 +204,27 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
           </div>
         </div>
       )}
+      {tr.configured && tr.hidden.length > 0 && (
+        <div className="mb-4">
+          <button type="button" onClick={() => setShowHidden((s) => !s)} aria-expanded={showHidden} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+            <EyeOff className="size-3.5" /> {showHidden ? "Hide" : "Show"} the {tr.hidden.length} idea{tr.hidden.length === 1 ? "" : "s"} you hid
+          </button>
+          {showHidden && (
+            <div className="mt-2 overflow-hidden rounded-xl border border-dashed border-line">
+              <ul className="divide-y divide-line">
+                {tr.hidden.map((t) => (
+                  <li key={t.name} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                    <span className="min-w-0 flex-1 text-sm"><b className="font-medium">{t.name}</b> <span className="text-xs text-muted-foreground">{[t.region, t.countryCode && t.countryCode !== "IN" ? countryName(t.countryCode) : ""].filter((x, i, a) => x && a.indexOf(x) === i).join(", ")}</span></span>
+                    <Button type="button" size="sm" variant="outline" onClick={() => tr.restore(t)}><Undo2 /> Bring back</Button>
+                    <Button type="button" size="sm" onClick={() => onAdd({ name: t.name, countryCode: t.countryCode })}><Plus /> Add</Button>
+                  </li>
+                ))}
+              </ul>
+              {tr.hidden.length > 1 && <div className="border-t border-line px-3 py-2"><Button type="button" size="sm" variant="ghost" onClick={tr.restoreAll}>Bring all back</Button></div>}
+            </div>
+          )}
+        </div>
+      )}
       {!tr.configured ? (
         <EmptyState icon={TrendingUp} title="Turn on AI to see trending places" text="Add GROQ_API_KEY (a free key from console.groq.com) to your settings, then reload this page." />
       ) : !tr.loaded ? (
@@ -209,7 +232,7 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
       ) : tr.error && !tr.visible.length ? (
         <EmptyState icon={TrendingUp} title="Couldn't load trending places" text={tr.error} action={<Button type="button" variant="outline" onClick={tr.refresh}>Try again</Button>} />
       ) : !shown.length ? (
-        <EmptyState icon={TrendingUp} title={tr.visible.length ? "Nothing in this group" : "You have them all"} text={tr.visible.length ? "Try another filter." : "No trending places are missing right now. Press Find new ideas to ask again."}
+        <EmptyState icon={TrendingUp} title={tr.visible.length ? "Nothing in this group" : tr.hidden.length ? "Everything left is hidden" : "You have them all"} text={tr.visible.length ? "Try another filter." : tr.hidden.length ? "Show the ideas you hid above, or press Find new ideas." : "No trending places are missing right now. Press Find new ideas to ask again."}
           action={!tr.visible.length ? <Button type="button" variant="outline" onClick={tr.refresh} disabled={tr.loading}>Find new ideas</Button> : undefined} />
       ) : (
         <>
@@ -233,11 +256,11 @@ export function TrendingPreview({ tr, onAdd, onAll }: { tr: Trending; onAdd: (p:
       ) : !tr.loaded ? (
         <div className="mt-3 space-y-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div>
       ) : !tr.visible.length ? (
-        <p className="mt-3 text-sm text-muted-foreground">{tr.error || `You cover everything that is trending right now${tr.suggested ? ` (${tr.suggested} ideas checked)` : ""}.`}</p>
+        <p className="mt-3 text-sm text-muted-foreground">{tr.error || `You cover everything that is trending right now${tr.suggested ? ` (${tr.suggested} ideas checked)` : ""}.`}{tr.hidden.length > 0 && <> <button type="button" onClick={onAll} className="font-medium text-primary hover:underline">Review {tr.hidden.length} hidden</button></>}</p>
       ) : (
         <>
           <ul className="mt-3 space-y-2">{tr.visible.slice(0, 3).map((t) => <Card compact key={t.name} t={t} onAdd={() => onAdd({ name: t.name, countryCode: t.countryCode })} onDismiss={() => tr.dismiss(t)} />)}</ul>
-          <div className="mt-3"><Why tr={tr} /></div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><Why tr={tr} />{tr.hidden.length > 0 && <button type="button" onClick={onAll} className="text-xs font-medium text-primary hover:underline">Review {tr.hidden.length} hidden</button>}</div>
         </>
       )}
     </section>
