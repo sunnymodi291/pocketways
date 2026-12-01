@@ -2,7 +2,7 @@
 
 import { signOut } from "next-auth/react";
 import { useAccount } from "@/lib/use-account";
-import { BookOpen, CalendarRange, ChevronDown, Heart, LayoutDashboard, PenLine, LogOut, Route, Settings, Vote } from "lucide-react";
+import { BookOpen, CalendarRange, ChevronDown, Heart, LayoutDashboard, PenLine, LogOut, Receipt, Route, Settings, Vote } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EditorRequestDialog } from "./editor-request";
@@ -72,6 +72,9 @@ export function UserMenu() {
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={item}>
             <Link href="/account#polls"><Vote className="size-4 text-primary" /> My polls</Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={item}>
+            <Link href="/split"><Receipt className="size-4 text-primary" /> Split costs</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={item}>
             <Link href="/multi-city"><Route className="size-4 text-primary" /> Multi-city trips</Link>

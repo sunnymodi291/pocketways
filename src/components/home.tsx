@@ -1,5 +1,6 @@
 "use client";
 
+import { useSurprise } from "@/lib/use-surprise";
 import {
   ArrowRight,
   BookOpen,
@@ -106,11 +107,7 @@ export const Hero = forwardRef<
       setBusy(false);
     }, 320);
   };
-  const surprise = () => {
-    if (!results.length) return toast("Nothing fits yet. Try a bigger budget");
-    const pool = results.slice(0, Math.min(8, results.length));
-    onOpen(pool[Math.floor(Math.random() * pool.length)].d.id);
-  };
+  const surprise = useSurprise((s) => s.show); // opens the Surprise me popup (budget, days, mood)
   // staggered entrance, like the original
   const rise = (i: number) => ({ animationDelay: `${i * 0.04}s` });
 

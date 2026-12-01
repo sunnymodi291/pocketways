@@ -14,6 +14,7 @@ import { Header } from "./header";
 import { ItineraryView } from "./itinerary-view";
 import { SavedHost } from "./saved-host";
 import { SiteFooter } from "./site-footer";
+import { OpenSuggestions, TripSocial } from "./trip-social";
 import { WeatherForecast } from "./weather-forecast";
 
 /** Public, read-only view of a shared trip, with a button that copies it into the viewer's own trips. */
@@ -48,6 +49,7 @@ export function SharedTripView({ trip: t }: { trip: SharedTripData }) {
             <h1 className="text-[clamp(1.8rem,4vw,2.6rem)] leading-tight font-semibold tracking-tight">{t.destName} in {t.days} days</h1>
             <p className="mt-1 text-sm text-muted-foreground">From {t.fromName} · {MONTHS[t.month - 1]} · {t.travelers} {t.travelers === 1 ? "traveller" : "travellers"}{t.modeName ? ` · ${t.modeName}` : ""}</p>
             {t.edited && <p className="mt-2 inline-block rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11.5px] font-medium text-primary">Personalised by whoever shared it</p>}
+            <OpenSuggestions tripId={t.id} />
           </div>
           <Button size="lg" onClick={adoptPlan}><Users /> Use this plan <ArrowRight /></Button>
         </div>
@@ -62,6 +64,8 @@ export function SharedTripView({ trip: t }: { trip: SharedTripData }) {
 
         <h2 className="mt-10 mb-3 text-xl font-semibold tracking-tight">Day-by-day plan</h2>
         <ItineraryView days={t.plan} />
+
+        <TripSocial tripId={t.id} days={t.days} />
 
         <div className="mt-8 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
           <p className="min-w-[200px] flex-1 text-sm text-muted-foreground">Costs are estimates. Open the plan in Pocketways to change stops, see live fares and add it to your calendar.</p>

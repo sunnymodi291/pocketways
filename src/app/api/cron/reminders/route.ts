@@ -1,5 +1,6 @@
 import { fail, ok } from "@/lib/http";
 import { runReminders } from "@/lib/reminder-job";
+import { sendDuePollResults } from "@/lib/poll-mail";
 import { remindAdmins } from "@/lib/staff-mail";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,8 @@ export async function GET(req: Request) {
   try {
     const result = await runReminders();
     const adminReminders = await remindAdmins().catch((e) => (console.error("admin reminder failed", e), 0)); // a failure here must not hide the traveller reminders
-    return ok({ ...result, adminReminders });
+    const pollEmails = await sendDuePollResults().catch((e) => (console.error("poll results failed", e), 0)); // polls that ended by their deadline
+    return ok({ ...result, adminReminders, pollEmails });
   } catch (e) {
     console.error("reminder job failed", e);
     return fail(500, "job failed");

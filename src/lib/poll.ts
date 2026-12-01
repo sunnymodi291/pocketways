@@ -1,5 +1,7 @@
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { z } from "zod";
+import { sendPollResults } from "./poll-mail";
 import { getDb } from "@/db";
 import { authUsers, polls, rateLimits, votes, type PollOption } from "@/db/schema";
 
@@ -254,7 +256,10 @@ export async function endPoll(id: string, userId: string) {
   const [poll] = await db.select().from(polls).where(eq(polls.id, id));
   if (!poll) throw new ApiError(404, "poll not found");
   if (poll.creator !== userId) throw new ApiError(403, "only the person who made this poll can end it");
-  if (!isClosed(poll)) await db.update(polls).set({ closes: now() }).where(eq(polls.id, id));
+  if (!isClosed(poll)) {
+    await db.update(polls).set({ closes: now() }).where(eq(polls.id, id));
+    after(() => sendPollResults(id)); // tell the creator and voters how it ended
+  }
   return pollView(id, null, userId);
 }
 
@@ -269,7 +274,7 @@ export async function updatePoll(id: string, userId: string, body: unknown) {
   const [poll] = await db.select().from(polls).where(eq(polls.id, id));
   if (!poll) throw new ApiError(404, "poll not found");
   if (poll.creator !== userId) throw new ApiError(403, "only the person who made this poll can change it");
-  const set: { title?: string; closes?: number | null } = {};
+  const set: { title?: string; closes?: number | null; notified?: number | null } = {};
   if ("title" in data) {
     const t = clean(data.title, 60);
     if (!t) throw new ApiError(400, "the poll needs a title");
@@ -281,6 +286,7 @@ export async function updatePoll(id: string, userId: string, body: unknown) {
       const d = Number(data.expiresDays);
       if (!(EXPIRY_DAYS as readonly number[]).includes(d)) throw new ApiError(400, "pick one of the listed durations");
       set.closes = now() + d * 86400;
+      set.notified = null; // a new deadline: the results are emailed again when it closes
     }
   }
   if (Object.keys(set).length) await db.update(polls).set(set).where(eq(polls.id, id));

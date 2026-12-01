@@ -19,6 +19,8 @@ export const polls = pgTable("polls", {
   creator: text("creator"),
   /** when voting closes (unix seconds). Empty: open until the poll expires after 60 days. Ending a poll sets this to now. */
   closes: integer("closes"),
+  /** when the results were emailed to the creator and voters (unix seconds). Empty: not yet. */
+  notified: integer("notified"),
 });
 
 export const votes = pgTable(
@@ -199,3 +201,41 @@ export const googleCalendars = pgTable("google_calendars", {
   calendarId: text("calendar_id").notNull(),
   created: integer("created").notNull(),
 });
+
+/** A group expense sheet for a trip: who paid what and who owes whom. `data` is owned by lib/split.ts. */
+export const splitGroups = pgTable("split_groups", {
+  id: text("id").primaryKey(), // 8 hex chars
+  owner: text("owner").notNull(),
+  title: text("title").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  created: integer("created").notNull(),
+  updated: integer("updated").notNull(),
+});
+
+/** A comment or a suggested change on a shared trip page (/t/:id). */
+export const tripComments = pgTable("trip_comments", {
+  id: serial("id").primaryKey(),
+  tripId: text("trip_id").notNull(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull().default(""),
+  body: text("body").notNull(),
+  /** "comment" or "suggestion" (a change someone wants made to the plan) */
+  kind: text("kind").$type<"comment" | "suggestion">().notNull().default("comment"),
+  /** the trip day the note is about, if any (1-based) */
+  day: integer("day"),
+  /** suggestions: the owner marks them done */
+  status: text("status").$type<"open" | "done">().notNull().default("open"),
+  created: integer("created").notNull(),
+});
+
+/** One emoji reaction per person per emoji on a shared trip page. */
+export const tripReactions = pgTable(
+  "trip_reactions",
+  {
+    tripId: text("trip_id").notNull(),
+    userId: text("user_id").notNull(),
+    emoji: text("emoji").notNull(),
+    created: integer("created").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tripId, t.userId, t.emoji] })],
+);

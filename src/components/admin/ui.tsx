@@ -95,8 +95,10 @@ export function Bars({ values, labels }: { values: number[]; labels?: string[] }
  * A row of options in one rounded track, like a switch with several positions. A filled pill glides to the chosen
  * option and stretches to its width. On a narrow screen the row scrolls sideways instead of breaking onto several lines.
  */
-export function Segmented<T extends string>({ value, onChange, options, label, className }: {
+export function Segmented<T extends string>({ value, onChange, options, label, className, fill, badgeTone = "warn" }: {
   value: T; onChange: (v: T) => void; label: string; className?: string;
+  /** spread the options evenly across the full width */ fill?: boolean;
+  /** colour of the little count beside an option that is not selected */ badgeTone?: "warn" | "primary";
   options: { value: T; label: string; badge?: number }[];
 }) {
   const { box, item, marker: pill, glide } = useGlide(options.findIndex((o) => o.value === value), options.length);
@@ -109,9 +111,9 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
         const on = o.value === value;
         return (
           <button key={o.value} ref={item(i)} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-            className={cn("relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95", on ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+            className={cn("relative z-10 inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap", "transition-[color,transform] duration-200 active:scale-95", fill ? "min-w-0 flex-1 justify-center" : "shrink-0", on ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             <span className={cn("inline-block transition-transform duration-300 ease-[var(--ease)]", on && "scale-105")}>{o.label}</span>
-            {o.badge !== undefined && o.badge > 0 && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 tabular-nums transition-colors", on ? "bg-primary-foreground/25" : "bg-warn/20 text-warn")}>{o.badge}</span>}
+            {o.badge !== undefined && o.badge > 0 && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 tabular-nums transition-colors", on ? "bg-primary-foreground/25" : badgeTone === "primary" ? "bg-primary/20 text-primary" : "bg-warn/20 text-warn")}>{o.badge}</span>}
           </button>
         );
       })}

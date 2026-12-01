@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   BellRing,
   Building2,
   ClipboardCheck,
@@ -23,6 +24,7 @@ import type { Catalog } from "@/lib/catalog-store";
 import { useAccount } from "@/lib/use-account";
 import { Logo } from "@/components/header";
 import { cn } from "@/lib/utils";
+import { ActivitySection } from "./activity-section";
 import { ChangesSection, useChanges } from "./changes-section";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
@@ -81,6 +83,12 @@ const NAV: {
         blurb:
           "Edits waiting for approval. Nothing an editor saves shows in the app until an admin approves it.",
         icon: ClipboardCheck,
+      },
+      {
+        key: "activity",
+        label: "Editor activity",
+        blurb: "Who changed what, how much was approved and how long review takes.",
+        icon: Activity,
       },
     ],
   },
@@ -372,6 +380,7 @@ export function AdminDashboard({
               />
             )}
             {key === "team" && admin && <TeamSection />}
+          {key === "activity" && admin && <ActivitySection />}
             {key === "overview" && admin && (
               <OverviewSection
                 catalog={catalog}

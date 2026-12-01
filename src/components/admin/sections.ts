@@ -1,8 +1,8 @@
-export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "changes" | "users" | "polls" | "shares" | "reminders" | "team";
+export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "changes" | "activity" | "users" | "polls" | "shares" | "reminders" | "team";
 
 /** The address of each admin section: /admin, /admin/destinations, /admin/cities ... */
 export const SLUG: Record<Key, string> = {
-  overview: "", destinations: "destinations", trending: "trending", origins: "cities", vibes: "vibes", changes: "changes",
+  overview: "", destinations: "destinations", trending: "trending", origins: "cities", vibes: "vibes", changes: "changes", activity: "activity",
   users: "users", polls: "polls", shares: "shared-links", reminders: "reminders", team: "team",
 };
 export const hrefOf = (k: Key) => (SLUG[k] ? `/admin/${SLUG[k]}` : "/admin");

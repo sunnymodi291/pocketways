@@ -137,7 +137,7 @@ export function Field({ label, children, aside }: { label?: React.ReactNode; chi
 
 /** Fully custom dropdown (no native select popup). */
 export function Dropdown({
-  value, onChange, options, label, className, triggerClassName,
+  value, onChange, options, label, className, triggerClassName, placeholder,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -145,6 +145,8 @@ export function Dropdown({
   label: string;
   className?: string;
   triggerClassName?: string;
+  /** shown while no option is chosen (value is empty) */
+  placeholder?: string;
 }) {
   // After a mouse pick, focus must not stay on the trigger (it left a stuck highlight + ring). Keyboard users keep focus.
   const byPointer = useRef(false);
@@ -155,13 +157,13 @@ export function Dropdown({
         onPointerDown={() => (byPointer.current = true)}
         onKeyDown={() => (byPointer.current = false)}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm font-medium transition-colors duration-200 hover:border-primary data-[state=open]:border-primary",
+          "group flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm font-medium transition-colors duration-200 hover:border-primary data-[state=open]:border-primary",
           triggerClassName,
         )}
       >
-        <S.Value />
+        <S.Value placeholder={placeholder} />
         <S.Icon>
-          <ChevronDown className="size-4 text-muted-foreground transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
+          <ChevronDown className="size-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
         </S.Icon>
       </S.Trigger>
       <S.Portal>

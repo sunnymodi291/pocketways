@@ -10,6 +10,8 @@ import { destOf, evaluate, originOf, type Result } from "@/lib/engine";
 import { parseShortHash, saveSession, sessionHash, shortHash, parseSavedHash, useResults, useTrip, type SavedTrip } from "@/lib/store";
 import type { CardInput } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
+import { SurpriseDialog } from "./surprise-dialog";
+import { useSurprise } from "@/lib/use-surprise";
 import { CompareDialog, CompareTray, ShareCardDialog } from "./dialogs";
 import { FiltersBody } from "./filters-panel";
 import { Header } from "./header";
@@ -71,11 +73,7 @@ export function AppShell() {
     storeActions().select(id);
   }, [storeActions]);
 
-  const surprise = useCallback(() => {
-    if (!results.length) return toast("Nothing fits yet. Try a bigger budget");
-    const pool = results.slice(0, Math.min(8, results.length));
-    select(pool[Math.floor(Math.random() * pool.length)].d.id);
-  }, [results, select]);
+  const surprise = useSurprise((s) => s.show); // opens the Surprise me popup (budget, days, mood)
 
   const goHome = useCallback(() => {
     storeActions().home();
@@ -115,7 +113,7 @@ export function AppShell() {
   // sent here from a poll link while signed out: ask them to sign in, then take them back to that poll
   useEffect(() => {
     const next = new URLSearchParams(location.search).get("next");
-    if (!next || !/^\/poll\/[a-f0-9]{8}$/.test(next)) return;
+    if (!next || !/^\/(poll|split)\/[a-f0-9]{8}$/.test(next)) return;
     useSignInPrompt.getState().ask({
       title: "Sign in to join this poll",
       description: "Polls are for signed-in friends. Sign in with Google and you'll land right back on it.",
@@ -272,6 +270,7 @@ export function AppShell() {
       <CompareDialog items={cmpItems} month={S.month} onClose={() => setCmpItems(null)} onOpenTrip={openSavedTrip} />
       <PollCreateDialog />
       <ShareCardDialog input={cardInput} onClose={() => setCardInput(null)} />
+      <SurpriseDialog onOpen={(id) => (started ? select(id) : openFromHome(id))} />
     </div>
   );
 }

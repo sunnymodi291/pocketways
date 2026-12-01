@@ -16,13 +16,16 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS catalog_items (kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, data JSONB NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (kind, id))",
   "CREATE TABLE IF NOT EXISTS google_calendars (user_id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, start_date TEXT, days INTEGER, month INTEGER, threshold INTEGER, created INTEGER NOT NULL, sent JSONB NOT NULL DEFAULT '{}')",
+  "CREATE TABLE IF NOT EXISTS split_groups (id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, data JSONB NOT NULL DEFAULT '{}', created INTEGER NOT NULL, updated INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS trip_comments (id SERIAL PRIMARY KEY, trip_id TEXT NOT NULL, user_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'comment', day INTEGER, status TEXT NOT NULL DEFAULT 'open', created INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS trip_reactions (trip_id TEXT NOT NULL, user_id TEXT NOT NULL, emoji TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (trip_id, user_id, emoji))",
   "CREATE TABLE IF NOT EXISTS staff (email TEXT PRIMARY KEY, role TEXT NOT NULL DEFAULT 'editor', added_by TEXT, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staff_requests (email TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, reminded INTEGER)",
   "CREATE TABLE IF NOT EXISTS catalog_changes (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, item_id TEXT NOT NULL, data JSONB NOT NULL, author_id TEXT NOT NULL, author_name TEXT NOT NULL DEFAULT '', author_email TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT, reviewed INTEGER, note TEXT, reminded INTEGER)",
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "staff", "staff_requests", "catalog_changes", "google_calendars"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.
@@ -30,12 +33,15 @@ const MIGRATE = [
   "ALTER TABLE polls ADD COLUMN IF NOT EXISTS creator TEXT",
   "ALTER TABLE polls ADD COLUMN IF NOT EXISTS closes INTEGER",
   "ALTER TABLE votes ADD COLUMN IF NOT EXISTS user_id TEXT",
+  "ALTER TABLE polls ADD COLUMN IF NOT EXISTS notified INTEGER",
+  "CREATE INDEX IF NOT EXISTS trip_comments_trip_idx ON trip_comments (trip_id)",
+  "CREATE INDEX IF NOT EXISTS split_groups_owner_idx ON split_groups (owner)",
   "ALTER TABLE staff_requests ADD COLUMN IF NOT EXISTS reminded INTEGER",
   "ALTER TABLE catalog_changes ADD COLUMN IF NOT EXISTS reminded INTEGER",
   "CREATE INDEX IF NOT EXISTS polls_creator_idx ON polls (creator)",
   "CREATE INDEX IF NOT EXISTS votes_user_idx ON votes (user_id)",
 ];
-const MIGRATED_COLUMNS = 5;
+const MIGRATED_COLUMNS = 6;
 
 export class DbNotConfigured extends Error {
   constructor() {
@@ -56,7 +62,7 @@ function init() {
       "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (" +
         TABLE_NAMES.map((t) => `'${t}'`).join(",") +
         "))::int AS n, " +
-        "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes')) OR (table_name = 'votes' AND column_name = 'user_id') OR (table_name IN ('staff_requests','catalog_changes') AND column_name = 'reminded')))::int AS c",
+        "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes','notified')) OR (table_name = 'votes' AND column_name = 'user_id') OR (table_name IN ('staff_requests','catalog_changes') AND column_name = 'reminded')))::int AS c",
     )) as { n: number; c: number }[];
     if (rows[0]?.n === TABLE_COUNT && rows[0]?.c === MIGRATED_COLUMNS) return;
     await client.transaction([...DDL, ...MIGRATE].map((q) => client.query(q)));

@@ -28,6 +28,7 @@ import { FareAlert } from "./fare-alert";
 import { WeatherForecast } from "./weather-forecast";
 import { DestIcon, Num, Seg, Stepper, Tag } from "./kit";
 import { WhatsAppIcon } from "./brand-icons";
+import { PackingList } from "./packing-list";
 
 function HeartBtn({ id, className, label }: { id: string; className?: string; label?: boolean }) {
   const on = useTrip((s) => s.saved.some((x) => x.id === id));
@@ -345,8 +346,9 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
         )}
 
         {tab === "plan" && (
+          <>
           <Section title={`Your ${S.days}-day plan`}>
-            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days, S.stay)} />
+            <EditableItinerary base={days} storeKey={editKey(d.id, S.from, S.days, S.stay)} stickyTop={96} />
             <TripExport days={plan} destName={d.name} month={S.month} share={{ destId: d.id, from: S.from, travelers: S.travelers, stay: S.stay }} doc={{
               title: `${d.name} trip plan`,
               subtitle: `${originOf(S.from)?.name ?? "Home"} to ${d.name} · ${S.days} days · ${MONTHS[S.month - 1]} · ${S.travelers} ${S.travelers === 1 ? "traveller" : "travellers"}`,
@@ -359,6 +361,10 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
               eat: d.eat, tips: d.tips, skip: d.skip, link: typeof location === "undefined" ? undefined : location.href,
             }} />
           </Section>
+          <Section title="What to pack">
+            <PackingList d={d} month={S.month} days={S.days} group={S.group} from={S.from} />
+          </Section>
+          </>
         )}
 
         {tab === "travel" && (
