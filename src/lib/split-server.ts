@@ -37,6 +37,7 @@ function view(row: Row, who: Who) {
     invitedAs: d.members.find((m) => m.invited === who.id && !m.user)?.id ?? null,
     /** the person who made the sheet, by first name, for "X invited you" */
     ownerName: d.members.find((m) => m.user === row.owner)?.name ?? null,
+    ownerMember: d.members.find((m) => m.user === row.owner)?.id ?? null,
     members: d.members.map((m) => ({ id: m.id, name: m.name, joined: !!m.user })),
     expenses: d.expenses,
     settlements: d.settlements,

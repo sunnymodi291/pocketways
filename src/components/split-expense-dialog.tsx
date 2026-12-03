@@ -20,6 +20,14 @@ const MODE_LABEL: Record<SplitMode, [string, string]> = {
 const field = "w-full rounded-lg border border-transparent bg-surface-2 px-3 py-2.5 text-sm outline-none transition-colors duration-200 focus:border-primary focus-visible:border-primary";
 const label = "mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
+/** Keeps only what a rupee amount can hold: digits and one dot, with at most two decimals ("1,2a3.456" -> "123.45"). */
+const money = (v: string) => {
+  const t = v.replace(/,/g, ".").replace(/[^\d.]/g, "");
+  const [whole, ...rest] = t.split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+};
+const digits = (v: string) => v.replace(/\D/g, "");
+
 /** 12345 -> "123.45" for putting an amount back into a text box. */
 const plain = (p: number) => `${Math.floor(p / 100)}.${String(p % 100).padStart(2, "0")}`;
 
@@ -67,7 +75,7 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
   const [vals, setVals] = useState<Record<string, string>>(
     Object.fromEntries((e?.split ?? []).map((s) => [s.member, e?.mode === "shares" ? String(s.value) : e?.mode === "equal" ? "" : plain(s.value)])),
   );
-  const [error, setError] = useState("");
+  const [tried, setTried] = useState(false); // set after a failed save, so the message shows and then follows the form
 
   const total = parseDecimal(amount);
   const name = (id: string) => members.find((m) => m.id === id)?.name ?? "?";
@@ -108,7 +116,7 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
       onSubmit={(ev) => {
         ev.preventDefault();
         if (built.input) onSave(built.input);
-        else setError(built.error ?? "Check the details");
+        else setTried(true);
       }}
     >
       <DialogHeader className="px-[18px] pt-[18px] pb-3 text-left">
@@ -127,7 +135,7 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
         <div className="grid gap-3 min-[480px]:grid-cols-2">
           <label className="block">
             <span className={label}>Amount (₹)</span>
-            <input value={amount} inputMode="decimal" placeholder="0.00" autoFocus onChange={(ev) => setAmount(ev.target.value)} className={cn(field, "text-base font-semibold tabular-nums")} />
+            <input value={amount} inputMode="decimal" placeholder="0.00" autoFocus onChange={(ev) => setAmount(money(ev.target.value))} className={cn(field, "text-base font-semibold tabular-nums")} />
           </label>
           <label className="block">
             <span className={label}>Date</span>
@@ -135,7 +143,7 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
           </label>
         </div>
         <div>
-          <span className={cn(label, "flex items-center gap-2")}>Category{auto && !picked && <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold tracking-normal text-primary normal-case"><Sparkles className="size-3" /> Picked from your text</span>}</span>
+          <span className={cn(label, "mb-2 flex h-6 items-center gap-2")}>Category{auto && !picked && <span className="inline-flex h-5 items-center gap-1 rounded-full bg-primary/15 px-2 text-[10px] leading-none font-semibold tracking-normal text-primary normal-case"><Sparkles className="size-3" /> Picked from your text</span>}</span>
           <div role="radiogroup" aria-label="Category" className="flex flex-wrap gap-1.5">
             {CATEGORIES.map((c) => <button key={c} type="button" role="radio" aria-checked={category === c} onClick={() => { setCategory(c); setPicked(true); setAuto(false); }} className={radio(category === c)}>{CATEGORY_LABEL[c]}</button>)}
           </div>
@@ -152,7 +160,7 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
               {members.map((m) => (
                 <label key={m.id} className="flex items-center gap-2 rounded-lg bg-surface-2/60 px-3 py-1.5">
                   <span className="min-w-0 flex-1 truncate text-sm">{m.name}</span>
-                  <input aria-label={`Amount paid by ${m.name}`} value={paid[m.id] ?? ""} inputMode="decimal" placeholder="0.00" onChange={(ev) => setPaid({ ...paid, [m.id]: ev.target.value })} className="w-28 rounded-md border border-transparent bg-surface px-2 py-1.5 text-right text-sm tabular-nums outline-none focus:border-primary" />
+                  <input aria-label={`Amount paid by ${m.name}`} value={paid[m.id] ?? ""} inputMode="decimal" placeholder="0.00" onChange={(ev) => setPaid({ ...paid, [m.id]: money(ev.target.value) })} className="w-28 rounded-md border border-transparent bg-surface px-2 py-1.5 text-right text-sm tabular-nums outline-none focus:border-primary" />
                 </label>
               ))}
               {total ? <p className="text-xs text-muted-foreground">{paidTyped === total ? "Adds up to the total" : `${inr(Math.abs(total - paidTyped))} ${paidTyped < total ? "left to assign" : "too much"}`}</p> : null}
@@ -192,7 +200,7 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
                       value={vals[m.id] ?? ""}
                       inputMode={mode === "shares" ? "numeric" : "decimal"}
                       placeholder={mode === "shares" ? "1" : mode === "percent" ? "%" : "0.00"}
-                      onChange={(ev) => setVals({ ...vals, [m.id]: ev.target.value })}
+                      onChange={(ev) => setVals({ ...vals, [m.id]: mode === "shares" ? digits(ev.target.value) : money(ev.target.value) })}
                       className="w-20 rounded-md border border-transparent bg-surface px-2 py-1.5 text-right text-sm tabular-nums outline-none focus:border-primary"
                     />
                   )}
@@ -208,8 +216,9 @@ function ExpenseForm({ members, me, expense, saving, onSave, close }: Omit<Props
           <span className={label}>Note (optional)</span>
           <input value={note} maxLength={200} onChange={(ev) => setNote(ev.target.value)} className={field} />
         </label>
-        {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       </div>
+      {/* the message sits with the buttons, which are always on screen, not at the end of a long scrolling form */}
+      {tried && built.error && <p role="alert" className="mx-3.5 mb-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm font-medium text-bad">{built.error}</p>}
       <DialogFooter className="flex-row flex-wrap gap-2 border-t border-line px-3.5 pt-3 pb-3.5 sm:justify-start">
         <Button type="submit" disabled={saving}>{saving && <Loader2 className="tw-spin" />} {e ? "Save changes" : "Add expense"}</Button>
         <Button type="button" variant="outline" disabled={saving} onClick={close}>Cancel</Button>

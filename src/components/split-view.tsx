@@ -7,14 +7,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { waUrl } from "@/lib/links";
 import { CATEGORIES, MAX_MEMBERS, balances, inr, owedBy, settlePlan, settleText, summarize, type Category, type Expense } from "@/lib/split";
-import { SplitApiError, splitApi, splitMessage, splitOp, todayIso, type GroupData } from "@/lib/split-client";
+import { SplitApiError, splitApi, splitMessage, splitOp, todayIso, type GroupData, type MyGroup } from "@/lib/split-client";
 import { useAccount } from "@/lib/use-account";
 import { copyText, useCopied } from "@/lib/use-copied";
 import { cn } from "@/lib/utils";
@@ -133,16 +133,28 @@ export function SplitView({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const del = useMutation({
     mutationFn: () => splitApi<{ deleted: boolean }>(`/${id}`, undefined, "DELETE"),
-    onSuccess: () => {
-      qc.removeQueries({ queryKey: key });
-      qc.invalidateQueries({ queryKey: ["my-splits"] });
+    onMutate: () => {
+      // leave the sheet at once; the list is read again when the server answers
+      qc.setQueryData<MyGroup[]>(["my-splits"], (l) => l?.filter((x) => x.id !== id));
       toast("Sheet deleted");
       router.push("/split");
     },
+    onSuccess: () => qc.removeQueries({ queryKey: key }),
     onError: (e) => { toast(splitMessage(e)); setConfirmDelete(false); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["my-splits"] }),
   });
 
   const g = query.data;
+  // Opening an invite link joins straight away when there is nothing to choose: the person was added by name,
+  // or every name on the sheet is already taken. Otherwise they pick who they are below.
+  const autoJoin = useRef(false);
+  useEffect(() => {
+    if (!g || g.me || autoJoin.current) return;
+    if (g.invitedAs || g.members.every((m) => m.joined)) {
+      autoJoin.current = true;
+      op.mutate({ body: { op: "joinSelf" }, ok: "You joined this sheet" });
+    }
+  });
   useEffect(() => { if (confirm) { const t = setTimeout(() => setConfirm(null), 4000); return () => clearTimeout(t); } }, [confirm]);
 
   const view = useMemo(() => {
@@ -188,11 +200,11 @@ export function SplitView({ id }: { id: string }) {
           <div className="min-w-0">
             <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{mine ? (net > 0 ? "You are owed" : net < 0 ? "You owe" : "Your balance") : "Total spent"}</span>
             <b className={cn("mt-1 block text-[clamp(2.2rem,9vw,3.4rem)] leading-none font-bold tracking-tight tabular-nums", tone === "good" && "text-good", tone === "bad" && "text-bad")}>
-              {mine ? (net === 0 ? "All square" : inr(Math.abs(net))) : inr(v.sum.total)}
+              {mine ? inr(Math.abs(net)) : inr(v.sum.total)}
             </b>
             <p className="mt-2 text-sm text-muted-foreground">
               {!mine ? "Join the sheet to see what you owe or are owed."
-                : net === 0 ? (g.expenses.length ? "Nothing to settle. Nice." : "Add the first expense to get started.")
+                : net === 0 ? (g.expenses.length ? "You don't owe anything and nobody owes you." : "Add the first expense to get started.")
                 : lines.map((t) => (t.from === g.me ? `You pay ${v.name(t.to)} ${inr(t.amount)}` : `${v.name(t.from)} pays you ${inr(t.amount)}`)).join(" · ")}
             </p>
           </div>
@@ -287,7 +299,7 @@ export function SplitView({ id }: { id: string }) {
                           type="button"
                           aria-label={confirm === e.id ? `Confirm delete ${e.title}` : `Delete ${e.title}`}
                           onBlur={() => setConfirm(null)}
-                          onClick={() => (confirm === e.id ? (setConfirm(null), run({ op: "deleteExpense", id: e.id }, "Expense deleted")) : setConfirm(e.id))}
+                          onClick={() => (confirm === e.id ? (setConfirm(null), qc.setQueryData<GroupData>(key, (old) => (old ? { ...old, expenses: old.expenses.filter((x) => x.id !== e.id) } : old)), run({ op: "deleteExpense", id: e.id }, "Expense deleted")) : setConfirm(e.id))}
                           className={cn("grid w-10 shrink-0 place-items-center rounded-r-2xl border-l border-line text-muted-foreground transition-colors hover:text-bad", confirm === e.id ? "bg-bad/10 text-bad" : "md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100")}
                         >{confirm === e.id ? <Check className="size-4" /> : <Trash2 className="size-4" />}</button>
                       </li>
@@ -448,7 +460,7 @@ export function SplitView({ id }: { id: string }) {
                 ) : (
                   <>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{m.name}{m.id === g.me && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">You</span>}</span>
+                      <span className="block truncate text-sm font-medium">{m.name}{m.id === g.me && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">You</span>}{m.id === g.ownerMember && <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">Owner</span>}</span>
                       <span className={cn("mt-0.5 inline-flex items-center gap-1 text-[11px]", m.joined ? "text-good" : "text-muted-foreground")}>{m.joined ? <><Check className="size-3" /> Joined</> : "Added by name · not on the app"}</span>
                     </span>
                     <Button variant="ghost" size="icon-sm" aria-label={`Rename ${m.name}`} onClick={() => setRenaming({ id: m.id, name: m.name })}><Pencil /></Button>

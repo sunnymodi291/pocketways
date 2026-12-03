@@ -21,6 +21,8 @@ export interface GroupData extends GroupBody {
   invitedAs: string | null;
   /** the creator's name on the sheet */
   ownerName: string | null;
+  /** the member that is the creator, for the "Owner" tag */
+  ownerMember: string | null;
 }
 export type { MyGroup, MyPerson };
 

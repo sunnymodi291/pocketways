@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSignInPrompt } from "@/lib/sign-in-prompt";
+import { useAccount } from "@/lib/use-account";
 import { destOf, evaluate, originOf, type Result } from "@/lib/engine";
 import { parseShortHash, saveSession, sessionHash, shortHash, parseSavedHash, useResults, useTrip, type SavedTrip } from "@/lib/store";
 import type { CardInput } from "@/lib/share-card";
@@ -111,16 +112,31 @@ export function AppShell() {
     return () => { late.forEach(clearTimeout); window.removeEventListener("hashchange", route); };
   }, [route]);
   // sent here from a poll link while signed out: ask them to sign in, then take them back to that poll
+  // The link is remembered in this tab, so signing in (even a round trip through Google) always ends on it.
+  const { isLoaded, isSignedIn } = useAccount();
   useEffect(() => {
-    const next = new URLSearchParams(location.search).get("next");
-    if (!next || !/^\/(poll|split)\/[a-f0-9]{8}$/.test(next)) return;
+    if (!isLoaded) return;
+    const OK = /^\/(poll|split)\/[a-f0-9]{8}$/;
+    let next = new URLSearchParams(location.search).get("next");
+    try {
+      if (next && OK.test(next)) sessionStorage.setItem("tw-next", next);
+      else next = sessionStorage.getItem("tw-next");
+    } catch { /* storage blocked: only the address is used */ }
+    if (!next || !OK.test(next)) return;
+    if (isSignedIn) {
+      try { sessionStorage.removeItem("tw-next"); } catch { /* ignore */ }
+      router.replace(next);
+      return;
+    }
+    if (!new URLSearchParams(location.search).get("next")) return; // not arriving from a link: no popup
+    const split = next.startsWith("/split");
     useSignInPrompt.getState().ask({
-      title: "Sign in to join this poll",
-      description: "Polls are for signed-in friends. Sign in with Google and you'll land right back on it.",
+      title: split ? "Sign in to join this split sheet" : "Sign in to join this poll",
+      description: split ? "Split sheets are for signed-in friends. Sign in with Google and you'll land right on the sheet." : "Polls are for signed-in friends. Sign in with Google and you'll land right back on it.",
       next,
     });
     history.replaceState(null, "", location.pathname + location.hash);
-  }, []);
+  }, [isLoaded, isSignedIn, router]);
   useEffect(() => {
     if (started) {
       const h = shortHash(selectedId);

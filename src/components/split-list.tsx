@@ -92,12 +92,11 @@ export function SplitList() {
     mutationFn: (id: string) => splitApi<{ deleted: boolean }>(`/${id}`, undefined, "DELETE"),
     onSuccess: (_, id) => {
       qc.removeQueries({ queryKey: ["split", id] });
-      qc.invalidateQueries({ queryKey: ["my-splits"] });
       qc.invalidateQueries({ queryKey: ["split-people"] });
-      setDeleting(null);
-      toast("Sheet deleted");
     },
-    onError: (e) => { toast(splitMessage(e)); setDeleting(null); },
+    // the card is already gone from the list; if the server refuses, the list is read again and it comes back
+    onError: (e) => { toast(splitMessage(e)); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["my-splits"] }),
   });
 
   const stats = useMemo(() => {
@@ -254,7 +253,14 @@ export function SplitList() {
         title={`Delete ${deleting?.title ?? "this sheet"}?`}
         text={deleting && deleting.people > 1 ? `It disappears for all ${deleting.people} people on it, with every expense and payment. This can't be undone.` : "Every expense and payment on it is removed. This can't be undone."}
         confirmLabel="Delete sheet"
-        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const id = deleting.id;
+          qc.setQueryData<MyGroup[]>(["my-splits"], (l) => l?.filter((x) => x.id !== id));
+          setDeleting(null);
+          toast("Sheet deleted");
+          remove.mutate(id);
+        }}
         onCancel={() => setDeleting(null)}
       />
 
