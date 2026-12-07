@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lightbulb, MessageSquare, RotateCcw, Trash2 } from "lucide-react";
+import { Backpack, Check, Flame, Heart, Lightbulb, MessageSquare, RotateCcw, Smile, ThumbsUp, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,15 @@ import { useGate } from "@/lib/use-gate";
 import { EMOJIS, MAX_BODY_CHARS, groupByDay, relativeTime, type Kind, type SocialComment, type SocialData } from "@/lib/trip-social-shared";
 import { cn } from "@/lib/utils";
 import { Dropdown } from "./kit";
+
+/** Reactions are stored as these keys; the page shows an icon for each, never the emoji. */
+const REACTION: Record<(typeof EMOJIS)[number], { Icon: LucideIcon; name: string }> = {
+  "👍": { Icon: ThumbsUp, name: "Like" },
+  "❤️": { Icon: Heart, name: "Love" },
+  "😍": { Icon: Smile, name: "Smile" },
+  "🔥": { Icon: Flame, name: "Fire" },
+  "🎒": { Icon: Backpack, name: "Pack your bags" },
+};
 
 const WHY = { title: "Sign in to join in", description: "React, comment or suggest a change on this trip. Reading it never needs an account." };
 const key = (id: string) => ["trip-social", id];
@@ -108,12 +117,12 @@ export function TripSocial({ tripId, days }: { tripId: string; days: number }) {
               key={e}
               type="button"
               aria-pressed={mine}
-              aria-label={`${e} ${data?.reactions[e] ?? 0}`}
+              aria-label={`${REACTION[e].name} ${data?.reactions[e] ?? 0}`}
               onClick={() => gate(WHY, () => react.mutate(e))}
               className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 mine ? "border-primary bg-primary/15 text-primary" : "border-line bg-surface text-muted-foreground hover:border-primary/50")}
             >
-              <span aria-hidden>{e}</span>
+              {(() => { const I = REACTION[e].Icon; return <I aria-hidden className={cn("size-4", mine && "fill-current")} />; })()}
               <span className="min-w-3 text-[13px] font-medium tabular-nums">{data?.reactions[e] ?? 0}</span>
             </button>
           );

@@ -6,10 +6,10 @@ import { reminders } from "@/db/schema";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { IATA, destOf, originOf } from "@/lib/engine";
 import { fail, ok } from "@/lib/http";
+import { featureOff, limit } from "@/lib/settings";
 import { todayIST, diffDays } from "@/lib/reminder-dates";
 
 export const dynamic = "force-dynamic";
-const MAX = 20;
 const id = z.string().regex(/^[a-z0-9-]{1,32}$/);
 const body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("trip"), destId: id, from: id, startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), days: z.number().int().min(1).max(15) }),
@@ -34,6 +34,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const uid = await userId();
   if (!uid) return fail(401, "sign in required");
+  const off = await featureOff("reminders");
+  if (off) return fail(off.status, off.error);
   let parsed;
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }
   if (!parsed.success) return fail(400, "bad data");
@@ -61,7 +63,8 @@ export async function POST(req: Request) {
       return ok({ id: existing.id, updated: true });
     }
     const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(reminders).where(eq(reminders.userId, uid));
-    if (Number(n) >= MAX) return fail(429, `you can keep up to ${MAX} reminders. Delete some first`);
+    const max = await limit("remindersPerUser");
+    if (Number(n) >= max) return fail(429, `you can keep up to ${max} reminders. Delete some first`);
     const rid = randomId();
     await db.insert(reminders).values(
       b.kind === "trip"

@@ -1,4 +1,6 @@
 import { LEGAL } from "./legal-config";
+import { emailsLeft, recordEmail } from "./email-stats";
+import { emailOn, type EmailKind } from "./settings";
 
 export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, "");
 
@@ -7,9 +9,15 @@ export interface Mail { to: string; subject: string; text: string; html: string 
 /**
  * Sends one email through Brevo's transactional API (https://developers.brevo.com).
  * Needs BREVO_API_KEY and a sender address verified in Brevo (BREVO_SENDER_EMAIL, optional BREVO_SENDER_NAME).
- * Returns false (and logs) when email is not configured or the send fails.
+ * Returns false (and logs) when email is not configured, the admin switched this kind of email off, or the send fails.
+ * Every email says what kind it is, so the admin's switches (Settings page) can turn each kind on or off.
+ * "test" is the admin's own test message and ignores the switches.
  */
-export async function sendEmail(m: Mail): Promise<boolean> {
+export async function sendEmail(m: Mail, kind: EmailKind | "test"): Promise<boolean> {
+  if (kind !== "test") {
+    if (!(await emailOn(kind))) return false;
+    if ((await emailsLeft()) <= 0) { console.warn("email not sent: the daily email limit is reached"); return false; }
+  }
   const key = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
   if (!key || !senderEmail) { console.warn("email not configured: set BREVO_API_KEY and BREVO_SENDER_EMAIL"); return false; }
@@ -26,6 +34,7 @@ export async function sendEmail(m: Mail): Promise<boolean> {
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
   if (!r?.ok) console.error("email failed", r?.status, await r?.text().catch(() => ""));
+  await recordEmail(kind, !!r?.ok);
   return !!r?.ok;
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

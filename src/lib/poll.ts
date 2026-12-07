@@ -2,12 +2,12 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { sendPollResults } from "./poll-mail";
+import { limit } from "./settings";
 import { getDb } from "@/db";
 import { authUsers, polls, rateLimits, votes, type PollOption } from "@/db/schema";
 
 export const MAX_OPTIONS = 8;
-export const MAX_VOTERS = 200;
-export const POLLS_PER_HOUR = 30;
+// the limits on voters and polls per hour are admin settings now (lib/settings-defs.ts: limit.pollVoters, limit.pollsPerHour)
 const TTL = 60 * 24 * 3600; // polls are removed after 60 days
 /** How long a creator can leave voting open. Anything else means no time limit. */
 export const EXPIRY_DAYS = [1, 3, 7, 14, 30] as const;
@@ -62,7 +62,7 @@ export async function createPoll(body: unknown, ip: string, userId: string | nul
     .values({ key: bucket, count: 1 })
     .onConflictDoUpdate({ target: rateLimits.key, set: { count: sql`${rateLimits.count} + 1` } })
     .returning({ count: rateLimits.count });
-  if ((lim?.count ?? 0) > POLLS_PER_HOUR) throw new ApiError(429, "too many polls from this address, try again later");
+  if ((lim?.count ?? 0) > (await limit("pollsPerHour"))) throw new ApiError(429, "too many polls from this address, try again later");
 
   // A random 8-hex id almost never collides; the insert itself tells us if it did, so no lookup first.
   const title = clean(data.title, 60) || "Where should we go?";
@@ -171,7 +171,7 @@ export async function castVote(id: string, body: unknown, viewer: Viewer | Promi
   let picks = [...new Set((Array.isArray(data.picks) ? data.picks : []).map(String))].filter((k) => valid.has(k));
   if (!poll.multiple) picks = picks.slice(0, 1); // single-choice poll: one pick per voter
   const prev = rows.find((r) => r.voter === voter);
-  if (!prev && rows.length >= MAX_VOTERS) throw new ApiError(429, "this poll has reached its voter limit");
+  if (!prev && rows.length >= (await limit("pollVoters"))) throw new ApiError(429, "this poll has reached its voter limit");
   const user = who;
 
   if (!picks.length) {

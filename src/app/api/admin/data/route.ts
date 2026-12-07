@@ -1,13 +1,14 @@
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { DbNotConfigured, getDb } from "@/db";
-import { authUsers, catalogItems, destinations, polls, reminders, sharedTrips, userData, votes } from "@/db/schema";
+import { authUsers, catalogItems, destinations, polls, reminders, sharedTrips, splitGroups, userData, votes } from "@/db/schema";
 import { adminId } from "@/lib/admin";
 import { fail, ok } from "@/lib/http";
+import { SPLIT_ID, balances, owedBy, parseData, settlePlan, summarize } from "@/lib/split";
 
 export const dynamic = "force-dynamic";
 const LIMIT = 500;
 const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
-const SECTIONS = ["overview", "users", "polls", "shares", "reminders"] as const;
+const SECTIONS = ["overview", "users", "polls", "shares", "reminders", "splits"] as const;
 type Section = (typeof SECTIONS)[number];
 const sectionOf = (req: Request): Section | null => {
   const s = new URL(req.url).searchParams.get("section") ?? "overview";
@@ -26,8 +27,8 @@ export async function GET(req: Request) {
   try {
     const db = await getDb();
     if (section === "overview") {
-      const [users, pollsN, votesN, shares, rem, dests, cat, saved] = await Promise.all([
-        count(db, authUsers), count(db, polls), count(db, votes), count(db, sharedTrips), count(db, reminders), count(db, destinations), count(db, catalogItems), count(db, userData),
+      const [users, pollsN, votesN, shares, rem, dests, cat, saved, splitsN] = await Promise.all([
+        count(db, authUsers), count(db, polls), count(db, votes), count(db, sharedTrips), count(db, reminders), count(db, destinations), count(db, catalogItems), count(db, userData), count(db, splitGroups),
       ]);
       // latest things people did, and sign-ups per week for the last 8 weeks
       const [lastUsers, lastShares, lastPolls, lastReminders, joined] = await Promise.all([
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
         ...lastPolls.map((x) => ({ type: "poll", text: `Poll created: ${x.title}`, at: x.at * 1000 })),
         ...lastReminders.map((x) => ({ type: "reminder", text: `${x.kind === "fare" ? "Fare alert" : "Trip reminder"} set for ${x.destId}`, at: x.at * 1000 })),
       ].sort((a, b) => b.at - a.at).slice(0, 8);
-      return ok({ counts: { users, polls: pollsN, votes: votesN, shares, reminders: rem, destinations: dests, catalogItems: cat, syncedAccounts: saved }, signups, activity });
+      return ok({ counts: { users, polls: pollsN, votes: votesN, shares, reminders: rem, splits: splitsN, destinations: dests, catalogItems: cat, syncedAccounts: saved }, signups, activity });
     }
     if (section === "users") {
       const rows = await db.select({ id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(LIMIT);
@@ -62,6 +63,65 @@ export async function GET(req: Request) {
     if (section === "shares") {
       const rows = await db.select({ id: sharedTrips.id, destId: sharedTrips.destId, fromId: sharedTrips.fromId, days: sharedTrips.days, created: sharedTrips.created, email: authUsers.email }).from(sharedTrips).leftJoin(authUsers, eq(authUsers.id, sharedTrips.userId)).orderBy(desc(sharedTrips.created)).limit(LIMIT);
       return ok({ rows });
+    }
+    if (section === "splits") {
+      const one = new URL(req.url).searchParams.get("id");
+      const cols = { id: splitGroups.id, title: splitGroups.title, created: splitGroups.created, updated: splitGroups.updated, data: splitGroups.data, email: authUsers.email, owner: authUsers.name, ownerId: splitGroups.owner };
+      const q = db.select(cols).from(splitGroups).leftJoin(authUsers, eq(authUsers.id, splitGroups.owner));
+      if (one) {
+        // everything about one sheet: people, every expense and payment, who owes whom
+        if (!SPLIT_ID.test(one)) return fail(400, "bad request");
+        const [r] = await q.where(eq(splitGroups.id, one)).limit(1);
+        if (!r) return fail(404, "not found");
+        const d = parseData(r.data);
+        const name = new Map(d.members.map((m) => [m.id, m.name]));
+        const who = (id: string) => name.get(id) ?? "Removed person";
+        const bal = balances(d);
+        const sum = summarize(d, null);
+        const accountIds = [...new Set(d.members.flatMap((m) => [m.user, m.invited]).filter((x): x is string => !!x))];
+        const accounts = accountIds.length ? await db.select({ id: authUsers.id, email: authUsers.email }).from(authUsers).where(inArray(authUsers.id, accountIds)) : [];
+        const emailOf = new Map(accounts.map((a) => [a.id, a.email]));
+        return ok({
+          id: r.id, title: r.title, created: r.created, updated: r.updated, rev: d.rev, owner: r.email || r.owner || "Deleted user",
+          total: sum.total / 100,
+          byCategory: sum.byCategory.map((c) => ({ category: c.category, amount: c.amount / 100 })),
+          members: d.members.map((m) => {
+            const b = bal.find((x) => x.id === m.id);
+            return {
+              name: m.name, joined: !!m.user, owner: !!m.user && m.user === r.ownerId,
+              email: (m.user && emailOf.get(m.user)) || null,
+              invited: !m.user && m.invited ? emailOf.get(m.invited) || "an account" : null, // invited by name, has not opened the link yet
+              paid: (b?.paid ?? 0) / 100, owed: (b?.owed ?? 0) / 100, net: (b?.net ?? 0) / 100,
+            };
+          }),
+          expenses: [...d.expenses].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created)).map((e) => {
+            const owes = owedBy(e);
+            return {
+              id: e.id, title: e.title, date: e.date, category: e.category, amount: e.amount / 100, mode: e.mode, by: e.by, note: e.note, created: e.created,
+              paidBy: e.paidBy.map((p) => ({ name: who(p.member), amount: p.amount / 100 })),
+              // value is what was typed for this person: rupees (exact), a percentage, or a share count; none for an equal split
+              split: e.split.map((s) => ({ name: who(s.member), value: e.mode === "exact" ? s.value / 100 : e.mode === "percent" ? s.value / 100 : e.mode === "shares" ? s.value : null, owes: (owes[s.member] ?? 0) / 100 })),
+            };
+          }),
+          settlements: [...d.settlements].sort((a, b) => (a.date < b.date ? 1 : -1)).map((s) => ({ id: s.id, date: s.date, from: who(s.from), to: who(s.to), amount: s.amount / 100, by: s.by, created: s.created })),
+          toSettle: settlePlan(bal).map((t) => ({ from: who(t.from), to: who(t.to), amount: t.amount / 100 })),
+        });
+      }
+      const rows = await q.orderBy(desc(splitGroups.updated)).limit(LIMIT);
+      return ok({
+        rows: rows.map((r) => {
+          const d = parseData(r.data);
+          const s = summarize(d, null);
+          const owing = balances(d).reduce((t, b) => t + Math.max(0, b.net), 0);
+          const last = d.expenses.reduce((m, e) => (e.date > m ? e.date : m), "");
+          return {
+            id: r.id, title: r.title, created: r.created, updated: r.updated, email: r.email || r.owner,
+            members: d.members.length, joined: d.members.filter((m) => m.user).length,
+            expenses: d.expenses.length, settlements: d.settlements.length,
+            total: s.total / 100, topCategory: s.byCategory[0]?.category ?? "", lastExpense: last, unsettled: owing / 100,
+          };
+        }),
+      });
     }
     const rows = await db.select({ id: reminders.id, kind: reminders.kind, destId: reminders.destId, fromId: reminders.fromId, startDate: reminders.startDate, days: reminders.days, month: reminders.month, threshold: reminders.threshold, created: reminders.created, email: authUsers.email }).from(reminders).leftJoin(authUsers, eq(authUsers.id, reminders.userId)).orderBy(desc(reminders.created)).limit(LIMIT);
     return ok({ rows });
@@ -88,6 +148,8 @@ export async function DELETE(req: Request) {
     } else if (section === "polls") {
       await db.delete(votes).where(eq(votes.pollId, id));
       await db.delete(polls).where(eq(polls.id, id));
+    } else if (section === "splits") {
+      await db.delete(splitGroups).where(eq(splitGroups.id, id));
     } else if (section === "shares") {
       await db.delete(sharedTrips).where(eq(sharedTrips.id, id));
     } else {

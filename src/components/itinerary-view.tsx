@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUpRight, Cookie, Drumstick, Leaf, MapPin, Utensils } from "lucide-react";
+import { ArrowUpRight, Cookie, Drumstick, Leaf, Lightbulb, MapPin, Utensils } from "lucide-react";
 import { useState } from "react";
+import { MealLine, NonVegIcon, VegIcon } from "./diet-mark";
 import { dishType, fmt, type DayPlan } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 import type { Destination } from "@/lib/types";
@@ -18,7 +19,7 @@ export function ItineraryView({ days }: { days: DayPlan[] }) {
         {(["all", "veg", "nonveg"] as const).map((k) => (
           <button key={k} type="button" aria-pressed={diet === k} onClick={() => setDiet(k)}
             className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors", diet === k ? "border-primary bg-primary text-primary-foreground" : "border-line hover:border-primary/60")}>
-            {k === "all" ? "Show both" : k === "veg" ? "🟢 Veg" : "🔴 Non-veg"}
+            {k === "all" ? "Show both" : <span className="inline-flex items-center gap-1">{k === "veg" ? <VegIcon className={cn(diet === k && "text-current")} /> : <NonVegIcon className={cn(diet === k && "text-current")} />} {k === "veg" ? "Veg" : "Non-veg"}</span>}
           </button>
         ))}
       </div>
@@ -33,11 +34,11 @@ export function ItineraryView({ days }: { days: DayPlan[] }) {
               {x.slots.map((s, n) => (
                 <li key={n} className="relative">
                   <i className={cn("absolute -left-[22px] top-1.5 size-2.5 rounded-full border-2 border-surface", s.kind === "meal" ? "bg-warn" : s.kind === "travel" ? "bg-blue" : s.kind === "stay" ? "bg-good" : "bg-primary")} />
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{s.time}{s.kind === "meal" ? " 🍽" : ""}</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><span className="inline-flex items-center gap-1">{s.time}{s.kind === "meal" && <Utensils aria-hidden className="size-3" />}</span></div>
                   {s.meal ? (
                     <div className="mt-0.5 space-y-0.5">
-                      {diet !== "nonveg" && <div>🟢 {s.meal.veg}</div>}
-                      {diet !== "veg" && <div>🔴 {s.meal.nonveg}</div>}
+                      {diet !== "nonveg" && <MealLine veg>{s.meal.veg}</MealLine>}
+                      {diet !== "veg" && <MealLine veg={false}>{s.meal.nonveg}</MealLine>}
                     </div>
                   ) : (
                     <div className="mt-0.5">{s.text}</div>
@@ -45,7 +46,7 @@ export function ItineraryView({ days }: { days: DayPlan[] }) {
                 </li>
               ))}
             </ol>
-            {x.tip && <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted-foreground">💡 {x.tip}</p>}
+            {x.tip && <p className="mt-3 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted-foreground"><Lightbulb aria-hidden className="mt-px size-3.5 shrink-0 text-warn" /><span>{x.tip}</span></p>}
           </div>
         ))}
       </div>

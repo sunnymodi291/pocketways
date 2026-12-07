@@ -61,11 +61,11 @@ export async function runReminders(): Promise<JobResult> {
         const mine = (edits as Record<string, DayPlan[]> | null)?.[`${d.id}|${o.id}|${r.days}`];
         const edited = mine?.length === r.days;
         const mail = tripEmail({ ...base, start, end, days: r.days, ev, plan: edited ? mine! : itinerary(st, ev), edited, forecast: days });
-        if (await sendEmail({ to: email, ...mail })) await mark("dayBefore");
+        if (await sendEmail({ to: email, ...mail }, "tripReminder")) await mark("dayBefore");
       }
 
       if (until >= 0 && until <= 3 && !sent.weather && days.some(isBad)) {
-        if (await sendEmail({ to: email, ...weatherEmail({ ...base, start, end, days: r.days, forecast: days }) })) await mark("weather");
+        if (await sendEmail({ to: email, ...weatherEmail({ ...base, start, end, days: r.days, forecast: days }) }, "weatherAlert")) await mark("weather");
       }
     }
 
@@ -82,7 +82,7 @@ export async function runReminders(): Promise<JobResult> {
       const recently = sent.fare && diffDays(today, sent.fare) < 7;
       if (f.data.found && typeof price === "number" && price < r.threshold && !recently) {
         const mail = fareEmail({ ...base, month: r.month, year, price, threshold: r.threshold, stops: Number(f.data.transfers ?? 0), from, to, today, link: typeof f.data.link === "string" ? f.data.link : undefined });
-        if (await sendEmail({ to: email, ...mail })) await mark("fare");
+        if (await sendEmail({ to: email, ...mail }, "fareAlert")) await mark("fare");
       }
     }
   }

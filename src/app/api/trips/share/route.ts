@@ -6,10 +6,9 @@ import { rateLimits, sharedTrips } from "@/db/schema";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { destOf, originOf } from "@/lib/engine";
 import { fail, ok } from "@/lib/http";
+import { featureOff, limit } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
-const SHARES_PER_HOUR = 20;
-const MAX_SHARES = 100;
 const ID = /^[a-f0-9]{8}$/;
 
 const slot = z.object({
@@ -48,6 +47,8 @@ const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "databa
 export async function POST(req: Request) {
   const userId = (await auth())?.user?.id;
   if (!userId) return fail(401, "sign in required");
+  const off = await featureOff("share");
+  if (off) return fail(off.status, off.error);
   let parsed;
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }
   if (!parsed.success) return fail(400, "bad data");
@@ -68,9 +69,9 @@ export async function POST(req: Request) {
 
     const bucket = `share:${userId}:${new Date().toISOString().slice(0, 13)}`;
     const [row] = await db.select().from(rateLimits).where(eq(rateLimits.key, bucket));
-    if ((row?.count ?? 0) >= SHARES_PER_HOUR) return fail(429, "too many links this hour, try again later");
+    if ((row?.count ?? 0) >= (await limit("sharesPerHour"))) return fail(429, "too many links this hour, try again later");
     const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(sharedTrips).where(eq(sharedTrips.userId, userId));
-    if (Number(n) >= MAX_SHARES) return fail(429, "you have reached the limit of shared links. Delete some first");
+    if (Number(n) >= (await limit("sharesPerUser"))) return fail(429, "you have reached the limit of shared links. Delete some first");
     await db.insert(rateLimits).values({ key: bucket, count: 1 }).onConflictDoUpdate({ target: rateLimits.key, set: { count: sql`${rateLimits.count} + 1` } });
 
     let id = randomId();

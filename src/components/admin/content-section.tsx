@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Building2, MapPin, Plus, Search, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, MapPin, Plus, Search, Sparkles, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -151,7 +151,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
                     {kind === "destination" && (
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
                         <Badge tone={x.intl ? "primary" : "muted"}>{x.intl ? "Abroad" : "India"}</Badge>
-                        <span className="tabular-nums">★ {Number(x.rating ?? 0).toFixed(1)}</span>
+                        <span className="inline-flex items-center gap-1 tabular-nums"><Star aria-hidden className="size-3.5 fill-current text-warn" /> {Number(x.rating ?? 0).toFixed(1)}</span>
                         <span className="tabular-nums">₹{perDay(x).toLocaleString("en-IN")} a day</span>
                         <MonthStrip best={x.best} avoid={x.avoid} />
                       </span>

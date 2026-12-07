@@ -1,9 +1,10 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import NextAuth, { type DefaultSession } from "next-auth";
 import Google from "next-auth/providers/google";
 import { getDb } from "@/db";
 import { isAdminEmail } from "@/lib/admin-emails";
+import { getSettings } from "@/lib/settings";
 import { roleOfEmail } from "@/lib/staff-roles";
 import { authAccounts, authSessions, authUsers, authVerificationTokens } from "@/db/schema";
 
@@ -31,6 +32,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
     session: { strategy: "database" },
     trustHost: true,
     callbacks: {
+      // The sign-up lock (admin Settings). Only a brand-new person is turned away: anyone with an account, and every admin and editor, still gets in.
+      async signIn({ user }) {
+        const email = user.email?.toLowerCase();
+        if (!email || (await getSettings())["signups.open"]) return true;
+        if (isAdminEmail(email) || (await roleOfEmail(email))) return true;
+        const [existing] = await db.select({ id: authUsers.id }).from(authUsers).where(eq(sql`lower(${authUsers.email})`, email)).limit(1);
+        return existing ? true : "/?signups=closed";
+      },
       async session({ session, user }) {
         session.user.id = user.id;
         if (isAdminEmail(user.email)) session.user.isAdmin = true; // a yes for this person only, never the list of admins

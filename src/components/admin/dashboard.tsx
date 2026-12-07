@@ -6,6 +6,7 @@ import {
   Building2,
   ClipboardCheck,
   ExternalLink,
+  Home,
   LayoutDashboard,
   Link2,
   MapPin,
@@ -14,6 +15,8 @@ import {
   Sparkles,
   TrendingUp,
   Users,
+  Receipt,
+  Settings,
   Vote,
 } from "lucide-react";
 import Link from "next/link";
@@ -31,6 +34,7 @@ import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
 import { OverviewSection, type Overview } from "./overview";
 import { canOpen, hrefOf, keyOfHash, keyOfPath, type Key } from "./sections";
+import { SettingsSection } from "./settings-section";
 import { TeamSection } from "./team-section";
 import { TrendingSection, useTrending, type Prefill } from "./trending";
 
@@ -120,11 +124,28 @@ const NAV: {
         icon: BellRing,
       },
       {
+        key: "splits",
+        label: "Splits",
+        blurb: "Group expense sheets people made to split trip costs.",
+        icon: Receipt,
+      },
+      {
         key: "team",
         label: "Editors",
         blurb:
           "People you let help with destinations, cities and vibes. Their changes need your approval.",
         icon: ShieldCheck,
+      },
+    ],
+  },
+  {
+    group: "Site",
+    items: [
+      {
+        key: "settings",
+        label: "Settings",
+        blurb: "Turn emails and features on or off.",
+        icon: Settings,
       },
     ],
   },
@@ -229,7 +250,9 @@ export function AdminDashboard({
           ? c?.shares
           : k === "reminders"
             ? c?.reminders
-            : undefined;
+            : k === "splits"
+              ? c?.splits
+              : undefined;
   };
 
   const nav = (
@@ -329,6 +352,13 @@ export function AdminDashboard({
             >
               View the site <ExternalLink className="size-3.5" />
             </Link>
+            <Link
+              href="/"
+              aria-label="Back to the site"
+              className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 hover:text-primary sm:hidden"
+            >
+              <Home className="size-5" />
+            </Link>
             {user && (
               <span className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-surface-2 text-xs font-bold text-primary">
@@ -380,6 +410,7 @@ export function AdminDashboard({
               />
             )}
             {key === "team" && admin && <TeamSection />}
+            {key === "settings" && admin && <SettingsSection />}
           {key === "activity" && admin && <ActivitySection />}
             {key === "overview" && admin && (
               <OverviewSection
@@ -446,7 +477,8 @@ export function AdminDashboard({
               (key === "users" ||
                 key === "polls" ||
                 key === "shares" ||
-                key === "reminders") && (
+                key === "reminders" ||
+                key === "splits") && (
                 <DataSectionView key={key} section={key} />
               )}
           </div>
@@ -460,6 +492,13 @@ export function AdminDashboard({
         >
           <SheetTitle className="mb-4 text-base">Admin menu</SheetTitle>
           {nav}
+          <Link
+            href="/"
+            onClick={() => setMenu(false)}
+            className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-sm font-medium text-muted-foreground hover:text-primary"
+          >
+            <Home className="size-4" /> Back to the site
+          </Link>
         </SheetContent>
       </Sheet>
     </div>

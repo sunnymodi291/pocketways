@@ -13,6 +13,7 @@ import { InstallChip } from "./install";
 import { OfflineSupport } from "./offline-support";
 import { RouteProgress } from "./route-progress";
 import { SignInHost } from "./sign-in";
+import { SignupNotice } from "./signup-notice";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }));
@@ -32,6 +33,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <AnimatedFavicon />
       <InstallChip />
       <SignInHost />
+      <SignupNotice />
       <Toaster position="bottom-center" />
     </ThemeProvider>
   );

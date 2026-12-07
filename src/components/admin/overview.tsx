@@ -10,7 +10,7 @@ import { TrendingPreview, type Prefill, type Trending } from "./trending";
 import { Bars, EmptyState, StatCard } from "./ui";
 
 export type Overview = {
-  counts: { users: number; polls: number; votes: number; shares: number; reminders: number; destinations: number };
+  counts: { users: number; polls: number; votes: number; shares: number; reminders: number; splits: number; destinations: number };
   signups: number[];
   activity: { type: string; text: string; at: number }[];
 };

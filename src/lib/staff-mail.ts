@@ -3,13 +3,15 @@ import { getDb } from "@/db";
 import { catalogChanges, staffRequests } from "@/db/schema";
 import { adminEmailList } from "./admin-emails";
 import { SITE, layout, sendEmail, type EmailSpec } from "./email";
+import { emailsLeft } from "./email-stats";
+import { emailOn } from "./settings";
 
 const FOOTER = "This is a message about the Pocketways admin team.";
 const first = (name?: string) => name?.trim().split(/\s+/)[0] || undefined;
 
 async function toAdmins(subject: string, spec: Omit<EmailSpec, "footer">) {
   const m = layout({ ...spec, footer: FOOTER });
-  await Promise.all(adminEmailList().map((to) => sendEmail({ to, subject, ...m }).catch(() => false)));
+  await Promise.all(adminEmailList().map((to) => sendEmail({ to, subject, ...m }, "adminAlerts").catch(() => false)));
 }
 
 /** Tells the admins that someone asked to become an editor. Never throws. */
@@ -54,7 +56,7 @@ export async function mailEditorApproved(to: string, name?: string) {
       cta: { label: "Open the editor dashboard", href: `${SITE}/admin/destinations` },
       footer: FOOTER,
     });
-    await sendEmail({ to, subject: "You're now an editor on Pocketways", ...m });
+    await sendEmail({ to, subject: "You're now an editor on Pocketways", ...m }, "editorNotices");
   } catch (e) { console.error("approval email", e); }
 }
 
@@ -71,7 +73,7 @@ export async function mailChangeRejected(to: string, c: { name?: string; kind: s
       cta: { label: "Open the editor dashboard", href: `${SITE}/admin/changes` },
       footer: FOOTER,
     });
-    await sendEmail({ to, subject: `Your change to ${c.item} wasn't approved`, ...m });
+    await sendEmail({ to, subject: `Your change to ${c.item} wasn't approved`, ...m }, "editorNotices");
   } catch (e) { console.error("rejection email", e); }
 }
 
@@ -86,7 +88,7 @@ export async function mailEditorDeclined(to: string, name?: string) {
       intro: ["An admin looked at your request to become an editor and did not approve it this time.", "Thanks for offering to help. You can keep using Pocketways as usual."],
       footer: FOOTER,
     });
-    await sendEmail({ to, subject: "About your Pocketways editor request", ...m });
+    await sendEmail({ to, subject: "About your Pocketways editor request", ...m }, "editorNotices");
   } catch (e) { console.error("decline email", e); }
 }
 
@@ -98,6 +100,7 @@ const REMIND_AFTER = 24 * 3600; // a request or change nobody has answered for a
  * Run by the daily job. Returns how many items it reminded about.
  */
 export async function remindAdmins(): Promise<number> {
+  if (!(await emailOn("adminAlerts")) || (await emailsLeft()) <= 0) return 0; // switched off or today's limit used up: nothing is marked as reminded, so it is not lost
   const db = await getDb();
   const now = Math.floor(Date.now() / 1000);
   const old = now - REMIND_AFTER;

@@ -2,10 +2,10 @@ import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { rateLimits, splitGroups } from "@/db/schema";
 import { ApiError } from "./poll";
+import { limit } from "./settings";
 import { SplitError, applyOp, groupTitle, newData, newGroupId, parseData, parseOp, summarize, type GroupData } from "./split";
 
-export const GROUPS_PER_HOUR = 20;
-const MAX_GROUPS_PER_OWNER = 100;
+// sheets per hour and per person are admin settings now (lib/settings-defs.ts: limit.splitPerHour, limit.splitPerOwner)
 const now = () => Math.floor(Date.now() / 1000);
 const firstName = (n: string | null | undefined) => (String(n ?? "").trim().split(/\s+/)[0] ?? "").slice(0, 24);
 
@@ -57,9 +57,10 @@ export async function createGroup(body: unknown, ip: string, who: Who) {
     .values({ key: bucket, count: 1 })
     .onConflictDoUpdate({ target: rateLimits.key, set: { count: sql`${rateLimits.count} + 1` } })
     .returning({ count: rateLimits.count });
-  if ((lim?.count ?? 0) > GROUPS_PER_HOUR) throw new ApiError(429, "too many sheets from this address, try again later");
+  if ((lim?.count ?? 0) > (await limit("splitPerHour"))) throw new ApiError(429, "too many sheets from this address, try again later");
   const [mine] = await db.select({ n: sql<number>`count(*)::int` }).from(splitGroups).where(eq(splitGroups.owner, who.id));
-  if ((mine?.n ?? 0) >= MAX_GROUPS_PER_OWNER) throw new ApiError(429, `you can have up to ${MAX_GROUPS_PER_OWNER} sheets`);
+  const maxOwn = await limit("splitPerOwner");
+  if ((mine?.n ?? 0) >= maxOwn) throw new ApiError(429, `you can have up to ${maxOwn} sheets`);
 
   const invited = await resolvePeople(db, who, Array.isArray(b.people) ? b.people : []);
   const data = newData({ id: who.id, name: firstName(who.name) }, Array.isArray(b.members) ? b.members : [], undefined, invited);

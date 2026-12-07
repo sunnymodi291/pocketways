@@ -21,11 +21,12 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS trip_reactions (trip_id TEXT NOT NULL, user_id TEXT NOT NULL, emoji TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (trip_id, user_id, emoji))",
   "CREATE TABLE IF NOT EXISTS staff (email TEXT PRIMARY KEY, role TEXT NOT NULL DEFAULT 'editor', added_by TEXT, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staff_requests (email TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, reminded INTEGER)",
+  "CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated INTEGER NOT NULL, updated_by TEXT)",
   "CREATE TABLE IF NOT EXISTS catalog_changes (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, item_id TEXT NOT NULL, data JSONB NOT NULL, author_id TEXT NOT NULL, author_name TEXT NOT NULL DEFAULT '', author_email TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT, reviewed INTEGER, note TEXT, reminded INTEGER)",
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.

@@ -212,6 +212,14 @@ export const splitGroups = pgTable("split_groups", {
   updated: integer("updated").notNull(),
 });
 
+/** Admin switches (emails and features). One row per setting that was changed from its default; see lib/settings-defs.ts. */
+export const siteSettings = pgTable("site_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<boolean | number | string>().notNull(),
+  updated: integer("updated").notNull(),
+  updatedBy: text("updated_by"),
+});
+
 /** A comment or a suggested change on a shared trip page (/t/:id). */
 export const tripComments = pgTable("trip_comments", {
   id: serial("id").primaryKey(),

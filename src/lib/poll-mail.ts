@@ -3,6 +3,8 @@ import { getDb } from "@/db";
 import { authUsers, polls, votes, type PollOption } from "@/db/schema";
 import { ensureCatalog } from "./catalog-server";
 import { SITE, layout, sendEmail } from "./email";
+import { emailsLeft } from "./email-stats";
+import { emailOn } from "./settings";
 import { destOf, originOf } from "./engine";
 
 const optKey = (o: PollOption) => `${o.id}|${o.from}|${o.days}`;
@@ -29,6 +31,8 @@ export function tally(options: PollOption[], picks: string[][]): { rows: Tally[]
  */
 export async function sendPollResults(pollId: string): Promise<number> {
   try {
+    if (!(await emailOn("pollResults"))) return 0; // switched off: leave the poll unmarked so it is emailed once the switch is back on
+    if ((await emailsLeft()) <= 0) return 0; // today's email limit is used up: leave it unmarked and try again tomorrow
     const db = await getDb();
     const now = Math.floor(Date.now() / 1000);
     const [poll] = await db.update(polls).set({ notified: now }).where(and(eq(polls.id, pollId), isNull(polls.notified), lte(polls.closes, now))).returning();
@@ -54,7 +58,7 @@ export async function sendPollResults(pollId: string): Promise<number> {
         cta: { label: "See the results", href: `${SITE}/poll/${poll.id}` },
         footer: "You are getting this because you made this poll or voted in it on Pocketways.",
       });
-      if (await sendEmail({ to: p.email, subject: `Results: ${poll.title}`, ...m })) sent++;
+      if (await sendEmail({ to: p.email, subject: `Results: ${poll.title}`, ...m }, "pollResults")) sent++;
     }
     return sent;
   } catch (e) {

@@ -7,6 +7,7 @@ import { DbNotConfigured, getDb } from "@/db";
 import { staffRequests } from "@/db/schema";
 import { roleOfEmail } from "@/lib/staff-roles";
 import { fail, ok } from "@/lib/http";
+import { featureOff } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 /** Someone waiting may nudge the admins once a day. */
@@ -32,6 +33,8 @@ export async function POST(req: Request) {
   const s = await auth();
   const email = s?.user?.email?.toLowerCase();
   if (!s?.user?.id || !email) return fail(401, "sign in first");
+  const off = await featureOff("editorRequests");
+  if (off) return fail(off.status, off.error);
   let body: unknown;
   try { body = await req.json(); } catch { body = {}; }
   const note = z.string().trim().max(300).safeParse((body as { note?: unknown })?.note ?? "");
