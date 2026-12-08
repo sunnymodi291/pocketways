@@ -41,8 +41,14 @@ export function TripBookings({ destId, destName }: { destId: string; destName: s
 
   const list = useQuery({ queryKey: key, enabled: isSignedIn, queryFn: () => call<{ bookings: Booking[] }>(`/api/me/bookings?dest=${destId}`).then((r) => r.bookings) });
   const add = useMutation({
-    mutationFn: (f: NonNullable<typeof form>) => call("/api/me/bookings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ destId, ...f, date: f.date || null }) }),
-    onSuccess: () => { setForm(null); qc.invalidateQueries({ queryKey: key }); toast("Booking saved"); },
+    mutationFn: (f: NonNullable<typeof form>) => call<{ id: number }>("/api/me/bookings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ destId, ...f, date: f.date || null }) }),
+    onSuccess: (r, f) => {
+      // show it at once from what we just sent (the server confirmed it), then quietly check in the background
+      qc.setQueryData<Booking[]>(key, (l) => [...(l ?? []), { id: r.id, kind: f.kind, title: f.title, ref: f.ref, date: f.date || null, link: f.link, note: f.note } as Booking].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999")));
+      setForm(null);
+      toast("Booking saved");
+      qc.invalidateQueries({ queryKey: key });
+    },
     onError: (e) => toast(e instanceof Error ? e.message : "Couldn't save"),
   });
   const del = useMutation({

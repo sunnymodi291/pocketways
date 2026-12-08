@@ -6,7 +6,7 @@
  */
 const VERSION = "pw-v2";
 const OFFLINE_URL = "/offline.html";
-const SKIP = [/^\/api\//, /^\/signin/, /^\/account/, /^\/admin/, /^\/poll\//, /^\/sw\.js$/];
+const SKIP = [/^\/api\//, /^\/signin/, /^\/account/, /^\/admin/, /^\/poll\//, /^\/split\//, /^\/pack\//, /^\/sw\.js$/];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll([OFFLINE_URL, "/icons/icon-192.png"])).then(() => self.skipWaiting()));

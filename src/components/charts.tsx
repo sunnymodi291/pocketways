@@ -32,14 +32,14 @@ const describe = (data: Point[], unit?: string) => {
 };
 
 /** Columns, one per point. Used for counts per day, per week or per weekday. */
-export function ColumnChart({ data, tone = "text-primary", unit, height = 128, fills, mark, outline, className }: { data: Point[]; tone?: string; unit?: string; height?: number; /** columns that stand out at full strength; the rest are softened */ mark?: number[]; /** one column to ring */ outline?: number; /** a fill class per column (like "fill-good"), to colour some columns differently */ fills?: string[]; className?: string }) {
+export function ColumnChart({ data, tone = "text-primary", unit, height = 128, fills, mark, outline, bare, className }: { /** no day labels under the columns, for a small chart inside a card */ bare?: boolean; data: Point[]; tone?: string; unit?: string; height?: number; /** columns that stand out at full strength; the rest are softened */ mark?: number[]; /** one column to ring */ outline?: number; /** a fill class per column (like "fill-good"), to colour some columns differently */ fills?: string[]; className?: string }) {
   const max = Math.max(0, ...data.map((d) => d.n));
   const [hot, setHot] = useState<number | null>(null); // the column under the pointer
   return (
     <div className={cn("w-full", tone, className)} style={{ height }} role="img" aria-label={describe(data, unit)}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="3%">
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={TICK} interval="preserveStartEnd" minTickGap={18} height={20} />
+          <XAxis dataKey="label" hide={bare} tickLine={false} axisLine={false} tick={TICK} interval="preserveStartEnd" minTickGap={18} height={bare ? 0 : 20} />
           <Tooltip cursor={false} content={<Tip unit={unit} />} />
           <Bar dataKey="n" radius={[3, 3, 0, 0]} isAnimationActive={false} minPointSize={max ? 2 : 0} onMouseEnter={(_, i) => setHot(i)} onMouseLeave={() => setHot(null)}>
             {data.map((d, i) => <Cell key={i} className={fills?.[i]} fill={fills?.[i] ? undefined : "currentColor"} fillOpacity={hot === null ? (mark && !mark.includes(i) ? 0.45 : d.n ? 1 : 0.2) : hot === i ? 1 : 0.35} stroke={outline === i ? "var(--foreground)" : "none"} strokeWidth={outline === i ? 2 : 0} style={{ transition: "fill-opacity 120ms" }} />)}

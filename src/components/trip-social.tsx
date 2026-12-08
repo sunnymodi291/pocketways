@@ -79,8 +79,10 @@ export function TripSocial({ tripId, days }: { tripId: string; days: number }) {
 
   const post = useMutation({
     mutationFn: () => call<SocialComment>(tripId, "comments", "POST", { body: text, kind, day: day ? Number(day) : null }),
-    onSuccess: () => {
+    onSuccess: (c) => {
       setText("");
+      // the new note shows straight away from the server's answer; the background check only catches up with others
+      qc.setQueryData<SocialData>(key(tripId), (old) => (old ? { ...old, comments: [...old.comments, c], openSuggestions: old.openSuggestions + (c.kind === "suggestion" && c.status === "open" ? 1 : 0) } : old));
       qc.invalidateQueries({ queryKey: key(tripId) });
       toast(kind === "suggestion" ? "Suggestion sent" : "Comment posted");
     },
@@ -88,13 +90,29 @@ export function TripSocial({ tripId, days }: { tripId: string; days: number }) {
   });
   const remove = useMutation({
     mutationFn: (id: number) => call(tripId, `comments/${id}`, "DELETE"),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key(tripId) }),
-    onError: (e) => toast(e.message),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: key(tripId) });
+      const prev = qc.getQueryData<SocialData>(key(tripId));
+      qc.setQueryData<SocialData>(key(tripId), (old) => (old ? { ...old, comments: old.comments.filter((c) => c.id !== id) } : old));
+      return { prev };
+    },
+    onError: (e, _id, ctx) => { toast(e.message); if (ctx?.prev) qc.setQueryData(key(tripId), ctx.prev); },
+    onSettled: () => qc.invalidateQueries({ queryKey: key(tripId) }),
   });
   const setStatus = useMutation({
     mutationFn: (v: { id: number; status: "open" | "done" }) => call(tripId, `comments/${v.id}`, "PATCH", { status: v.status }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key(tripId) }),
-    onError: (e) => toast(e.message),
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: key(tripId) });
+      const prev = qc.getQueryData<SocialData>(key(tripId));
+      qc.setQueryData<SocialData>(key(tripId), (old) => {
+        if (!old) return old;
+        const comments = old.comments.map((c) => (c.id === v.id ? { ...c, status: v.status } : c));
+        return { ...old, comments, openSuggestions: comments.filter((c) => c.kind === "suggestion" && c.status === "open").length };
+      });
+      return { prev };
+    },
+    onError: (e, _v, ctx) => { toast(e.message); if (ctx?.prev) qc.setQueryData(key(tripId), ctx.prev); },
+    onSettled: () => qc.invalidateQueries({ queryKey: key(tripId) }),
   });
 
   const submit = (e: React.FormEvent) => {

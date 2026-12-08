@@ -1,6 +1,6 @@
 import { desc, gte, sql } from "drizzle-orm";
 import { DbNotConfigured, getDb } from "@/db";
-import { affiliateClicks, authUsers, polls, reminders, sharedTrips, splitGroups, tripBookings, userData } from "@/db/schema";
+import { affiliateClicks, authUsers, funnelEvents, polls, reminders, sharedTrips, splitGroups, tripBookings, userData } from "@/db/schema";
 import { adminId } from "@/lib/admin";
 import { emailUsage } from "@/lib/email-stats";
 import { fail, ok } from "@/lib/http";
@@ -41,7 +41,7 @@ async function build(days: number) {
   const from = now - days * DAY; // this period starts here
   const prev = now - 2 * days * DAY; // the one before it starts here
 
-  const [users, totals, madeRaw, allRaw, makersRaw, email, clickRows, revenue] = await Promise.all([
+  const [users, totals, madeRaw, allRaw, makersRaw, email, clickRows, revenue, stepRaw] = await Promise.all([
     db.select({ at: authUsers.createdAt }).from(authUsers).where(gte(authUsers.createdAt, new Date(prev * 1000))),
     // user count, trips saved and people who saved one: one query instead of three
     db.execute(sql`select
@@ -76,15 +76,30 @@ async function build(days: number) {
       ) t where who is not null`),
     emailUsage(Math.min(days, 30)),
     // booking-link clicks over both periods (newest first), for the count, the trend, the top places and the log
-    db.select({ at: affiliateClicks.at, dest: affiliateClicks.dest, origin: affiliateClicks.origin, price: affiliateClicks.price, mock: affiliateClicks.mock, month: affiliateClicks.month }).from(affiliateClicks).where(gte(affiliateClicks.at, prev)).orderBy(desc(affiliateClicks.at)).limit(5000),
+    db.select({ at: affiliateClicks.at, dest: affiliateClicks.dest, origin: affiliateClicks.origin, price: affiliateClicks.price, mock: affiliateClicks.mock, month: affiliateClicks.month, ref: affiliateClicks.ref }).from(affiliateClicks).where(gte(affiliateClicks.at, prev)).orderBy(desc(affiliateClicks.at)).limit(5000),
     memo("admin:revenue", 300_000, travelpayoutsRevenue), // their API is slower and changes rarely
+    // where visits came from and how far each got: one row per source and step
+    db.execute(sql`select source, step, count(*)::int as n from ${funnelEvents} where at >= ${from} group by source, step`),
   ]);
+
+  const stepRows = rowsOf<{ source: string; step: string; n: number }>(stepRaw);
+  const bySource = new Map<string, { source: string; visit: number; trip: number; fare: number; book: number }>();
+  const stepTotals = { visit: 0, trip: 0, fare: 0, book: 0 };
+  for (const r of stepRows) {
+    if (!(r.step in stepTotals)) continue;
+    const e = bySource.get(r.source) ?? { source: r.source, visit: 0, trip: 0, fare: 0, book: 0 };
+    e[r.step as keyof typeof stepTotals] += Number(r.n);
+    stepTotals[r.step as keyof typeof stepTotals] += Number(r.n);
+    bySource.set(r.source, e);
+  }
+  const sources = [...bySource.values()].sort((a, b) => b.visit - a.visit || b.book - a.book).slice(0, 12);
 
   const clickDay = new Map<string, number>();
   const clickPlaces = new Map<string, number>();
+  const clickRefs = new Map<string, number>();
   let clicksNow = 0, clicksPrev = 0;
   for (const c of clickRows) {
-    if (c.at >= from) { clicksNow++; const k = dayKey(new Date(c.at * 1000)); clickDay.set(k, (clickDay.get(k) ?? 0) + 1); clickPlaces.set(c.dest, (clickPlaces.get(c.dest) ?? 0) + 1); } else clicksPrev++;
+    if (c.at >= from) { clicksNow++; const k = dayKey(new Date(c.at * 1000)); clickDay.set(k, (clickDay.get(k) ?? 0) + 1); clickPlaces.set(c.dest, (clickPlaces.get(c.dest) ?? 0) + 1); const r = c.ref || "(older clicks)"; clickRefs.set(r, (clickRefs.get(r) ?? 0) + 1); } else clicksPrev++;
   }
 
   // sign-ups per day
@@ -133,7 +148,8 @@ async function build(days: number) {
     places: top(places),
     homes: top(homes),
     email,
-    clicks: { now: clicksNow, prev: clicksPrev, all: Number(t.clicksAll), series: series(clickDay), top: top(clickPlaces), recent: clickRows.slice(0, 40) },
+    clicks: { now: clicksNow, prev: clicksPrev, all: Number(t.clicksAll), series: series(clickDay), top: top(clickPlaces), sources: top(clickRefs), recent: clickRows.slice(0, 40) },
     revenue,
+    funnel2: { totals: stepTotals, sources },
   };
 }

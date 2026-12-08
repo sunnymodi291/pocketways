@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSignInPrompt } from "@/lib/sign-in-prompt";
 import { useAccount } from "@/lib/use-account";
+import { ORIGINS } from "@/lib/catalog-store";
 import { destOf, evaluate, originOf, type Result } from "@/lib/engine";
 import { parseShortHash, saveSession, sessionHash, shortHash, parseSavedHash, useResults, useTrip, type SavedTrip } from "@/lib/store";
 import type { CardInput } from "@/lib/share-card";
@@ -204,7 +205,8 @@ export function AppShell() {
     setAnimateKey((k) => k + 1);
   };
 
-  const o = originOf(S.from)!;
+  // a saved home city can be gone (an admin removed it, or the list has not loaded yet): use the first one instead of crashing
+  const o = originOf(S.from) ?? ORIGINS[0];
   const setTab = useTrip((s) => s.setTab);
   const TAB_IDS = ["filters", "trips", "map"] as const;
   const nav = useGlide<HTMLElement>(TAB_IDS.indexOf(tab as (typeof TAB_IDS)[number]), TAB_IDS.length);
@@ -223,7 +225,7 @@ export function AppShell() {
 
   return (
     <div id="main" className="relative h-dvh overflow-hidden">
-      <MapView
+      {o && <MapView
         origin={o}
         pins={pins}
         highlightId={selectedId ?? spotId}
@@ -235,7 +237,7 @@ export function AppShell() {
         plannerInsets={plannerInsets}
         onSelect={(id) => (started ? select(id) : openFromHome(id))}
         onLanded={() => { setLanded(true); setAnimateKey((k) => k + 1); }}
-      />
+      />}
       <Header onHome={goHome} transparent={phase === "intro"} />
 
       {phase === "intro" && (

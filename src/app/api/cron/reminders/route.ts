@@ -1,3 +1,5 @@
+import { alertAdmins } from "@/lib/alerts";
+import { logError } from "@/lib/errors";
 import { fail, ok } from "@/lib/http";
 import { runReminders } from "@/lib/reminder-job";
 import { sendDuePollResults } from "@/lib/poll-mail";
@@ -18,6 +20,8 @@ export async function GET(req: Request) {
     return ok({ ...result, adminReminders, pollEmails });
   } catch (e) {
     console.error("reminder job failed", e);
+    await logError("cron", e, "/api/cron/reminders");
+    await alertAdmins("cron-failed", "The daily reminder job failed", "The daily job did not finish", ["Trip reminders and fare alerts may not have gone out today.", e instanceof Error ? e.message.slice(0, 300) : "Unknown error"], "/admin/errors");
     return fail(500, "job failed");
   }
 }

@@ -1,4 +1,4 @@
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, catalogItems, destinations, polls, reminders, sharedTrips, splitGroups, tripBookings, userData, votes } from "@/db/schema";
 import { adminId } from "@/lib/admin";
@@ -7,7 +7,19 @@ import { forget, memo } from "@/lib/memo";
 import { SPLIT_ID, balances, owedBy, parseData, settlePlan, summarize } from "@/lib/split";
 
 export const dynamic = "force-dynamic";
-const LIMIT = 500;
+const MAX_EXPORT = 5000;
+
+/** ?page=2&size=25&q=text (and export=1 for the whole filtered list, up to 5000 rows). Search is done by the database. */
+function paging(req: Request) {
+  const u = new URL(req.url).searchParams;
+  const exporting = u.get("export") === "1";
+  const size = exporting ? MAX_EXPORT : Math.min(100, Math.max(10, Number(u.get("size")) || 25));
+  const page = exporting ? 1 : Math.min(10_000, Math.max(1, Math.floor(Number(u.get("page"))) || 1));
+  const q = (u.get("q") ?? "").trim().slice(0, 60);
+  const like = q ? `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
+  return { size, page, offset: (page - 1) * size, like };
+}
+const found = (like: string | null, ...cols: Parameters<typeof ilike>[0][]): SQL | undefined => (like ? or(...cols.map((c) => ilike(c, like))) : undefined);
 const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
 const SECTIONS = ["overview", "users", "polls", "shares", "reminders", "splits"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -59,20 +71,33 @@ export async function GET(req: Request) {
       });
       return ok(body);
     }
+    const pg = paging(req);
     if (section === "users") {
-      const rows = await db.select({ id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(LIMIT);
-      return ok({ rows: rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) });
+      const where = found(pg.like, authUsers.name, authUsers.email);
+      const [rows, [c]] = await Promise.all([
+        db.select({ id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt }).from(authUsers).where(where).orderBy(desc(authUsers.createdAt)).limit(pg.size).offset(pg.offset),
+        db.select({ n: sql<number>`count(*)::int` }).from(authUsers).where(where),
+      ]);
+      return ok({ rows: rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })), total: Number(c.n), page: pg.page, size: pg.size });
     }
     if (section === "polls") {
-      const rows = await db.select({ id: polls.id, title: polls.title, created: polls.created, closes: polls.closes, creator: authUsers.name, options: polls.options }).from(polls).leftJoin(authUsers, eq(authUsers.id, polls.creator)).orderBy(desc(polls.created)).limit(LIMIT);
+      const where = found(pg.like, polls.title, authUsers.name);
+      const [rows, [c]] = await Promise.all([
+        db.select({ id: polls.id, title: polls.title, created: polls.created, closes: polls.closes, creator: authUsers.name, options: polls.options }).from(polls).leftJoin(authUsers, eq(authUsers.id, polls.creator)).where(where).orderBy(desc(polls.created)).limit(pg.size).offset(pg.offset),
+        db.select({ n: sql<number>`count(*)::int` }).from(polls).leftJoin(authUsers, eq(authUsers.id, polls.creator)).where(where),
+      ]);
       const ids = rows.map((r) => r.id);
       const v = ids.length ? await db.select({ id: votes.pollId, n: sql<number>`count(*)::int` }).from(votes).where(inArray(votes.pollId, ids)).groupBy(votes.pollId) : [];
       const n = new Map(v.map((x) => [x.id, Number(x.n)]));
-      return ok({ rows: rows.map((r) => ({ id: r.id, title: r.title, created: r.created, closes: r.closes, creator: r.creator, trips: r.options.length, votes: n.get(r.id) ?? 0 })) });
+      return ok({ rows: rows.map((r) => ({ id: r.id, title: r.title, created: r.created, closes: r.closes, creator: r.creator, trips: r.options.length, votes: n.get(r.id) ?? 0 })), total: Number(c.n), page: pg.page, size: pg.size });
     }
     if (section === "shares") {
-      const rows = await db.select({ id: sharedTrips.id, destId: sharedTrips.destId, fromId: sharedTrips.fromId, days: sharedTrips.days, created: sharedTrips.created, email: authUsers.email }).from(sharedTrips).leftJoin(authUsers, eq(authUsers.id, sharedTrips.userId)).orderBy(desc(sharedTrips.created)).limit(LIMIT);
-      return ok({ rows });
+      const where = found(pg.like, sharedTrips.destId, sharedTrips.fromId, authUsers.email);
+      const [rows, [c]] = await Promise.all([
+        db.select({ id: sharedTrips.id, destId: sharedTrips.destId, fromId: sharedTrips.fromId, days: sharedTrips.days, created: sharedTrips.created, email: authUsers.email }).from(sharedTrips).leftJoin(authUsers, eq(authUsers.id, sharedTrips.userId)).where(where).orderBy(desc(sharedTrips.created)).limit(pg.size).offset(pg.offset),
+        db.select({ n: sql<number>`count(*)::int` }).from(sharedTrips).leftJoin(authUsers, eq(authUsers.id, sharedTrips.userId)).where(where),
+      ]);
+      return ok({ rows, total: Number(c.n), page: pg.page, size: pg.size });
     }
     if (section === "splits") {
       const one = new URL(req.url).searchParams.get("id");
@@ -117,8 +142,13 @@ export async function GET(req: Request) {
           toSettle: settlePlan(bal).map((t) => ({ from: who(t.from), to: who(t.to), amount: t.amount / 100 })),
         });
       }
-      const rows = await q.orderBy(desc(splitGroups.updated)).limit(LIMIT);
+      const where = found(pg.like, splitGroups.title, splitGroups.id, authUsers.email, authUsers.name);
+      const [rows, [cnt]] = await Promise.all([
+        q.where(where).orderBy(desc(splitGroups.updated)).limit(pg.size).offset(pg.offset),
+        db.select({ n: sql<number>`count(*)::int` }).from(splitGroups).leftJoin(authUsers, eq(authUsers.id, splitGroups.owner)).where(where),
+      ]);
       return ok({
+        total: Number(cnt.n), page: pg.page, size: pg.size,
         rows: rows.map((r) => {
           const d = parseData(r.data);
           const s = summarize(d, null);
@@ -133,8 +163,12 @@ export async function GET(req: Request) {
         }),
       });
     }
-    const rows = await db.select({ id: reminders.id, kind: reminders.kind, destId: reminders.destId, fromId: reminders.fromId, startDate: reminders.startDate, days: reminders.days, month: reminders.month, threshold: reminders.threshold, created: reminders.created, email: authUsers.email }).from(reminders).leftJoin(authUsers, eq(authUsers.id, reminders.userId)).orderBy(desc(reminders.created)).limit(LIMIT);
-    return ok({ rows });
+    const where = found(pg.like, reminders.destId, reminders.fromId, authUsers.email);
+    const [rows, [c]] = await Promise.all([
+      db.select({ id: reminders.id, kind: reminders.kind, destId: reminders.destId, fromId: reminders.fromId, startDate: reminders.startDate, days: reminders.days, month: reminders.month, threshold: reminders.threshold, created: reminders.created, email: authUsers.email }).from(reminders).leftJoin(authUsers, eq(authUsers.id, reminders.userId)).where(where).orderBy(desc(reminders.created)).limit(pg.size).offset(pg.offset),
+      db.select({ n: sql<number>`count(*)::int` }).from(reminders).leftJoin(authUsers, eq(authUsers.id, reminders.userId)).where(where),
+    ]);
+    return ok({ rows, total: Number(c.n), page: pg.page, size: pg.size });
   } catch (e) { return failDb(e); }
 }
 

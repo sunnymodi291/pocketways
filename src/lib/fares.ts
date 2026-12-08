@@ -5,6 +5,17 @@ export type FareResult =
   | { status: "error" };
 
 const TTL = 6 * 3600 * 1000;
+const istDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
+/** Remembers the cheapest live fare seen today for this route and month. Never throws and never slows the answer. */
+async function remember(from: string, to: string, month: string, price: number) {
+  try {
+    const [{ getDb }, { fareHistory }, { sql }] = await Promise.all([import("@/db"), import("@/db/schema"), import("drizzle-orm")]);
+    const db = await getDb();
+    await db.insert(fareHistory).values({ fromId: from, toId: to, month, day: istDay(), price: Math.round(price) })
+      .onConflictDoUpdate({ target: [fareHistory.fromId, fareHistory.toId, fareHistory.month, fareHistory.day], set: { price: sql`least(${fareHistory.price}, excluded.price)` } });
+  } catch (e) { console.error("fare history", e); }
+}
 const cache = new Map<string, { t: number; v: FareResult }>();
 
 export async function getFare(from: string, to: string, month: string): Promise<FareResult> {
@@ -35,5 +46,6 @@ export async function getFare(from: string, to: string, month: string): Promise<
     }
   }
   cache.set(key, { t: Date.now(), v: out });
+  if (out.status === "ok" && out.data.found && typeof out.data.price === "number" && !out.data.mock) void remember(from, to, month, out.data.price);
   return out;
 }

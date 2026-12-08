@@ -13,6 +13,7 @@ const body = z.object({
   month: z.number().int().min(1).max(12).optional(),
   price: z.number().int().min(0).max(10_000_000).optional(),
   mock: z.boolean().optional(),
+  ref: z.string().regex(/^\/[A-Za-z0-9/_-]{0,80}$/).optional(),
 });
 
 /**
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   const b = parsed.data;
   try {
     const db = await getDb();
-    await db.insert(affiliateClicks).values({ at: Math.floor(Date.now() / 1000), kind: b.kind, dest: b.dest, origin: b.from, month: b.month ?? null, price: b.price ?? null, mock: !!b.mock });
+    await db.insert(affiliateClicks).values({ at: Math.floor(Date.now() / 1000), kind: b.kind, dest: b.dest, origin: b.from, month: b.month ?? null, price: b.price ?? null, mock: !!b.mock, ref: b.ref ?? null });
     return ok({ logged: true });
   } catch (e) {
     if (e instanceof DbNotConfigured) return fail(503, "database not configured");

@@ -53,10 +53,14 @@ export async function addComment(id: string, body: unknown, who: { id: string; n
   const v = validateComment(body, trip.days);
   if (!v.ok) throw new ApiError(400, v.error);
   const t = now();
-  const [{ n: mine }] = await db.select({ n: sql<number>`count(*)::int` }).from(tripComments).where(and(eq(tripComments.userId, who.id), gt(tripComments.created, t - 3600)));
-  if (overRateLimit(Number(mine), await limit("commentsPerHour"))) throw new ApiError(429, "you are posting a lot, try again in a little while");
-  // counted before the insert, so "nobody else wrote in the last hour" is judged without this note
-  const [{ n: others }] = await db.select({ n: sql<number>`count(*)::int` }).from(tripComments).where(and(eq(tripComments.tripId, id), ne(tripComments.userId, trip.userId), gt(tripComments.created, t - EMAIL_WINDOW)));
+  // the two counts and the limit do not depend on each other, so they are asked together (one wait, not three)
+  const [[{ n: mine }], [{ n: others }], perHour] = await Promise.all([
+    db.select({ n: sql<number>`count(*)::int` }).from(tripComments).where(and(eq(tripComments.userId, who.id), gt(tripComments.created, t - 3600))),
+    // counted before the insert, so "nobody else wrote in the last hour" is judged without this note
+    db.select({ n: sql<number>`count(*)::int` }).from(tripComments).where(and(eq(tripComments.tripId, id), ne(tripComments.userId, trip.userId), gt(tripComments.created, t - EMAIL_WINDOW))),
+    limit("commentsPerHour"),
+  ]);
+  if (overRateLimit(Number(mine), perHour)) throw new ApiError(429, "you are posting a lot, try again in a little while");
   const [row] = await db.insert(tripComments).values({ tripId: id, userId: who.id, name: firstName(who.name), ...v.value, created: t }).returning();
   if (shouldEmailOwner(who.id, trip.userId, Number(others))) after(() => mailOwner(trip.userId, id, trip.destId, row));
   return view(row, who.id);

@@ -1,14 +1,41 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Bookmark, ExternalLink, Mail, Minus, MousePointerClick, Sparkles, UserPlus, Users, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Bookmark, Check, Download, ExternalLink, Mail, Minus, MousePointerClick, Sparkles, UserPlus, Users, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarList, ColumnChart, TrendChart } from "@/components/charts";
 import { destOf, originOf } from "@/lib/engine";
+import { sourceName, STEP_LABEL, STEPS } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { EmptyState, Segmented } from "./ui";
 
 type Period = "7" | "30" | "90";
+/** The page a click came from, in plain words. */
+const pageName = (p: string) => (p === "/" ? "Home page" : p.startsWith("/guides/") ? "Guide: " + (destOf(p.split("/")[2])?.name ?? p.split("/")[2]) : p);
+
+/** A spreadsheet of what is on screen, for a monthly report. Opens in Excel or Google Sheets. */
+function exportCsv(d: Data) {
+  const q = (v: string | number) => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows: (string | number)[][] = [
+    ["Pocketways analytics", "last " + d.days + " days"], [],
+    ["Summary", "This period", "Before"],
+    ["New people", d.users.now, d.users.prev], ["Things made", d.made.now, d.made.prev], ["Booking clicks", d.clicks.now, d.clicks.prev], ["Active makers", d.active, ""], [],
+    ["Made", "This period", "Before", "All time"], ...d.made.kinds.map((k) => [k.kind, k.now, k.prev, k.all]), [],
+    ["Day", "Sign-ups", "Made", "Booking clicks"], ...d.users.series.map((u, i) => [u.day, u.n, d.made.series[i]?.n ?? 0, d.clicks.series[i]?.n ?? 0]), [],
+    ["Popular place", "Count"], ...d.places.map((x) => [destOf(x.id)?.name ?? x.id, x.n]), [],
+    ["Home city", "Count"], ...d.homes.map((x) => [originOf(x.id)?.name ?? x.id, x.n]), [],
+    ["Source", "Visited", "Opened a trip", "Saw a live fare", "Clicked Book"], ...d.funnel2.sources.map((x) => [sourceName(x.source), x.visit, x.trip, x.fare, x.book]), [],
+    ["Clicks came from", "Count"], ...d.clicks.sources.map((x) => [pageName(x.id), x.n]), [],
+    ["Emails today", d.email.today.sent, "of", d.email.limit],
+  ];
+  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "pocketways-analytics-" + d.days + "d-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 interface Kind { kind: string; now: number; prev: number; all: number }
 interface Data {
   days: number;
@@ -20,7 +47,8 @@ interface Data {
   weekday: number[];
   places: { id: string; n: number }[];
   homes: { id: string; n: number }[];
-  clicks: { now: number; prev: number; all: number; series: { day: string; n: number }[]; top: { id: string; n: number }[]; recent: { at: number; dest: string; origin: string; price: number | null; mock: boolean; month: number | null }[] };
+  clicks: { now: number; prev: number; all: number; series: { day: string; n: number }[]; top: { id: string; n: number }[]; sources: { id: string; n: number }[]; recent: { at: number; dest: string; origin: string; price: number | null; mock: boolean; month: number | null }[] };
+  funnel2: { totals: Record<"visit" | "trip" | "fare" | "book", number>; sources: { source: string; visit: number; trip: number; fare: number; book: number }[] };
   revenue: { status: "unconfigured" } | { status: "error"; message: string } | { status: "ok"; balances: { currency: string; amount: number }[]; inr: number | null; usdInr: number | null; raw: string };
   email: { day: string; limit: number; today: { sent: number; failed: number; byKind: Record<string, number> }; history: { day: string; sent: number; failed: number }[] };
 }
@@ -72,6 +100,19 @@ function Card({ title, aside, children, className }: { title: string; aside?: Re
 }
 
 /** A titled group of cards, so the page reads top to bottom: money, growth, activity, booking links, places, email. */
+/** The download button: the same height and corners as the period switch beside it, and it says "Downloaded" for a moment so a click never feels ignored. */
+function CsvButton({ onClick }: { onClick: () => void }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" onClick={() => { onClick(); setDone(true); setTimeout(() => setDone(false), 1800); }}
+      className={cn("group inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap transition-all duration-200 active:scale-[0.97]",
+        done ? "border-good/50 bg-good/10 text-good" : "border-line bg-surface-2/60 text-foreground hover:border-primary/60 hover:bg-primary/10 hover:text-primary")}>
+      {done ? <Check className="size-4" /> : <Download className="size-4 text-primary transition-transform duration-200 group-hover:translate-y-0.5" />}
+      <span>{done ? "Downloaded" : "Download CSV"}</span>
+    </button>
+  );
+}
+
 function Section({ title, text, children }: { title: string; text?: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
@@ -111,6 +152,15 @@ export function AnalyticsSection() {
   if (d === false) return <div className="rounded-xl border border-line bg-surface"><EmptyState icon={Mail} title="Couldn't load the numbers" text={err || "Check that the database is connected, then reload."} /></div>;
 
   const n = d.days;
+  const head2 = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+    <p className="text-sm text-muted-foreground">Compared with the {period} days before.</p>
+    <div className="flex flex-wrap items-center gap-2">
+      <CsvButton onClick={() => exportCsv(d)} />
+      <Segmented<Period> label="Period" value={period} onChange={setPeriod} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} />
+    </div>
+    </div>
+  );
   const sent = d.email.today.sent;
   const pct = Math.min(100, Math.round((sent / d.email.limit) * 100));
   const hist = [...d.email.history].reverse();
@@ -125,7 +175,7 @@ export function AnalyticsSection() {
 
   return (
     <div className={cn("space-y-8 transition-opacity", busy && "opacity-60")} aria-busy={busy}>
-      {head}
+      {head2}
 
       <section className="min-w-0 rounded-2xl border border-primary/40 bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -193,6 +243,43 @@ export function AnalyticsSection() {
         </div>
       </Section>
 
+      <Section title="Where visitors come from" text="How far each visit got, by where it started. Each step is counted once per visit, from the day this was switched on.">
+        {d.funnel2.totals.visit === 0 ? (
+          <div className="rounded-xl border border-line bg-surface"><EmptyState icon={MousePointerClick} title="No visits counted yet" text="Visits are counted as people open the site. Open the site in a private window (and with Do Not Track off) and this fills in within a minute." /></div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-5">
+            <div className="lg:col-span-2">
+              <Card className="h-full" title="The journey" aside={`${d.funnel2.totals.visit} visits in ${n} days`}>
+                <BarList tone="text-primary" unit="visits" rows={STEPS.map((k) => ({ name: STEP_LABEL[k], value: d.funnel2.totals[k] }))} fills={["fill-blue", "fill-primary", "fill-primary", "fill-good"]} note={(r) => `${d.funnel2.totals.visit ? Math.round((r.value / d.funnel2.totals.visit) * 100) : 0}%`} />
+                <p className="mt-3 text-xs text-muted-foreground">The percentage is of all visits. {d.funnel2.totals.book > 0 ? `${((d.funnel2.totals.book / d.funnel2.totals.visit) * 100).toFixed(1)}% of visits ended in a click on Book.` : "Nobody has clicked Book yet."}</p>
+              </Card>
+            </div>
+            <div className="lg:col-span-3">
+              <Card className="h-full" title="By source" aside="where the visit started">
+                <div className="-mx-1 overflow-x-auto">
+                  <table className="w-full min-w-[420px] text-sm">
+                    <thead><tr className="text-left text-[11px] tracking-wide text-muted-foreground uppercase"><th className="px-1 py-1.5 font-semibold">Source</th><th className="px-1 py-1.5 text-right font-semibold">Visited</th><th className="px-1 py-1.5 text-right font-semibold">Trip</th><th className="px-1 py-1.5 text-right font-semibold">Fare</th><th className="px-1 py-1.5 text-right font-semibold">Book</th><th className="px-1 py-1.5 text-right font-semibold">Rate</th></tr></thead>
+                    <tbody className="divide-y divide-line">
+                      {d.funnel2.sources.map((x) => (
+                        <tr key={x.source}>
+                          <td className="max-w-[140px] truncate px-1 py-2 font-medium">{sourceName(x.source)}</td>
+                          <td className="px-1 py-2 text-right tabular-nums">{x.visit}</td>
+                          <td className="px-1 py-2 text-right text-muted-foreground tabular-nums">{x.trip}</td>
+                          <td className="px-1 py-2 text-right text-muted-foreground tabular-nums">{x.fare}</td>
+                          <td className="px-1 py-2 text-right font-semibold tabular-nums">{x.book}</td>
+                          <td className={cn("px-1 py-2 text-right tabular-nums", x.book ? "font-semibold text-good" : "text-muted-foreground")}>{x.visit ? `${((x.book / x.visit) * 100).toFixed(1)}%` : "–"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">Rate is visits that ended in a click on Book. Tag a link you share with <code className="rounded bg-surface-2 px-1">?utm_source=name</code> to see it as its own row.</p>
+              </Card>
+            </div>
+          </div>
+        )}
+      </Section>
+
       <Section title="Booking links" text='Clicks on "Book this fare". Earnings only count once a booking is confirmed.'>
         <div className="grid gap-4 lg:grid-cols-5">
           <div className="lg:col-span-2">
@@ -204,6 +291,7 @@ export function AnalyticsSection() {
                 </div>
                 <TrendChart tone="text-blue" unit="clicks" data={d.clicks.series.map((x) => ({ label: short(x.day), n: x.n }))} />
                 {d.clicks.top.length > 0 && <div className="mt-3"><p className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Most clicked places</p><BarList tone="text-blue" unit="clicks" rows={d.clicks.top.slice(0, 5).map((p) => ({ name: destOf(p.id)?.name ?? p.id, value: p.n }))} /></div>}
+                {d.clicks.sources.length > 0 && <div className="mt-3"><p className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Where clicks came from</p><BarList tone="text-blue" unit="clicks" rows={d.clicks.sources.slice(0, 5).map((p) => ({ name: pageName(p.id), value: p.n }))} /></div>}
               </Card>
           </div>
           <div className="lg:col-span-3">

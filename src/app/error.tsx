@@ -3,9 +3,14 @@
 import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
+import { reportError } from "@/components/error-reporter";
 
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
-  useEffect(() => { console.error(error); }, [error]);
+  useEffect(() => {
+    console.error(error);
+    const e = error as { name?: string; message?: string; stack?: string } | null;
+    reportError(`${e?.name ?? "Error"}: ${e?.message ?? String(error)}`, e?.stack ?? "");
+  }, [error]);
   return (
     <main id="main" className="mx-auto grid min-h-dvh max-w-[560px] place-items-center px-4 text-center">
       <div>

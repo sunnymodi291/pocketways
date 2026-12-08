@@ -88,6 +88,7 @@ export default function Page() {
           ]}
         />
         <p>Links to booking, stay, map and activity sites leave Pocketways. Those sites have their own privacy policies. Flight booking links may be affiliate links (see the <Link href="/disclosure">affiliate disclosure</Link>).</p>
+        <p><b>Visit counts.</b> To learn which sites bring people here and how far a visit gets, we count a visit, opening a trip, seeing a live fare and pressing a booking link, each once per visit, together with one short word for where the visit came from (such as &ldquo;google&rdquo; or &ldquo;direct&rdquo;). We do not use cookies for this, keep no address or ID, and cannot tie the steps to you. Nothing is counted if your browser sends Do Not Track.</p>
         <p>We may disclose data if the law requires it, or to protect the rights, safety and security of our users and the service.</p>
       </Section>
 

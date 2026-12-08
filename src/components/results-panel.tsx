@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  MONTHS, budgetPP, fmt, hrsLabel, itinerary, originOf, type DayPlan, type Result,
+  MONTHS, budgetPP, fareKey, fmt, hrsLabel, itinerary, originOf, type DayPlan, type Result,
 } from "@/lib/engine";
 import { Lbl, iconByName } from "@/lib/icons";
 import { extrasLinks, liveLinks, planText, stayLinks, waUrl } from "@/lib/links";
@@ -23,13 +23,15 @@ import { DishCards } from "./itinerary-view";
 import { EditableItinerary } from "./editable-itinerary";
 import { editKey, useEdits } from "@/lib/edits";
 import { TripExport } from "./trip-export";
-import { logClick } from "@/lib/track";
+import { logClick, trackStep } from "@/lib/track";
 import { DestPhoto } from "./dest-photo";
 import { FareAlert } from "./fare-alert";
+import { FareHistory } from "./fare-history";
 import { WeatherForecast } from "./weather-forecast";
 import { DestIcon, Num, Seg, Stepper, Tag } from "./kit";
 import { WhatsAppIcon } from "./brand-icons";
 import { PackingList } from "./packing-list";
+import { TravelNotes } from "./travel-notes";
 
 function HeartBtn({ id, className, label }: { id: string; className?: string; label?: boolean }) {
   const on = useTrip((s) => s.saved.some((x) => x.id === id));
@@ -193,6 +195,11 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
   const fareDisabled = useTrip((s) => s.fareDisabled);
   const r = useTripFor(id);
   useEffect(() => { fetchFare(id); }, [id, S.from, S.month, fetchFare]);
+  // for the source funnel in the admin's Analytics: someone opened a trip, and saw a live fare for it
+  const shown = !!r;
+  const sawFare = !!r?.opts.find((o) => o.live && !o.live.mock)?.live?.link;
+  useEffect(() => { if (shown) trackStep("trip"); }, [shown]);
+  useEffect(() => { if (sawFare) trackStep("fare"); }, [sawFare]);
   const edits = useEdits((s) => s.plans);
   useEffect(() => { useEdits.getState().hydrate(); }, []);
   const days = useMemo(() => (r ? itinerary(S, r) : []), [S, r]);
@@ -362,6 +369,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
               eat: d.eat, tips: d.tips, skip: d.skip, link: typeof location === "undefined" ? undefined : location.href,
             }} />
           </Section>
+          {d.intl && <Section title="Visa and money"><TravelNotes d={d} /></Section>}
           <Section title="What to pack">
             <PackingList d={d} month={S.month} days={S.days} group={S.group} from={S.from} />
           </Section>
@@ -403,6 +411,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
               ) : (
                 <p className="mb-2.5 rounded-xl border border-dashed border-line p-3 text-[13px] text-muted-foreground">No live fare for this route right now, so the cost above is an estimate. Check the sites below for today&apos;s prices.</p>
               )}
+              {typeof live?.price === "number" && !live.mock && fareKey(S, d) && <FareHistory fareKey={fareKey(S, d)!} price={live.price} />}
               {typeof live?.price === "number" && <FareAlert from={S.from} destId={d.id} month={S.month} price={live.price} />}
               <h4 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Compare on other sites</h4>
               <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">

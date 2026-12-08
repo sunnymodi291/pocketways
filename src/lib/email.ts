@@ -1,4 +1,5 @@
 import { LEGAL } from "./legal-config";
+import { watchEmailCap } from "./alerts";
 import { emailsLeft, recordEmail } from "./email-stats";
 import { emailOn, type EmailKind } from "./settings";
 
@@ -35,6 +36,7 @@ export async function sendEmail(m: Mail, kind: EmailKind | "test"): Promise<bool
   }).catch(() => null);
   if (!r?.ok) console.error("email failed", r?.status, await r?.text().catch(() => ""));
   await recordEmail(kind, !!r?.ok);
+  if (r?.ok && kind !== "adminAlerts" && kind !== "test") void watchEmailCap();
   return !!r?.ok;
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

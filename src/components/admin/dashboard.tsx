@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   BellRing,
+  Bug,
   Building2,
   ClipboardCheck,
   ExternalLink,
@@ -33,6 +34,7 @@ import { ActivitySection } from "./activity-section";
 import { AnalyticsSection } from "./analytics-section";
 import { AuditSection } from "./audit-section";
 import { ChangesSection, useChanges } from "./changes-section";
+import { ErrorsSection } from "./errors-section";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
@@ -152,6 +154,12 @@ const NAV: {
     group: "Site",
     items: [
       {
+        key: "errors",
+        label: "Errors",
+        blurb: "Errors from the server, the daily job and visitors' browsers, grouped, with how often each happened.",
+        icon: Bug,
+      },
+      {
         key: "audit",
         label: "Audit log",
         blurb: "Who changed which setting, and when.",
@@ -183,6 +191,7 @@ export function AdminDashboard({
   const tr = useTrending(catalog.destinations.map((x) => x.name));
   const [data, setData] = useState<Overview | null>(null);
   const [menu, setMenu] = useState(false);
+  const [openErrors, setOpenErrors] = useState<number | undefined>();
   const { user } = useAccount();
   const admin = role === "admin";
   const { changes, reload: reloadChanges } = useChanges();
@@ -238,6 +247,11 @@ export function AdminDashboard({
       .catch(() => setData(null));
   }, []);
   useEffect(loadOverview, [loadOverview, key]);
+  const loadErrors = useCallback(() => {
+    if (!admin) return;
+    fetch("/api/admin/errors?count=1").then((r) => (r.ok ? r.json() : null)).then((d) => setOpenErrors(d?.open || undefined)).catch(() => {});
+  }, [admin]);
+  useEffect(loadErrors, [loadErrors, key]);
   useEffect(() => {
     if (key === "changes") reloadChanges();
   }, [key, reloadChanges]);
@@ -257,6 +271,7 @@ export function AdminDashboard({
     if (k === "trending")
       return tr.configured && tr.loaded ? tr.visible.length : undefined;
     if (k === "changes") return waiting.length || undefined;
+    if (k === "errors") return openErrors;
     const c = data?.counts;
     return k === "users"
       ? c?.users
@@ -309,7 +324,7 @@ const link = (i: (typeof ALL)[number]) => {
                         <span
                           className={cn(
                             "min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 tabular-nums",
-                            i.key === "changes"
+                            i.key === "changes" || i.key === "errors"
                               ? "bg-primary font-semibold text-primary-foreground" // something waiting for you
                               : i.key === key
                                 ? "bg-primary/15 text-primary"
@@ -438,6 +453,7 @@ const link = (i: (typeof ALL)[number]) => {
             {key === "settings" && admin && <SettingsSection />}
             {key === "analytics" && admin && <AnalyticsSection />}
             {key === "audit" && admin && <AuditSection />}
+            {key === "errors" && admin && <ErrorsSection onChange={loadErrors} />}
           {key === "activity" && admin && <ActivitySection />}
             {key === "overview" && admin && (
               <OverviewSection

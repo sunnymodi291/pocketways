@@ -1,9 +1,10 @@
 "use client";
 
-import { BedDouble, BellRing, Car, ChevronDown, Download, ShoppingBag, Ticket, Utensils, type LucideIcon, ExternalLink, Link2, Loader2, Receipt, Search, Trash2, Users, Vote } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { BedDouble, BellRing, Car, ChevronDown, ChevronLeft, ChevronRight, Download, ShoppingBag, Ticket, Utensils, type LucideIcon, ExternalLink, Link2, Loader2, Receipt, Search, Trash2, Users, Vote } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dropdown } from "@/components/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog, EmptyState } from "./ui";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
@@ -254,7 +255,13 @@ function SplitDetail({ id }: { id: string }) {
 export function DataSectionView({ section }: { section: DataSection }) {
   const cfg = CONFIG[section];
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(25);
   const [q, setQ] = useState("");
+  const [dq, setDq] = useState(""); // the search the list is actually asking for (typing waits a moment)
+  const [fetching, setFetching] = useState(false);
+  const [nonce, setNonce] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<Row | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -266,11 +273,30 @@ export function DataSectionView({ section }: { section: DataSection }) {
     </button>
   ) : null;
 
-  const load = useCallback(() => {
-    setRows(null);
-    fetch(`/api/admin/data?section=${section}`).then((r) => (r.ok ? r.json() : { rows: [] })).then((d) => setRows(d.rows ?? [])).catch(() => setRows([]));
-  }, [section]);
-  useEffect(load, [load]);
+  // typing in the search waits 300 ms, then asks the server for page 1 of the matches
+  useEffect(() => {
+    const t = setTimeout(() => { const v = q.trim(); if (v !== dq) { setDq(v); setPage(1); } }, 300);
+    return () => clearTimeout(t);
+  }, [q, dq]);
+
+  // one page at a time: the database does the paging and the search, so a long list stays quick
+  const seq = useRef(0);
+  useEffect(() => {
+    const mine = ++seq.current;
+    setFetching(true);
+    fetch(`/api/admin/data?section=${section}&page=${page}&size=${size}&q=${encodeURIComponent(dq)}`)
+      .then((r) => (r.ok ? r.json() : { rows: [], total: 0 }))
+      .then((d) => {
+        if (mine !== seq.current) return; // an older answer arriving late
+        const t = Number(d.total ?? 0);
+        const last = Math.max(1, Math.ceil(t / size));
+        if (page > last) return void setPage(last); // the page no longer exists (rows were deleted): go to the last one
+        setRows(d.rows ?? []);
+        setTotal(t);
+      })
+      .catch(() => { if (mine === seq.current) setRows((r) => r ?? []); })
+      .finally(() => { if (mine === seq.current) setFetching(false); });
+  }, [section, page, size, dq, nonce]);
 
   const remove = async (r: Row) => {
     setBusy(r.id);
@@ -278,27 +304,35 @@ export function DataSectionView({ section }: { section: DataSection }) {
       const res = await fetch(`/api/admin/data?section=${section}&id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
       const j = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) return void toast(j.error || "Couldn't delete");
-      setRows((l) => (l ?? []).filter((x) => x.id !== r.id));
+      setRows((l) => (l ?? []).filter((x) => x.id !== r.id)); // gone from the screen at once
+      setTotal((t) => Math.max(0, t - 1));
+      setNonce((n) => n + 1); // then the page is topped up from the server
       toast("Deleted");
     } finally { setBusy(null); setAsking(null); }
   };
 
-  const exportCsv = () => {
-    const esc = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-    const head = cfg.cols.map((c) => esc(c.h)).join(",");
-    const lines = shown.map((r) => cfg.cols.map((c) => esc(typeof c.cell(r) === "string" ? c.cell(r) : "")).join(","));
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([[head, ...lines].join("\n")], { type: "text/csv" }));
-    a.download = `pocketways-${section}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  /** Every row that matches the search (up to 5000), not just this page. */
+  const exportCsv = async () => {
+    try {
+      const r = await fetch(`/api/admin/data?section=${section}&export=1&q=${encodeURIComponent(dq)}`);
+      if (!r.ok) throw new Error();
+      const all = ((await r.json()).rows ?? []) as Row[];
+      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const head = cfg.cols.map((c) => esc(c.h)).join(",");
+      const lines = all.map((row) => cfg.cols.map((c) => esc(typeof c.cell(row) === "string" ? c.cell(row) : "")).join(","));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([[head, ...lines].join("\n")], { type: "text/csv" }));
+      a.download = `pocketways-${section}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch { toast("Couldn't export the list"); }
   };
 
-  const shown = useMemo(() => (rows ?? []).filter((r) => !q || cfg.text(r).toLowerCase().includes(q.toLowerCase())), [rows, q, cfg]);
+  const shown = rows ?? [];
   if (rows === null) return <div className="space-y-2 rounded-xl border border-line bg-surface p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>;
   const Icon = ICON[section];
   return (
-    <div className="rounded-xl border border-line bg-surface">
+    <div className={cn("rounded-xl border border-line bg-surface transition-opacity", fetching && "opacity-70")} aria-busy={fetching}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
         <div className="relative w-full max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -306,12 +340,12 @@ export function DataSectionView({ section }: { section: DataSection }) {
             className="h-10 w-full rounded-lg border border-line bg-surface-2 pr-3 pl-9 text-sm outline-none focus:border-primary" />
         </div>
         <span className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground">{shown.length} of {rows.length} {cfg.noun}{rows.length === 1 ? "" : "s"}{rows.length >= 500 ? " (latest 500)" : ""}</span>
-          <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}><Download /> Export CSV</Button>
+          <span className="text-xs text-muted-foreground tabular-nums">{total} {cfg.noun}{total === 1 ? "" : "s"}{dq ? " match" + (total === 1 ? "es" : "") : ""}</span>
+          <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!total}><Download /> Export CSV</Button>
         </span>
       </div>
       {!shown.length ? (
-        <EmptyState icon={Icon} title={rows.length ? "Nothing matches that search" : cfg.empty} text={rows.length ? "Try a different word." : undefined} />
+        <EmptyState icon={Icon} title={dq ? "Nothing matches that search" : cfg.empty} text={dq ? "Try a different word." : undefined} />
       ) : more ? (
         <ul className="space-y-2.5 p-3">
           {shown.map((r) => {
@@ -395,6 +429,19 @@ export function DataSectionView({ section }: { section: DataSection }) {
           ))}
         </ul>
         </>
+      )}
+      {total > 0 && (
+        <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-3 py-2.5 text-xs text-muted-foreground">
+          <span className="tabular-nums">Showing {(page - 1) * size + 1}–{Math.min(page * size, total)} of {total}</span>
+          <span className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5">Rows
+              <span className="w-[4.5rem]"><Dropdown label="Rows per page" value={String(size)} onChange={(v) => { setSize(Number(v)); setPage(1); }} options={[10, 25, 50, 100].map((n) => ({ v: String(n), label: String(n) }))} triggerClassName="h-8 bg-surface-2 px-2.5 text-xs" /></span>
+            </span>
+            <Button type="button" variant="outline" size="sm" disabled={page <= 1 || fetching} onClick={() => setPage((x) => x - 1)} aria-label="Previous page"><ChevronLeft /></Button>
+            <span className="min-w-16 text-center tabular-nums">Page {page} of {Math.max(1, Math.ceil(total / size))}</span>
+            <Button type="button" variant="outline" size="sm" disabled={page >= Math.ceil(total / size) || fetching} onClick={() => setPage((x) => x + 1)} aria-label="Next page"><ChevronRight /></Button>
+          </span>
+        </nav>
       )}
       <ConfirmDialog open={!!asking} busy={!!busy} title={`Delete this ${cfg.noun}?`} text={asking ? cfg.confirm(asking) : ""} onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)} />
     </div>

@@ -35,14 +35,14 @@ export async function GET() {
 export async function POST(req: Request) {
   const uid = await userId();
   if (!uid) return fail(401, "sign in required");
-  const off = await featureOff("reminders");
+  // three independent checks, asked together
+  const [off, allowed] = await Promise.all([featureOff("reminders"), allow("reminder", uid, 30), ensureCatalog()]);
   if (off) return fail(off.status, off.error);
-  if (!(await allow("reminder", uid, 30))) return fail(429, TOO_MANY);
+  if (!allowed) return fail(429, TOO_MANY);
   let parsed;
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }
   if (!parsed.success) return fail(400, "bad data");
   const b = parsed.data;
-  await ensureCatalog();
   if (!destOf(b.destId) || !originOf(b.from)) return fail(400, "unknown destination or city");
 
   if (b.kind === "trip") {

@@ -292,4 +292,63 @@ export const affiliateClicks = pgTable("affiliate_clicks", {
   price: integer("price"),
   /** the demo fare (no real token) rather than a live one */
   mock: boolean("mock").notNull().default(false),
+  /** the page the person was on when they pressed it, e.g. /guides/goa */
+  ref: text("ref"),
+});
+
+/** A packing list shared with a group by link: the trip it is for, and what has been ticked and added. */
+export const packLists = pgTable("pack_lists", {
+  id: text("id").primaryKey(),
+  owner: text("owner").notNull(),
+  destId: text("dest_id").notNull(),
+  fromId: text("from_id").notNull(),
+  month: integer("month").notNull(),
+  days: integer("days").notNull(),
+  group: text("group").notNull().default("friends"),
+  data: jsonb("data").$type<{ done: string[]; extra: string[]; extraDone: string[] }>().notNull(),
+  updated: integer("updated").notNull(),
+});
+
+/** One step of a visit and where the visit came from, for the source funnel in Analytics. Nothing about the person. */
+export const funnelEvents = pgTable("funnel_events", {
+  id: serial("id").primaryKey(),
+  at: integer("at").notNull(),
+  /** visit, trip, fare or book */
+  step: text("step").notNull(),
+  /** a short word such as google, instagram or direct */
+  source: text("source").notNull(),
+});
+
+/** How many times each error happened on each day, so the Errors page can show its history. */
+export const errorDaily = pgTable("error_daily", {
+  fp: text("fp").notNull(),
+  /** the day, India time, like 2026-12-08 */
+  day: text("day").notNull(),
+  count: integer("count").notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.fp, t.day] })]);
+
+/** The cheapest live fare seen for a route and month, one row per day, so people can see if now is a good price. */
+export const fareHistory = pgTable("fare_history", {
+  fromId: text("from_id").notNull(),
+  toId: text("to_id").notNull(),
+  /** the travel month, like 2026-12 */
+  month: text("month").notNull(),
+  /** the day it was seen (India time), like 2026-12-08 */
+  day: text("day").notNull(),
+  price: integer("price").notNull(),
+}, (t) => [primaryKey({ columns: [t.fromId, t.toId, t.month, t.day] })]);
+
+/** Errors from the server, the cron job and people's browsers. One row per kind of error, with a running count. */
+export const errorLog = pgTable("error_log", {
+  id: serial("id").primaryKey(),
+  /** a short hash of where and what, so the same error is one row */
+  fp: text("fp").notNull().unique(),
+  source: text("source").notNull(),
+  message: text("message").notNull(),
+  stack: text("stack").notNull().default(""),
+  path: text("path").notNull().default(""),
+  first: integer("first").notNull(),
+  last: integer("last").notNull(),
+  count: integer("count").notNull().default(1),
+  resolved: boolean("resolved").notNull().default(false),
 });
