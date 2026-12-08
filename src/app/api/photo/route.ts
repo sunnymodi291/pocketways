@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { clientIp } from "@/lib/http";
+import { allow, TOO_MANY } from "@/lib/rate-limit";
 
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -18,6 +20,7 @@ interface UnsplashHit {
 export async function GET(req: Request) {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (!/^[\p{L}\p{N} ,'&.-]{2,80}$/u.test(q)) return json({ error: "bad query" }, 400);
+  if (!(await allow("photo", clientIp(req), 200))) return json({ error: TOO_MANY }, 429); // Unsplash allows only 50 new searches an hour
   const key = process.env.UNSPLASH_ACCESS_KEY;
   if (!key) return json({ error: "UNSPLASH_ACCESS_KEY not set" }, 503);
 

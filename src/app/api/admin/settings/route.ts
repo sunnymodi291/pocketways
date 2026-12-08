@@ -4,7 +4,8 @@ import { LEGAL } from "@/lib/legal-config";
 import { SITE, layout, sendEmail } from "@/lib/email";
 import { emailUsage } from "@/lib/email-stats";
 import { fail, ok, readJson } from "@/lib/http";
-import { checkSetting, getSettings, isSettingKey, saveSettings, type SettingKey } from "@/lib/settings";
+import { actorEmail, audit } from "@/lib/audit";
+import { checkSetting, defOf, getSettings, isSettingKey, saveSettings, type SettingKey } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,14 @@ export async function PUT(req: Request) {
   }
   if (!Object.keys(patch).length) return fail(400, "nothing to change");
   try {
-    return ok({ settings: await saveSettings(patch, me), email: emailService(), usage: await emailUsage() });
+    const before = await getSettings();
+    const saved = await saveSettings(patch, me);
+    const who = await actorEmail();
+    const show = (v: unknown) => (typeof v === "boolean" ? (v ? "on" : "off") : typeof v === "string" ? `"${v}"` : String(v));
+    for (const k of Object.keys(patch) as SettingKey[]) {
+      if (before[k] !== saved[k]) await audit(who, "Setting changed", `${defOf(k)?.label ?? k}: ${show(before[k])} to ${show(saved[k])}`);
+    }
+    return ok({ settings: saved, email: emailService(), usage: await emailUsage() });
   } catch (e) {
     console.error("settings", e);
     return fail(500, "server error");

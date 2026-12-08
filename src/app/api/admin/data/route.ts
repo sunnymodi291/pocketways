@@ -1,8 +1,9 @@
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { DbNotConfigured, getDb } from "@/db";
-import { authUsers, catalogItems, destinations, polls, reminders, sharedTrips, splitGroups, userData, votes } from "@/db/schema";
+import { authUsers, catalogItems, destinations, polls, reminders, sharedTrips, splitGroups, tripBookings, userData, votes } from "@/db/schema";
 import { adminId } from "@/lib/admin";
 import { fail, ok } from "@/lib/http";
+import { forget, memo } from "@/lib/memo";
 import { SPLIT_ID, balances, owedBy, parseData, settlePlan, summarize } from "@/lib/split";
 
 export const dynamic = "force-dynamic";
@@ -27,17 +28,22 @@ export async function GET(req: Request) {
   try {
     const db = await getDb();
     if (section === "overview") {
-      const [users, pollsN, votesN, shares, rem, dests, cat, saved, splitsN] = await Promise.all([
-        count(db, authUsers), count(db, polls), count(db, votes), count(db, sharedTrips), count(db, reminders), count(db, destinations), count(db, catalogItems), count(db, userData), count(db, splitGroups),
-      ]);
-      // latest things people did, and sign-ups per week for the last 8 weeks
-      const [lastUsers, lastShares, lastPolls, lastReminders, joined] = await Promise.all([
+      const body = await memo("admin:overview", 15_000, async () => {
+      // every count in ONE query, and everything else in the same round, so the page costs one wait, not fifteen
+      const [countsRaw, lastUsers, lastShares, lastPolls, lastReminders, lastSplits, lastBookings, joined] = await Promise.all([
+        db.execute(sql`select
+          (select count(*) from ${authUsers})::int as users, (select count(*) from ${polls})::int as polls, (select count(*) from ${votes})::int as votes,
+          (select count(*) from ${sharedTrips})::int as shares, (select count(*) from ${reminders})::int as reminders, (select count(*) from ${destinations})::int as dests,
+          (select count(*) from ${catalogItems})::int as cat, (select count(*) from ${userData})::int as saved, (select count(*) from ${splitGroups})::int as splits`),
         db.select({ name: authUsers.name, at: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(5),
         db.select({ destId: sharedTrips.destId, at: sharedTrips.created }).from(sharedTrips).orderBy(desc(sharedTrips.created)).limit(5),
         db.select({ title: polls.title, at: polls.created }).from(polls).orderBy(desc(polls.created)).limit(5),
         db.select({ kind: reminders.kind, destId: reminders.destId, at: reminders.created }).from(reminders).orderBy(desc(reminders.created)).limit(5),
+        db.select({ title: splitGroups.title, at: splitGroups.created }).from(splitGroups).orderBy(desc(splitGroups.created)).limit(5),
+        db.select({ destId: tripBookings.destId, at: tripBookings.created }).from(tripBookings).orderBy(desc(tripBookings.created)).limit(5),
         db.select({ at: authUsers.createdAt }).from(authUsers).where(sql`${authUsers.createdAt} > now() - interval '8 weeks'`),
       ]);
+      const counts = (Array.isArray(countsRaw) ? countsRaw : (countsRaw as unknown as { rows: unknown[] }).rows)[0] as Record<"users" | "polls" | "votes" | "shares" | "reminders" | "dests" | "cat" | "saved" | "splits", number>;
       const week = 7 * 86400_000, nowMs = Date.now();
       const signups = Array<number>(8).fill(0);
       for (const j of joined) { const i = 7 - Math.floor((nowMs - j.at.getTime()) / week); if (i >= 0 && i < 8) signups[i]++; }
@@ -46,8 +52,12 @@ export async function GET(req: Request) {
         ...lastShares.map((x) => ({ type: "share", text: `A ${x.destId} trip was shared`, at: x.at * 1000 })),
         ...lastPolls.map((x) => ({ type: "poll", text: `Poll created: ${x.title}`, at: x.at * 1000 })),
         ...lastReminders.map((x) => ({ type: "reminder", text: `${x.kind === "fare" ? "Fare alert" : "Trip reminder"} set for ${x.destId}`, at: x.at * 1000 })),
-      ].sort((a, b) => b.at - a.at).slice(0, 8);
-      return ok({ counts: { users, polls: pollsN, votes: votesN, shares, reminders: rem, splits: splitsN, destinations: dests, catalogItems: cat, syncedAccounts: saved }, signups, activity });
+        ...lastSplits.map((x) => ({ type: "split", text: `Split sheet started: ${x.title}`, at: x.at * 1000 })),
+        ...lastBookings.map((x) => ({ type: "booking", text: `A booking was saved for ${x.destId}`, at: x.at * 1000 })),
+      ].sort((a, b) => b.at - a.at).slice(0, 15);
+      return { counts: { users: counts.users, polls: counts.polls, votes: counts.votes, shares: counts.shares, reminders: counts.reminders, splits: counts.splits, destinations: counts.dests, catalogItems: counts.cat, syncedAccounts: counts.saved }, signups, activity };
+      });
+      return ok(body);
     }
     if (section === "users") {
       const rows = await db.select({ id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(LIMIT);
@@ -135,6 +145,7 @@ export async function DELETE(req: Request) {
   const section = sectionOf(req);
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (!section || section === "overview" || !id || id.length > 64) return fail(400, "bad request");
+  forget("admin:"); // the remembered counts would still include what is about to be deleted
   try {
     const db = await getDb();
     if (section === "users") {

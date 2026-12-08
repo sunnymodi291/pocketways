@@ -5,6 +5,7 @@ import { mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, staff, staffRequests } from "@/db/schema";
 import { adminId, forgetEditors } from "@/lib/admin";
+import { actorEmail, audit } from "@/lib/audit";
 import { isAdminEmail } from "@/lib/admin-emails";
 import { fail, ok } from "@/lib/http";
 
@@ -36,7 +37,10 @@ export async function POST(req: Request) {
     const db = await getDb();
     const added = await db.insert(staff).values({ email: e.data, role: "editor", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing().returning({ e: staff.email });
     const [req] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name }); // approving a request
-    if (added.length) after(() => mailEditorApproved(e.data, req?.name)); // tell them, whether they asked or an admin added them
+    if (added.length) {
+      after(() => mailEditorApproved(e.data, req?.name)); // tell them, whether they asked or an admin added them
+      await audit(await actorEmail(), "Editor added", e.data);
+    }
     forgetEditors();
     return ok({ added: e.data });
   } catch (x) { return failDb(x); }
@@ -53,10 +57,11 @@ export async function DELETE(req: Request) {
     const db = await getDb();
     if (decline) { // ?request=... declines someone's request
       const [gone] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name });
-      if (gone) after(() => mailEditorDeclined(e.data, gone.name));
+      if (gone) { after(() => mailEditorDeclined(e.data, gone.name)); await audit(await actorEmail(), "Editor request declined", e.data); }
       return ok({ declined: e.data });
     }
-    await db.delete(staff).where(eq(staff.email, e.data));
+    const [removed] = await db.delete(staff).where(eq(staff.email, e.data)).returning({ e: staff.email });
+    if (removed) await audit(await actorEmail(), "Editor removed", e.data);
     forgetEditors();
     return ok({ removed: e.data });
   } catch (x) { return failDb(x); }

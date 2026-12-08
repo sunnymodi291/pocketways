@@ -43,6 +43,7 @@ import { PlannerLink } from "./planner-link";
 import { SectionNav } from "./section-nav";
 import { DestPhoto } from "./dest-photo";
 import { WeatherForecast } from "./weather-forecast";
+import { TripBookings } from "./trip-bookings";
 import { TripExport } from "./trip-export";
 import { SiteFooter } from "./site-footer";
 import { DishCards } from "./itinerary-view";
@@ -846,6 +847,7 @@ export function GuideDetail({
             link: typeof location === "undefined" ? undefined : location.href,
           }}
         />
+        <TripBookings destId={d.id} destName={d.name} />
       </Sec>
 
       <Sec id="food" title="What to eat" icon={Utensils}>

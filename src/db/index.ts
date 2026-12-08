@@ -23,10 +23,13 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS staff_requests (email TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, reminded INTEGER)",
   "CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated INTEGER NOT NULL, updated_by TEXT)",
   "CREATE TABLE IF NOT EXISTS catalog_changes (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, item_id TEXT NOT NULL, data JSONB NOT NULL, author_id TEXT NOT NULL, author_name TEXT NOT NULL DEFAULT '', author_email TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT, reviewed INTEGER, note TEXT, reminded INTEGER)",
+  "CREATE TABLE IF NOT EXISTS trip_bookings (id SERIAL PRIMARY KEY, user_id TEXT NOT NULL, dest_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'other', title TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', date TEXT, link TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS affiliate_clicks (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, partner TEXT NOT NULL DEFAULT 'travelpayouts', kind TEXT NOT NULL DEFAULT 'flight', dest TEXT NOT NULL, origin TEXT NOT NULL DEFAULT '', month INTEGER, price INTEGER, mock BOOLEAN NOT NULL DEFAULT FALSE)",
+  "CREATE TABLE IF NOT EXISTS audit_log (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')",
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "affiliate_clicks"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.
@@ -41,6 +44,8 @@ const MIGRATE = [
   "ALTER TABLE catalog_changes ADD COLUMN IF NOT EXISTS reminded INTEGER",
   "CREATE INDEX IF NOT EXISTS polls_creator_idx ON polls (creator)",
   "CREATE INDEX IF NOT EXISTS votes_user_idx ON votes (user_id)",
+  "CREATE INDEX IF NOT EXISTS affiliate_clicks_at_idx ON affiliate_clicks (at)",
+  "CREATE INDEX IF NOT EXISTS trip_bookings_user_idx ON trip_bookings (user_id, dest_id)",
 ];
 const MIGRATED_COLUMNS = 6;
 
@@ -71,9 +76,13 @@ function init() {
   return { db, ready };
 }
 
-const g = globalThis as unknown as { __twdb?: ReturnType<typeof init> };
+const g = globalThis as unknown as { __twdb?: ReturnType<typeof init>; __twdbTables?: number };
 
 export async function getDb() {
+  // A server that stays running (the dev server after you pull new code) keeps its old connection, which checked an
+  // older list of tables. When the list has grown, check again so new tables appear without a restart.
+  if (g.__twdb && g.__twdbTables !== TABLE_COUNT) g.__twdb = undefined;
+  g.__twdbTables = TABLE_COUNT;
   const inst = (g.__twdb ??= init());
   try {
     await inst.ready;

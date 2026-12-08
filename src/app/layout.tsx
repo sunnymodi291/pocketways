@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anuphan } from "next/font/google";
 import { DestinationsHydrator } from "@/components/destinations-hydrator";
 import { Providers } from "@/components/providers";
+import { StatusBanner } from "@/components/status-banner";
 import { ensureCatalog } from "@/lib/catalog-server";
 import "./globals.css";
 
@@ -50,6 +51,7 @@ export default async function RootLayout({
         <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
         <DestinationsHydrator catalog={catalog} />
         <Providers>{children}</Providers>
+        <StatusBanner />
       </body>
     </html>
   );

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Trend } from "@/lib/ai-draft";
 import { isCovered, lakhs, monthsOf } from "@/lib/coverage";
 import { cn } from "@/lib/utils";
+import { BarList, ColumnChart, DonutChart } from "@/components/charts";
 import { Dropdown } from "@/components/kit";
 import { Badge, EmptyState, MonthStrip, Segmented } from "./ui";
 
@@ -55,69 +56,63 @@ export type Trending = ReturnType<typeof useTrending>;
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const CHART_H = 96; // pixels for the tallest bar
 
 /**
- * Estimated share of the year's visitors for each month. Bars grow in, light up on hover or focus, and show the figure
- * for that month above the chart. Green bars are the best months to go, the busiest month has a crown, and this month
- * is marked underneath.
+ * Estimated share of the year's visitors for each month, as a column chart (hover a column for its figure). Green columns
+ * are the best months to go; the sentence above names the busiest month and whether now is a good time.
  */
 function VisitorBars({ monthly, yearly, best }: { monthly: number[]; yearly?: number; best: number[] }) {
   const now = new Date().getMonth();
-  const max = Math.max(...monthly);
-  const peak = monthly.indexOf(max);
-  const [sel, setSel] = useState<number | null>(null);
-  const [grown, setGrown] = useState(false);
-  useEffect(() => { const r = requestAnimationFrame(() => setGrown(true)); return () => cancelAnimationFrame(r); }, []);
-  const shown = sel ?? peak;
-  const count = (i: number) => (yearly ? lakhs((yearly * monthly[i]) / 100) : null);
-  const tags = [shown === peak && "busiest month", shown === now && "this month", best.includes(shown + 1) && "good time to go"].filter(Boolean) as string[];
-
+  const peak = monthly.indexOf(Math.max(...monthly));
+  const peakCount = yearly ? lakhs((yearly * monthly[peak]) / 100) : null;
   return (
-    <div onMouseLeave={() => setSel(null)}>
-      {/* the figure for the month under the pointer, or the busiest month when nothing is */}
-      <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground" aria-live="polite">
-        <b className="text-sm font-semibold text-foreground">{MONTH_FULL[shown]}</b>
-        {count(shown) ? <span><b className="tabular-nums text-foreground">about {count(shown)}</b> visitors</span> : null}
-        <span className="tabular-nums">{monthly[shown]}% of the year</span>
-        {tags.length > 0 && <span className="text-primary">· {tags.join(" · ")}</span>}
+    <div>
+      <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+        <b className="text-sm font-semibold text-foreground">{MONTH_FULL[peak]}</b> is the busiest
+        {peakCount ? <span>, about <b className="tabular-nums text-foreground">{peakCount}</b> visitors</span> : null}
+        <span className="tabular-nums">· {monthly[peak]}% of the year</span>
+        {best.includes(now + 1) && <span className="text-good">· now is a good time to go</span>}
       </p>
-      <div className="relative">
-        {[0.5, 1].map((g) => <span key={g} aria-hidden className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-line/70" style={{ bottom: g * CHART_H }} />)}
-        <div className="relative flex items-end gap-1.5" style={{ height: CHART_H + 14 }} role="group" aria-label="Estimated visitors by month">
-          {monthly.map((v, i) => {
-            const h = Math.max(5, Math.round((v / max) * CHART_H));
-            const good = best.includes(i + 1);
-            const active = shown === i;
-            return (
-              <button key={i} type="button" onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} onBlur={() => setSel(null)} onClick={() => setSel(i)}
-                aria-label={`${MONTH_FULL[i]}: about ${v} percent of the year's visitors${count(i) ? `, about ${count(i)}` : ""}`}
-                className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end outline-none">
-                {i === peak && <Crown aria-hidden className="mb-0.5 size-3 text-warn" />}
-                <span aria-hidden
-                  className={cn("w-full rounded-t-md transition-[height,background-color,opacity,transform] duration-500 ease-[var(--ease)]",
-                    good ? "bg-gradient-to-t from-good/60 to-good" : "bg-gradient-to-t from-primary/40 to-primary/80",
-                    active ? "opacity-100 [transform:scaleX(1.12)]" : sel !== null ? "opacity-45" : "opacity-90", i === now && "ring-1 ring-foreground/60 ring-offset-1 ring-offset-surface")}
-                  style={{ height: grown ? h : 0, transitionDelay: grown ? "0ms" : `${i * 25}ms` }} />
-              </button>
-            );
-          })}
+      <ColumnChart height={120} mark={[peak, ...best.map((m) => m - 1)]} outline={peak} unit="% of the year" data={MONTH.map((m, i) => ({ label: m, n: monthly[i] }))} fills={MONTH.map((_, i) => (best.includes(i + 1) ? "fill-good" : "fill-primary"))} />
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-line pt-3 text-[10px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-good" /> Best time to go</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-primary" /> Other months</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm border-2 border-foreground" /> Busiest month</span>
+      </p>
+    </div>
+  );
+}
+
+/** Three overview charts for the ideas on screen: who draws the crowds, when they all peak, and India against abroad. */
+function TrendCharts({ list }: { list: Trend[] }) {
+  const byYear = [...list].filter((t) => t.yearly).sort((a, b) => (b.yearly ?? 0) - (a.yearly ?? 0)).slice(0, 6);
+  const withMonths = list.filter((t) => t.monthly);
+  const season = MONTH.map((m, i) => ({ label: m, n: withMonths.length ? Math.round((withMonths.reduce((a, t) => a + (t.monthly?.[i] ?? 0), 0) / withMonths.length) * 10) / 10 : 0 }));
+  const abroad = list.filter((t) => t.countryCode && t.countryCode !== "IN").length;
+  const india = list.length - abroad;
+  const Panel = ({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) => (
+    <section className="min-w-0 rounded-xl border border-line bg-surface p-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3"><b className="text-sm">{title}</b>{aside && <span className="text-xs text-muted-foreground">{aside}</span>}</div>
+      {children}
+    </section>
+  );
+  return (
+    <div className="mb-4 grid gap-4 lg:grid-cols-3">
+      <Panel title="Most visitors a year" aside="AI estimate">
+        {byYear.length ? <BarList unit="visitors" rows={byYear.map((t) => ({ name: t.name, value: t.yearly ?? 0 }))} note={(r) => lakhs(r.value)} /> : <p className="py-6 text-center text-sm text-muted-foreground">No visitor estimates yet.</p>}
+      </Panel>
+      <Panel title="When these places peak" aside="average share of the year">
+        {withMonths.length ? <ColumnChart unit="% of the year" height={140} data={season} /> : <p className="py-6 text-center text-sm text-muted-foreground">No monthly estimates yet.</p>}
+      </Panel>
+      <Panel title="India or abroad" aside={`${list.length} ideas`}>
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <DonutChart label="Ideas in India and abroad" parts={[{ name: "In India", value: india, fill: "fill-primary" }, { name: "Abroad", value: abroad, fill: "fill-blue" }].filter((p) => p.value > 0)} format={(n) => `${n} ideas`} className="size-36" />
+          <ul className="space-y-1.5 text-sm">
+            <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-primary" /> In India <b className="tabular-nums">{india}</b></li>
+            <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-blue" /> Abroad <b className="tabular-nums">{abroad}</b></li>
+          </ul>
         </div>
-      </div>
-      <div className="mt-1.5 flex gap-1.5 pb-3" aria-hidden>
-        {MONTH.map((m, i) => (
-          <span key={m} className={cn("relative flex-1 text-center text-[10px] transition-colors", shown === i ? "font-semibold text-foreground" : "text-muted-foreground")}>
-            {m}
-            {i === now && <span className="absolute top-full left-1/2 mt-1 size-1 -translate-x-1/2 rounded-full bg-primary" />}
-          </span>
-        ))}
-      </div>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-line pt-3 text-[10px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-good" /> Good time to go</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-primary/80" /> Other months</span>
-        <span className="inline-flex items-center gap-1.5"><Crown className="size-3 text-warn" /> Busiest</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-1 rounded-full bg-primary" /> Now</span>
-      </p>
+      </Panel>
     </div>
   );
 }
@@ -249,6 +244,7 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
           action={!tr.visible.length ? <Button type="button" variant="outline" onClick={tr.refresh} disabled={tr.loading}>Find new ideas</Button> : undefined} />
       ) : (
         <>
+          <TrendCharts list={shown} />
           <ul className="grid gap-3">{shown.map((t) => <Card key={t.name} t={t} onAdd={() => onAdd({ name: t.name, countryCode: t.countryCode })} onDismiss={() => tr.dismiss(t)} />)}</ul>
           <p className="mt-4 text-[11px] text-muted-foreground">Visitor numbers are the AI&apos;s estimates from general tourism knowledge, not official counts. Use them to compare months and places, not as exact figures.</p>
         </>

@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  BarChart3,
   BellRing,
   Building2,
   ClipboardCheck,
@@ -16,6 +17,7 @@ import {
   TrendingUp,
   Users,
   Receipt,
+  ScrollText,
   Settings,
   Vote,
 } from "lucide-react";
@@ -28,6 +30,8 @@ import { useAccount } from "@/lib/use-account";
 import { Logo } from "@/components/header";
 import { cn } from "@/lib/utils";
 import { ActivitySection } from "./activity-section";
+import { AnalyticsSection } from "./analytics-section";
+import { AuditSection } from "./audit-section";
 import { ChangesSection, useChanges } from "./changes-section";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
@@ -50,6 +54,12 @@ const NAV: {
         label: "Overview",
         blurb: "How the app is doing and what needs your attention.",
         icon: LayoutDashboard,
+      },
+      {
+        key: "analytics",
+        label: "Analytics",
+        blurb: "Sign-ups, what people make, popular places and email use.",
+        icon: BarChart3,
       },
     ],
   },
@@ -141,6 +151,12 @@ const NAV: {
   {
     group: "Site",
     items: [
+      {
+        key: "audit",
+        label: "Audit log",
+        blurb: "Who changed which setting, and when.",
+        icon: ScrollText,
+      },
       {
         key: "settings",
         label: "Settings",
@@ -255,22 +271,7 @@ export function AdminDashboard({
               : undefined;
   };
 
-  const nav = (
-    <nav aria-label="Admin sections" className="space-y-4">
-      {NAV.map((g) => ({
-        ...g,
-        items: g.items.filter((i) => canOpen(role, i.key)),
-      }))
-        .filter((g) => g.items.length)
-        .map((g) => (
-          <div key={g.group || "top"}>
-            {g.group && (
-              <span className="mb-1 block px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                {g.group}
-              </span>
-            )}
-            <ul className="space-y-0.5">
-              {g.items.map((i) => {
+const link = (i: (typeof ALL)[number]) => {
                 const n = count(i.key);
                 return (
                   <li key={i.key}>
@@ -290,7 +291,7 @@ export function AdminDashboard({
                       }}
                       aria-current={i.key === key ? "page" : undefined}
                       className={cn(
-                        "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors [@media(max-height:800px)]:py-1.5",
                         i.key === key
                           ? "bg-primary/10 text-primary"
                           : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
@@ -299,21 +300,45 @@ export function AdminDashboard({
                       {i.key === key && (
                         <span
                           aria-hidden
-                          className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full bg-primary"
+                          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-primary"
                         />
                       )}
-                      <i.icon className="size-4" />{" "}
-                      <span className="flex-1 text-left">{i.label}</span>
+                      <i.icon className={cn("size-4 shrink-0 transition-transform", i.key !== key && "group-hover:scale-110")} />{" "}
+                      <span className="min-w-0 flex-1 truncate text-left">{i.label}</span>
                       {n !== undefined && (
-                        <span className="rounded-full bg-surface-2 px-2 text-[11px] tabular-nums text-muted-foreground">
-                          {n}
+                        <span
+                          className={cn(
+                            "min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 tabular-nums",
+                            i.key === "changes"
+                              ? "bg-primary font-semibold text-primary-foreground" // something waiting for you
+                              : i.key === key
+                                ? "bg-primary/15 text-primary"
+                                : "bg-surface-2 text-muted-foreground",
+                          )}
+                        >
+                          {n > 999 ? `${(n / 1000).toFixed(1)}k` : n}
                         </span>
                       )}
                     </Link>
                   </li>
                 );
-              })}
-            </ul>
+              };
+
+  const nav = (
+    <nav aria-label="Admin sections" className="space-y-6 [@media(max-height:800px)]:space-y-4">
+      {NAV.map((g) => ({
+        ...g,
+        items: g.items.filter((i) => canOpen(role, i.key)),
+      }))
+        .filter((g) => g.items.length)
+        .map((g) => (
+          <div key={g.group || "top"}>
+            {g.group && (
+              <span className="mb-1.5 flex items-center gap-2 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase after:h-px after:flex-1 after:bg-line">
+                {g.group}
+              </span>
+            )}
+            <ul className="space-y-1">{g.items.map(link)}</ul>
           </div>
         ))}
     </nav>
@@ -384,7 +409,7 @@ export function AdminDashboard({
 
       <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-6 md:grid-cols-[230px_1fr]">
         <aside className="hidden md:block">
-          <div className="sticky top-20">{nav}</div>
+          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{nav}</div>
         </aside>
         <main id="main" className="min-w-0">
           <div className="mb-5">
@@ -411,6 +436,8 @@ export function AdminDashboard({
             )}
             {key === "team" && admin && <TeamSection />}
             {key === "settings" && admin && <SettingsSection />}
+            {key === "analytics" && admin && <AnalyticsSection />}
+            {key === "audit" && admin && <AuditSection />}
           {key === "activity" && admin && <ActivitySection />}
             {key === "overview" && admin && (
               <OverviewSection
@@ -491,7 +518,7 @@ export function AdminDashboard({
           className="w-72 gap-0 border-line p-4 sm:max-w-xs"
         >
           <SheetTitle className="mb-4 text-base">Admin menu</SheetTitle>
-          {nav}
+          <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{nav}</div>
           <Link
             href="/"
             onClick={() => setMenu(false)}

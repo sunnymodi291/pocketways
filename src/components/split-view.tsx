@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft, ArrowRight, ArrowUpRight, BedDouble, Bus, Check, CircleAlert, CircleEllipsis, Copy, HandCoins, Link2, Loader2, Mountain, PartyPopper,
-  Pencil, Plus, Receipt, Search, ShoppingBag, Trash2, UserCheck, UserPlus, Utensils, X,
+  Pencil, Plus, Receipt, Search, ShoppingBag, Trash2, UserCheck, UserPlus, Utensils, Wallet, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,26 +13,27 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { waUrl } from "@/lib/links";
-import { CATEGORIES, MAX_MEMBERS, balances, inr, owedBy, settlePlan, settleText, summarize, type Category, type Expense } from "@/lib/split";
+import { CATEGORIES, MAX_MEMBERS, balances, inr, owedBy, parseDecimal, settlePlan, settleText, summarize, type Category, type Expense } from "@/lib/split";
 import { SplitApiError, splitApi, splitMessage, splitOp, todayIso, type GroupData, type MyGroup } from "@/lib/split-client";
 import { useAccount } from "@/lib/use-account";
 import { copyText, useCopied } from "@/lib/use-copied";
 import { cn } from "@/lib/utils";
 import { Segmented } from "./admin/ui";
 import { WhatsAppIcon } from "./brand-icons";
+import { DonutChart } from "./charts";
 import { Header } from "./header";
 import { Dropdown } from "./kit";
 import { SavedHost } from "./saved-host";
 import { CATEGORY_LABEL, SplitExpenseDialog } from "./split-expense-dialog";
 
 /** One colour and icon per category, used on the list, the chart and the filters, so a category looks the same everywhere. */
-const CAT: Record<Category, { icon: React.ComponentType<{ className?: string }>; tile: string; stroke: string; dot: string }> = {
-  food: { icon: Utensils, tile: "bg-primary/15 text-primary", stroke: "stroke-primary", dot: "bg-primary" },
-  stay: { icon: BedDouble, tile: "bg-blue/15 text-blue", stroke: "stroke-blue", dot: "bg-blue" },
-  transport: { icon: Bus, tile: "bg-warn/15 text-warn", stroke: "stroke-warn", dot: "bg-warn" },
-  activities: { icon: Mountain, tile: "bg-good/15 text-good", stroke: "stroke-good", dot: "bg-good" },
-  shopping: { icon: ShoppingBag, tile: "bg-bad/15 text-bad", stroke: "stroke-bad", dot: "bg-bad" },
-  other: { icon: CircleEllipsis, tile: "bg-surface-2 text-muted-foreground", stroke: "stroke-muted-foreground", dot: "bg-muted-foreground" },
+const CAT: Record<Category, { icon: React.ComponentType<{ className?: string }>; tile: string; stroke: string; fill: string; dot: string }> = {
+  food: { icon: Utensils, tile: "bg-primary/15 text-primary", stroke: "stroke-primary", fill: "fill-primary", dot: "bg-primary" },
+  stay: { icon: BedDouble, tile: "bg-blue/15 text-blue", stroke: "stroke-blue", fill: "fill-blue", dot: "bg-blue" },
+  transport: { icon: Bus, tile: "bg-warn/15 text-warn", stroke: "stroke-warn", fill: "fill-warn", dot: "bg-warn" },
+  activities: { icon: Mountain, tile: "bg-good/15 text-good", stroke: "stroke-good", fill: "fill-good", dot: "bg-good" },
+  shopping: { icon: ShoppingBag, tile: "bg-bad/15 text-bad", stroke: "stroke-bad", fill: "fill-bad", dot: "bg-bad" },
+  other: { icon: CircleEllipsis, tile: "bg-surface-2 text-muted-foreground", stroke: "stroke-muted-foreground", fill: "fill-muted-foreground", dot: "bg-muted-foreground" },
 };
 const MODE_WORD = { equal: "equally", exact: "by amount", percent: "by percent", shares: "by shares" } as const;
 
@@ -66,23 +67,9 @@ function Skel() {
   );
 }
 
-/** A ring chart of spending by category. Pure SVG, so it needs no library and follows the theme colours. */
-function Donut({ parts, total }: { parts: { category: Category; amount: number }[]; total: number }) {
-  const r = 52;
-  const C = 2 * Math.PI * r;
-  let used = 0;
-  return (
-    <svg viewBox="0 0 140 140" className="size-44 shrink-0 -rotate-90" role="img" aria-label="Spending by category">
-      <circle cx="70" cy="70" r={r} fill="none" strokeWidth="16" className="stroke-surface-2" />
-      {parts.map((p) => {
-        const len = (p.amount / total) * C;
-        const seg = Math.max(0, len - 2);
-        const el = <circle key={p.category} cx="70" cy="70" r={r} fill="none" strokeWidth="16" strokeDasharray={`${seg} ${C - seg}`} strokeDashoffset={-used} className={CAT[p.category].stroke} />;
-        used += len;
-        return el;
-      })}
-    </svg>
-  );
+/** A ring chart of spending by category (Recharts), in the same colours as the list and the filters. */
+function Donut({ parts }: { parts: { category: Category; amount: number }[] }) {
+  return <DonutChart label="Spending by category" format={(n) => inr(Math.round(n))} parts={parts.map((p) => ({ name: CATEGORY_LABEL[p.category], value: p.amount, fill: CAT[p.category].fill }))} />;
 }
 
 type Aside = "settle" | "balances" | "spend" | "people";
@@ -106,6 +93,7 @@ export function SplitView({ id }: { id: string }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | "all">("all");
   const [aside, setAside] = useState<Aside>("settle");
+  const [budgetEdit, setBudgetEdit] = useState<string | null>(null); // the budget being typed, or null when the form is folded away
   const [onExpenses, setOnExpenses] = useState(true); // on a phone the expenses and the side panels take turns
 
   const query = useQuery({
@@ -189,6 +177,51 @@ export function SplitView({ id }: { id: string }) {
 
   /* ---------------- pieces ---------------- */
 
+  /** The trip budget: a bar of what is spent against it, or a quiet way to set one. Anyone on the sheet can set it. */
+  const budgetBlock = (g: GroupData, v: NonNullable<typeof view>) => {
+    const budget = g.budget ?? 0;
+    const spent = v.sum.total;
+    const over = budget > 0 && spent > budget;
+    const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+    const save = () => {
+      const n = parseDecimal(budgetEdit ?? "");
+      if (n === null) { toast("Type the budget as a number, like 25000"); return; }
+      run({ op: "setBudget", amount: n }, n ? "Budget saved" : "Budget removed", () => setBudgetEdit(null));
+    };
+    if (budgetEdit !== null) {
+      return (
+        <form className="mt-5 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
+          <label className="flex min-w-0 flex-1 basis-48 items-center gap-2 rounded-lg border border-line bg-surface px-3 focus-within:border-primary">
+            <span className="text-sm text-muted-foreground">₹</span>
+            <input autoFocus inputMode="decimal" aria-label="Trip budget in rupees" placeholder="Total budget for the trip" value={budgetEdit} onChange={(e) => setBudgetEdit(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setBudgetEdit(null); }} className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          </label>
+          <Button type="submit" size="sm" disabled={op.isPending}><Check /> Save</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setBudgetEdit(null)}>Cancel</Button>
+        </form>
+      );
+    }
+    if (!budget) {
+      return (
+        <button type="button" onClick={() => setBudgetEdit("")} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"><Wallet className="size-4" /> Set a trip budget</button>
+      );
+    }
+    return (
+      <div className="mt-5 rounded-2xl bg-surface/60 p-3.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><Wallet className="size-3.5" /> Trip budget {inr(budget)}</span>
+          <b className={cn("text-sm tabular-nums", over ? "text-bad" : "text-good")}>{over ? `${inr(spent - budget)} over` : `${inr(budget - spent)} left`}</b>
+        </div>
+        <div role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-2">
+          <i className={cn("block h-full rounded-full transition-[width] duration-500", over ? "bg-bad" : pct >= 85 ? "bg-warn" : "bg-good")} style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
+          <span>{inr(spent)} spent · {pct}%{!over && pct >= 85 && " · nearly used up"}</span>
+          <button type="button" onClick={() => setBudgetEdit(String(budget / 100))} className="font-medium text-primary hover:underline">Change</button>
+        </p>
+      </div>
+    );
+  };
+
   const hero = (g: GroupData, v: NonNullable<typeof view>) => {
     const mine = g.me ? v.bal.find((b) => b.id === g.me) : null;
     const net = mine?.net ?? 0;
@@ -218,6 +251,7 @@ export function SplitView({ id }: { id: string }) {
             ))}
           </dl>
         </div>
+        {budgetBlock(g, v)}
         <div className="mt-5 flex flex-wrap gap-2">
           <Button className="max-lg:hidden" onClick={() => { setEditing(null); setAdding(true); }}><Plus /> Add expense</Button>
           <Button variant="outline" className="bg-surface/60 max-lg:flex-1" onClick={() => goAside("settle")} disabled={!v.plan.length && !g.expenses.length}><HandCoins /> Settle up{v.plan.length > 0 && <span className="ml-1 rounded-full bg-primary/15 px-1.5 text-[11px] text-primary">{v.plan.length}</span>}</Button>
@@ -401,7 +435,7 @@ export function SplitView({ id }: { id: string }) {
       <div className="space-y-5">
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <div className="relative">
-            <Donut parts={v.sum.byCategory} total={v.sum.total} />
+            <Donut parts={v.sum.byCategory} />
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><span className="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Total</span><b className="text-lg tabular-nums">{inr(v.sum.total)}</b></div></div>
           </div>
           <ul className="w-full min-w-0 flex-1 space-y-1.5">

@@ -16,6 +16,7 @@ export const SETTING_DEFS = [
   // site
   { key: "maintenance.on", kind: "bool", group: "site", label: "Maintenance mode", blurb: "Visitors see a \"back soon\" page instead of the site. The admin area, sign-in and the daily job keep working, so you can still turn it off.", default: false },
   { key: "maintenance.message", kind: "text", group: "site", label: "Maintenance message", blurb: "Shown to visitors during maintenance. Leave empty for the standard message.", default: "", max: 300, placeholder: "We are making Pocketways better and will be back shortly." },
+  { key: "banner.message", kind: "text", group: "site", label: "Notice banner", blurb: "A short notice shown to every visitor, like \"Emails are delayed today\". Visitors can close it. Leave empty for no notice.", default: "", max: 200, placeholder: "Booking emails are running late today." },
   { key: "signups.open", kind: "bool", group: "site", label: "Allow new sign-ups", blurb: "Off: people who already have an account can still sign in, but nobody new can join. Admins and editors can always sign in.", default: true },
 
   // emails: the first one is the master switch

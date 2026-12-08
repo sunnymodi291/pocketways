@@ -247,3 +247,49 @@ export const tripReactions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tripId, t.userId, t.emoji] })],
 );
+
+/** A booking a signed-in person keeps for one of their trips: a ticket, a stay, a confirmation code or a link to it. */
+export const tripBookings = pgTable("trip_bookings", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  /** the destination the trip is to */
+  destId: text("dest_id").notNull(),
+  kind: text("kind").notNull().default("other"),
+  title: text("title").notNull(),
+  /** confirmation or PNR code */
+  ref: text("ref").notNull().default(""),
+  /** the day it is for, YYYY-MM-DD */
+  date: text("date"),
+  /** where the booking can be opened online */
+  link: text("link").notNull().default(""),
+  note: text("note").notNull().default(""),
+  created: integer("created").notNull(),
+});
+
+/** Who changed which admin setting and when. Append only: nothing in the app edits or removes a row. */
+export const auditLog = pgTable("audit_log", {
+  id: serial("id").primaryKey(),
+  at: integer("at").notNull(),
+  /** the admin's email */
+  actor: text("actor").notNull(),
+  action: text("action").notNull(),
+  detail: text("detail").notNull().default(""),
+});
+
+/**
+ * One row each time someone presses an affiliate booking link (today: "Book this fare", through Travelpayouts).
+ * Holds the route and price only: no name, account, address or device, so it is not personal data.
+ */
+export const affiliateClicks = pgTable("affiliate_clicks", {
+  id: serial("id").primaryKey(),
+  at: integer("at").notNull(),
+  partner: text("partner").notNull().default("travelpayouts"),
+  kind: text("kind").notNull().default("flight"),
+  dest: text("dest").notNull(),
+  origin: text("origin").notNull().default(""),
+  month: integer("month"),
+  /** the return fare shown on the button, in rupees */
+  price: integer("price"),
+  /** the demo fare (no real token) rather than a live one */
+  mock: boolean("mock").notNull().default(false),
+});

@@ -39,6 +39,7 @@ function view(row: Row, who: Who) {
     ownerName: d.members.find((m) => m.user === row.owner)?.name ?? null,
     ownerMember: d.members.find((m) => m.user === row.owner)?.id ?? null,
     members: d.members.map((m) => ({ id: m.id, name: m.name, joined: !!m.user })),
+    budget: d.budget ?? 0,
     expenses: d.expenses,
     settlements: d.settlements,
   };

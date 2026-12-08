@@ -115,11 +115,11 @@ export interface Member {
 export type Expense = z.infer<typeof stored>;
 export type Settlement = z.infer<typeof settlement>;
 /** What the database holds in `data`. `rev` goes up by one on every change; it is how two editors are kept from overwriting each other. */
-export type GroupData = { rev: number; members: Member[]; expenses: Expense[]; settlements: Settlement[] };
+export type GroupData = { rev: number; members: Member[]; expenses: Expense[]; settlements: Settlement[]; /** the trip budget in paise; empty means none set */ budget?: number };
 /** What the pages work with: the same, minus account ids. */
-export interface GroupBody { members: { id: string; name: string; /** has an account on the sheet (joined), as opposed to a name someone typed in */ joined?: boolean }[]; expenses: Expense[]; settlements: Settlement[] }
+export interface GroupBody { /** the trip budget in paise; 0 means none set */ budget?: number; members: { id: string; name: string; /** has an account on the sheet (joined), as opposed to a name someone typed in */ joined?: boolean }[]; expenses: Expense[]; settlements: Settlement[] }
 
-const groupData = z.object({ rev: z.number().int().default(1), members: z.array(member).default([]), expenses: z.array(stored).default([]), settlements: z.array(settlement).default([]) });
+const groupData = z.object({ rev: z.number().int().default(1), members: z.array(member).default([]), expenses: z.array(stored).default([]), settlements: z.array(settlement).default([]), budget: z.number().int().min(0).max(MAX_PAISE).optional() });
 export const emptyData = (): GroupData => ({ rev: 1, members: [], expenses: [], settlements: [] });
 /** Reads whatever the database holds; anything unreadable becomes an empty sheet rather than an error. */
 export const parseData = (raw: unknown): GroupData => {
@@ -283,6 +283,8 @@ export const opSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("deleteExpense"), id: entryId }),
   z.object({ op: z.literal("addSettlement"), from: memberId, to: memberId, amount: paise, date }),
   z.object({ op: z.literal("deleteSettlement"), id: entryId }),
+  /** the trip budget for the whole group; 0 clears it */
+  z.object({ op: z.literal("setBudget"), amount: z.number().int().min(0).max(MAX_PAISE) }),
   z.object({ op: z.literal("renameGroup"), title: text(60).pipe(z.string().min(1, "Give the sheet a title")) }),
 ]);
 export type Op = z.infer<typeof opSchema>;
@@ -379,6 +381,9 @@ export function applyOp(d: GroupData, op: Op, actor: Actor, newId: () => string 
     case "deleteSettlement":
       find(d.settlements, op.id, "Payment");
       next.settlements = d.settlements.filter((s) => s.id !== op.id);
+      break;
+    case "setBudget":
+      next.budget = op.amount || undefined;
       break;
     case "renameGroup":
       break; // the title lives beside the data, so the server handles it

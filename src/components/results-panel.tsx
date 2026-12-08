@@ -23,6 +23,7 @@ import { DishCards } from "./itinerary-view";
 import { EditableItinerary } from "./editable-itinerary";
 import { editKey, useEdits } from "@/lib/edits";
 import { TripExport } from "./trip-export";
+import { logClick } from "@/lib/track";
 import { DestPhoto } from "./dest-photo";
 import { FareAlert } from "./fare-alert";
 import { WeatherForecast } from "./weather-forecast";
@@ -396,7 +397,7 @@ export function TripDetail({ onShareCard }: { onShareCard: (id: string) => void 
             <Section title="Prices and booking">
               {live?.link ? (
                 <div className="mb-2.5">
-                  <Button asChild className="w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored"><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
+                  <Button asChild className="w-full"><a href={String(live.link)} target="_blank" rel="noopener sponsored" onClick={() => logClick({ kind: "flight", dest: d.id, from: S.from, month: S.month, price: typeof live.price === "number" ? Math.round(live.price) : undefined, mock: !!live.mock })}><Plane /> Book this fare · {fmt(live.price)} return</a></Button>
                   <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Cheapest return found for {MONTHS[S.month - 1]}{live.fetched_at ? `, checked ${agoLabel(live.fetched_at)}` : ""}. Opens the booking site.</p>
                 </div>
               ) : (

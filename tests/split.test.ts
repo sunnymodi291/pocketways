@@ -362,6 +362,17 @@ describe("changing a sheet", () => {
     d = applyOp(d, { op: "deleteSettlement", id: d.settlements[0].id }, actor);
     expect(d.settlements).toHaveLength(0);
   });
+  it("budget: set, change and clear it; bad amounts are refused", () => {
+    let d = sheet();
+    expect(d.budget).toBeUndefined();
+    d = applyOp(d, parseOp({ op: "setBudget", amount: 2500000 }), actor);
+    expect(d.budget).toBe(2500000);
+    expect(parseData(JSON.parse(JSON.stringify(d))).budget).toBe(2500000); // survives being stored
+    d = applyOp(d, parseOp({ op: "setBudget", amount: 0 }), actor);
+    expect(d.budget).toBeUndefined();
+    expect(() => parseOp({ op: "setBudget", amount: -1 })).toThrow();
+    expect(() => parseOp({ op: "setBudget", amount: 1.5 })).toThrow();
+  });
   it("caps people and expenses", () => {
     let d = sheet(["P0"]);
     for (let i = 1; i < MAX_MEMBERS; i++) d = applyOp(d, { op: "addMember", name: `P${i}` }, actor, nid, mid);

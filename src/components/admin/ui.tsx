@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { ColumnChart } from "@/components/charts";
 import { useGlide } from "@/lib/use-glide";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -76,20 +77,9 @@ export function MonthStrip({ best = [], avoid = [] }: { best?: unknown; avoid?: 
   );
 }
 
-/** A tiny bar chart. */
+/** A small column chart (drawn with Recharts). */
 export function Bars({ values, labels }: { values: number[]; labels?: string[] }) {
-  const max = Math.max(1, ...values);
-  return (
-    <div className="flex h-28 items-end gap-2" role="img" aria-label={`Values: ${values.join(", ")}`}>
-      {values.map((v, i) => (
-        <div key={i} className="flex flex-1 flex-col items-center justify-end gap-1">
-          <span className="text-[11px] font-medium tabular-nums text-muted-foreground">{v}</span>
-          <span className="w-full rounded-t-md bg-primary/80 transition-all" style={{ height: `${Math.max(4, (v / max) * 72)}px`, opacity: v ? 1 : 0.25 }} />
-          {labels && <span className="text-[10px] text-muted-foreground">{labels[i]}</span>}
-        </div>
-      ))}
-    </div>
-  );
+  return <ColumnChart height={112} data={values.map((n, i) => ({ label: labels?.[i] ?? String(i + 1), n }))} />;
 }
 /**
  * A row of options in one rounded track, like a switch with several positions. A filled pill glides to the chosen

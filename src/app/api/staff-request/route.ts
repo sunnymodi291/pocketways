@@ -7,6 +7,7 @@ import { DbNotConfigured, getDb } from "@/db";
 import { staffRequests } from "@/db/schema";
 import { roleOfEmail } from "@/lib/staff-roles";
 import { fail, ok } from "@/lib/http";
+import { allow, TOO_MANY } from "@/lib/rate-limit";
 import { featureOff } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
   if (!s?.user?.id || !email) return fail(401, "sign in first");
   const off = await featureOff("editorRequests");
   if (off) return fail(off.status, off.error);
+  if (!(await allow("staffreq", s.user.id, 5))) return fail(429, TOO_MANY);
   let body: unknown;
   try { body = await req.json(); } catch { body = {}; }
   const note = z.string().trim().max(300).safeParse((body as { note?: unknown })?.note ?? "");

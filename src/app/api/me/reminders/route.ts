@@ -6,6 +6,7 @@ import { reminders } from "@/db/schema";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { IATA, destOf, originOf } from "@/lib/engine";
 import { fail, ok } from "@/lib/http";
+import { allow, TOO_MANY } from "@/lib/rate-limit";
 import { featureOff, limit } from "@/lib/settings";
 import { todayIST, diffDays } from "@/lib/reminder-dates";
 
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
   if (!uid) return fail(401, "sign in required");
   const off = await featureOff("reminders");
   if (off) return fail(off.status, off.error);
+  if (!(await allow("reminder", uid, 30))) return fail(429, TOO_MANY);
   let parsed;
   try { parsed = body.safeParse(await req.json()); } catch { return fail(400, "bad json"); }
   if (!parsed.success) return fail(400, "bad data");
