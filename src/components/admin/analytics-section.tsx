@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarList, ColumnChart, TrendChart } from "@/components/charts";
 import { destOf, originOf } from "@/lib/engine";
-import { sourceName, STEP_LABEL, STEPS } from "@/lib/source";
+import { sourceName, STEP_LABEL } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { EmptyState, Segmented } from "./ui";
 
@@ -100,6 +100,108 @@ function Card({ title, aside, children, className }: { title: string; aside?: Re
 }
 
 /** A titled group of cards, so the page reads top to bottom: money, growth, activity, booking links, places, email. */
+type Totals = Data["funnel2"]["totals"];
+const STEP_KEYS = ["visit", "trip", "fare", "book"] as const;
+const pct = (n: number, of: number) => (of > 0 ? Math.min(100, (n / of) * 100) : 0);
+const fmtPct = (v: number) => (v === 0 ? "0%" : v >= 10 ? `${Math.round(v)}%` : `${v.toFixed(1)}%`);
+
+/**
+ * A funnel the way product-analytics tools show it: numbered steps with the count that reached each one, the share that
+ * made it from the step before, and who dropped off in between; then a breakdown by source with the same step-to-step
+ * conversion for each. Text and numbers, not bars.
+ */
+function Funnel({ data, days }: { data: Data["funnel2"]; days: number }) {
+  const t: Totals = data.totals;
+  if (t.visit === 0) {
+    return <div className="rounded-xl border border-line bg-surface"><EmptyState icon={MousePointerClick} title="No visits counted yet" text="Visits are counted as people open the site. Open the site in a private window (with Do Not Track off) and this fills in within a minute." /></div>;
+  }
+  const overall = pct(t.book, t.visit);
+  // the source with the best booking rate, among those with enough visits to mean something
+  const best = [...data.sources].filter((x) => x.visit >= 3 && x.book > 0).sort((x, y) => pct(y.book, y.visit) - pct(x.book, x.visit))[0]?.source ?? null;
+  return (
+    <div className="grid gap-4 lg:grid-cols-5">
+      <section className="rounded-xl border border-line bg-surface lg:col-span-2">
+        <header className="border-b border-line px-4 py-3">
+          <span className="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Overall conversion</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <b className={cn("text-3xl leading-none font-semibold tabular-nums", overall > 0 ? "text-good" : "text-foreground")}>{fmtPct(overall)}</b>
+            <span className="text-xs text-muted-foreground">{t.visit} {t.visit === 1 ? "visit" : "visits"} → {t.book} clicked Book · last {days} days</span>
+          </div>
+        </header>
+        <ol className="px-4 py-3">
+          {STEP_KEYS.map((k, i) => {
+            const n = t[k];
+            const prev = i ? t[STEP_KEYS[i - 1]] : null;
+            const lost = prev === null ? 0 : Math.max(0, prev - n);
+            return (
+              <li key={k}>
+                {prev !== null && (
+                  <div className="my-1.5 ml-[13px] flex items-center gap-2 border-l-2 border-dashed border-line py-1.5 pl-5 text-xs">
+                    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium", lost ? "bg-bad/10 text-bad" : "bg-surface-2 text-muted-foreground")}>
+                      <ArrowDownRight className="size-3" /> {lost} dropped off{prev ? ` (${fmtPct(100 - pct(n, prev))})` : ""}
+                    </span>
+                    <span className="font-medium text-good tabular-nums">{fmtPct(pct(n, prev))} continued</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-3">
+                  <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", k === "book" ? "bg-good/15 text-good" : "bg-primary/10 text-primary")}>{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <b className="block text-sm font-semibold">{STEP_LABEL[k]}</b>
+                    <span className="text-xs text-muted-foreground">{i === 0 ? "Everyone who opened the site" : `${fmtPct(pct(n, t.visit))} of all visits`}</span>
+                  </div>
+                  <b className="text-2xl leading-none font-semibold tabular-nums">{n}</b>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface lg:col-span-3">
+        <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <h4 className="text-sm font-semibold">Breakdown by source</h4>
+          <span className="text-xs text-muted-foreground">% = reached this step from the one before</span>
+        </header>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[460px] text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-[11px] tracking-wide text-muted-foreground uppercase">
+                <th className="px-4 py-2 font-semibold">Source</th>
+                <th className="px-2 py-2 text-right font-semibold">Visited</th>
+                <th className="px-2 py-2 text-right font-semibold">Trip</th>
+                <th className="px-2 py-2 text-right font-semibold">Live fare</th>
+                <th className="px-2 py-2 text-right font-semibold">Book</th>
+                <th className="px-4 py-2 text-right font-semibold">Overall</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {data.sources.map((x) => {
+                const cells = [
+                  { n: x.trip, v: pct(x.trip, x.visit) },
+                  { n: x.fare, v: pct(x.fare, x.trip) },
+                  { n: x.book, v: pct(x.book, x.fare) },
+                ];
+                const all = pct(x.book, x.visit);
+                return (
+                  <tr key={x.source} className="align-top">
+                    <td className="max-w-[160px] px-4 py-2.5"><b className="block truncate font-medium">{sourceName(x.source)}</b>{x.source === best && <span className="text-[10px] font-semibold tracking-wide text-good uppercase">Best converting</span>}</td>
+                    <td className="px-2 py-2.5 text-right"><b className="tabular-nums">{x.visit}</b></td>
+                    {cells.map((c, i) => (
+                      <td key={i} className="px-2 py-2.5 text-right"><b className="block tabular-nums">{fmtPct(c.v)}</b><span className="text-[11px] text-muted-foreground tabular-nums">{c.n}</span></td>
+                    ))}
+                    <td className="px-4 py-2.5 text-right"><span className={cn("inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums", all > 0 ? "bg-good/10 text-good" : "bg-surface-2 text-muted-foreground")}>{fmtPct(all)}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="border-t border-line px-4 py-3 text-xs text-muted-foreground">Overall is visits that ended in a click on Book. Tag a link you share with <code className="rounded bg-surface-2 px-1">?utm_source=name</code> to see it as its own row.</p>
+      </section>
+    </div>
+  );
+}
+
 /** The download button: the same height and corners as the period switch beside it, and it says "Downloaded" for a moment so a click never feels ignored. */
 function CsvButton({ onClick }: { onClick: () => void }) {
   const [done, setDone] = useState(false);
@@ -243,41 +345,8 @@ export function AnalyticsSection() {
         </div>
       </Section>
 
-      <Section title="Where visitors come from" text="How far each visit got, by where it started. Each step is counted once per visit, from the day this was switched on.">
-        {d.funnel2.totals.visit === 0 ? (
-          <div className="rounded-xl border border-line bg-surface"><EmptyState icon={MousePointerClick} title="No visits counted yet" text="Visits are counted as people open the site. Open the site in a private window (and with Do Not Track off) and this fills in within a minute." /></div>
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-2">
-              <Card className="h-full" title="The journey" aside={`${d.funnel2.totals.visit} visits in ${n} days`}>
-                <BarList tone="text-primary" unit="visits" rows={STEPS.map((k) => ({ name: STEP_LABEL[k], value: d.funnel2.totals[k] }))} fills={["fill-blue", "fill-primary", "fill-primary", "fill-good"]} note={(r) => `${d.funnel2.totals.visit ? Math.round((r.value / d.funnel2.totals.visit) * 100) : 0}%`} />
-                <p className="mt-3 text-xs text-muted-foreground">The percentage is of all visits. {d.funnel2.totals.book > 0 ? `${((d.funnel2.totals.book / d.funnel2.totals.visit) * 100).toFixed(1)}% of visits ended in a click on Book.` : "Nobody has clicked Book yet."}</p>
-              </Card>
-            </div>
-            <div className="lg:col-span-3">
-              <Card className="h-full" title="By source" aside="where the visit started">
-                <div className="-mx-1 overflow-x-auto">
-                  <table className="w-full min-w-[420px] text-sm">
-                    <thead><tr className="text-left text-[11px] tracking-wide text-muted-foreground uppercase"><th className="px-1 py-1.5 font-semibold">Source</th><th className="px-1 py-1.5 text-right font-semibold">Visited</th><th className="px-1 py-1.5 text-right font-semibold">Trip</th><th className="px-1 py-1.5 text-right font-semibold">Fare</th><th className="px-1 py-1.5 text-right font-semibold">Book</th><th className="px-1 py-1.5 text-right font-semibold">Rate</th></tr></thead>
-                    <tbody className="divide-y divide-line">
-                      {d.funnel2.sources.map((x) => (
-                        <tr key={x.source}>
-                          <td className="max-w-[140px] truncate px-1 py-2 font-medium">{sourceName(x.source)}</td>
-                          <td className="px-1 py-2 text-right tabular-nums">{x.visit}</td>
-                          <td className="px-1 py-2 text-right text-muted-foreground tabular-nums">{x.trip}</td>
-                          <td className="px-1 py-2 text-right text-muted-foreground tabular-nums">{x.fare}</td>
-                          <td className="px-1 py-2 text-right font-semibold tabular-nums">{x.book}</td>
-                          <td className={cn("px-1 py-2 text-right tabular-nums", x.book ? "font-semibold text-good" : "text-muted-foreground")}>{x.visit ? `${((x.book / x.visit) * 100).toFixed(1)}%` : "–"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">Rate is visits that ended in a click on Book. Tag a link you share with <code className="rounded bg-surface-2 px-1">?utm_source=name</code> to see it as its own row.</p>
-              </Card>
-            </div>
-          </div>
-        )}
+      <Section title="Where visitors come from" text="A funnel: how many visits reached each step, and where they dropped off. Each step is counted once per visit, from the day this was switched on.">
+        <Funnel data={d.funnel2} days={n} />
       </Section>
 
       <Section title="Booking links" text='Clicks on "Book this fare". Earnings only count once a booking is confirmed.'>
