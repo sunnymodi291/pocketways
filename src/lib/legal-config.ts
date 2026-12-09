@@ -11,4 +11,6 @@ export const LEGAL = {
   jurisdiction: "India",
   /** How long poll data is kept (see src/lib/poll.ts). */
   pollRetentionDays: 60,
+  /** How long recorded pages and clicks (journeys, heatmaps, retention) are kept before they are removed automatically. One number, read everywhere. */
+  visitRetentionDays: 30,
 } as const;

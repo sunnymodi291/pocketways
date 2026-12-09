@@ -1,6 +1,7 @@
 "use client";
 
-import { classify, type Step } from "./source";
+import { mayLink, mayTrack } from "./consent";
+import { classify, deviceOf, type Step } from "./source";
 
 const beacon = (url: string, body: string) => {
   try {
@@ -30,16 +31,41 @@ function sourceOfVisit(): string {
   } catch { return "direct"; }
 }
 
+/** A random word for this tab's visit, made once and kept only in the tab (gone when it closes). It is not tied to the person. */
+export function visitId(): string {
+  let v = sessionStorage.getItem("pw-vid");
+  if (!v) { v = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); sessionStorage.setItem("pw-vid", v); }
+  return v;
+}
+
+/**
+ * When the person is signed in, tells the server which account this visit belongs to (the server reads the account from
+ * the session, never from this request). Tried again on each page load until it works. Sends nothing for visitors who
+ * are not signed in beyond the check itself, and nothing when Do Not Track is on.
+ */
+export function identifyVisit() {
+  try {
+    if (!mayLink() || sessionStorage.getItem("pw-id")) return; // only after Allow
+    void fetch("/api/track/identify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vid: visitId() }), keepalive: true })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j?.identified) sessionStorage.setItem("pw-id", "1"); })
+      .catch(() => {});
+  } catch { /* never throw */ }
+}
+
 /**
  * Counts one step of this visit (visited, opened a trip, saw a live fare, clicked Book), once per visit, with where the
  * visit came from. Sends nothing when the browser says Do Not Track, and nothing about the person.
  */
 export function trackStep(step: Step) {
   try {
-    if (navigator.doNotTrack === "1" || location.pathname.startsWith("/admin")) return;
+    if (!mayTrack()) return;
     const flag = `pw-step:${step}`;
     if (sessionStorage.getItem(flag)) return;
     sessionStorage.setItem(flag, "1");
-    beacon("/api/track/step", JSON.stringify({ step, source: sourceOfVisit() }));
+    // the visit's start time lives only in this tab, so "how long until they got here" needs no id
+    const began = Number(sessionStorage.getItem("pw-t0")) || Date.now();
+    if (step === "visit" || !sessionStorage.getItem("pw-t0")) sessionStorage.setItem("pw-t0", String(began));
+    beacon("/api/track/step", JSON.stringify({ step, source: sourceOfVisit(), device: deviceOf(window.innerWidth), vid: visitId(), secs: Math.round((Date.now() - began) / 1000) }));
   } catch { /* never throw */ }
 }

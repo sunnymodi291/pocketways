@@ -145,12 +145,15 @@ export function PollView({ id }: { id: string }) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const end = useMutation({
     mutationFn: () => pollApi<PollData>(`/${id}/end`, {}),
-    onSuccess: (d) => {
-      qc.setQueryData<PollData>(key, (old) => (old ? { ...old, closed: true, closes: d.closes } : d));
+    onMutate: () => {
+      const prev = qc.getQueryData<PollData>(key);
+      if (prev) qc.setQueryData<PollData>(key, { ...prev, closed: true }); // shows as ended at once
       setConfirmEnd(false);
       toast("Poll ended. The results are final.");
+      return { prev };
     },
-    onError: (e) => { toast(pollMessage(e)); setConfirmEnd(false); },
+    onSuccess: (d) => qc.setQueryData<PollData>(key, (old) => (old ? { ...old, closed: true, closes: d.closes } : d)),
+    onError: (e, _v, ctx) => { toast(pollMessage(e)); if (ctx?.prev) qc.setQueryData(key, ctx.prev); },
   });
 
   const [editOpen, setEditOpen] = useState(false);
@@ -167,13 +170,15 @@ export function PollView({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const del = useMutation({
     mutationFn: () => pollApi<{ deleted: boolean }>(`/${id}`, undefined, "DELETE"),
+    onMutate: () => {
+      toast("Poll deleted");
+      router.push("/account#polls"); // leave at once
+    },
     onSuccess: () => {
       qc.removeQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: ["my-polls"] });
-      toast("Poll deleted");
-      router.push("/account#polls");
     },
-    onError: (e) => { toast(pollMessage(e)); setConfirmDelete(false); },
+    onError: (e) => { toast(pollMessage(e)); setConfirmDelete(false); qc.invalidateQueries({ queryKey: ["my-polls"] }); },
   });
 
   const data = poll.data;

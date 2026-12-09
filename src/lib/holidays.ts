@@ -120,3 +120,57 @@ export const breakName = (b: Break) => {
   const names = [...new Set(b.holidays.map((h) => h.name))];
   return names.join(" + ") + (b.days >= 5 ? " break" : " long weekend");
 };
+/**
+ * Leave planner: the best runs of days off in the next `months` months for someone who can take up to `maxLeave` working
+ * days off. Every run is built around at least one public holiday, starts and ends on a day that is off anyway (a leave day
+ * is never wasted at the edge), and uses only the leave days it needs. A run is dropped when another run covers it with no
+ * more leave. Sorted by start date; use `bestFirst` to rank by how much time off you get.
+ */
+export function leaveWindows(now = new Date(), months = 12, feed: Holiday[] = [], maxLeave = 2): Break[] {
+  const today = startOfDay(now);
+  const horizon = addDays(today, months * 31);
+  const all = new Map<string, Holiday>();
+  for (let y = today.getFullYear(); y <= horizon.getFullYear() + 1; y++) for (const h of holidaysFor(y, feed)) all.set(h.date, h);
+  const isOff = (d: Date) => d.getDay() === 0 || d.getDay() === 6 || all.has(ymd(d));
+
+  const found = new Map<string, Break>();
+  for (let s = today; s <= horizon; s = addDays(s, 1)) {
+    if (!isOff(s) || isOff(addDays(s, -1)) && addDays(s, -1) >= today) continue; // begin at the start of a run of days off
+    let e = s, used = 0;
+    // walk forward, spending a leave day on each working day, until the leave runs out
+    for (let d = addDays(s, 1); d <= addDays(horizon, 14); d = addDays(d, 1)) {
+      if (!isOff(d)) { if (used >= maxLeave) break; used++; }
+      e = d;
+    }
+    while (!isOff(e) && e > s) { e = addDays(e, -1); used--; } // never end on a leave day
+    const leave: Date[] = [];
+    const hs: Holiday[] = [];
+    for (let d = s; d <= e; d = addDays(d, 1)) { if (!isOff(d)) leave.push(d); const h = all.get(ymd(d)); if (h) hs.push(h); }
+    const days = Math.round((e.getTime() - s.getTime()) / 864e5) + 1;
+    if (!hs.length || days < (leave.length ? 4 : 3)) continue;
+    found.set(`${ymd(s)}|${ymd(e)}`, { start: s, end: e, days, leave, holidays: hs });
+  }
+  const list = [...found.values()];
+  return list
+    .filter((w) => !list.some((o) => o !== w && o.start <= w.start && o.end >= w.end && o.leave.length <= w.leave.length && (o.start < w.start || o.end > w.end || o.leave.length < w.leave.length)))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+/** Orders breaks by the time off you get, then the least leave, then soonest. */
+export const bestFirst = (list: Break[]): Break[] => [...list].sort((a, b) => b.days - a.days || a.leave.length - b.leave.length || a.start.getTime() - b.start.getTime());
+
+export type Crowd = { level: "high" | "medium" | "low"; why: string };
+const BIG = /diwali|deepavali|holi|christmas|dussehra|durga|navratri|ganesh|eid|onam|pongal|new year/i;
+/**
+ * How busy the trains, flights and hotels are likely to be for a break. A rule of thumb from the holidays inside it, not live
+ * demand: festival breaks and the Christmas to New Year stretch fill early, long breaks fill more than short ones.
+ */
+export function crowdOf(b: Break): Crowd {
+  const festival = b.holidays.find((h) => BIG.test(h.name));
+  const nye = (b.start.getMonth() === 11 && b.end.getDate() >= 24) || (b.end.getMonth() === 0 && b.end.getDate() <= 3) || (b.start.getMonth() === 11 && b.start.getDate() >= 24);
+  if (festival) return { level: "high", why: `${festival.name} fills trains, flights and hotels early. Book 6 to 8 weeks ahead; fares are usually higher.` };
+  if (nye) return { level: "high", why: "The Christmas and New Year stretch is the busiest of the year. Book early; fares are usually higher." };
+  if (b.days >= 5) return { level: "medium", why: "A long break: popular routes sell out. Book a few weeks ahead." };
+  if (b.days >= 4) return { level: "medium", why: "A four-day break is popular for short trips. Book 2 to 3 weeks ahead." };
+  return { level: "low", why: "Usually quieter than festival breaks, but weekend trains can still fill." };
+}

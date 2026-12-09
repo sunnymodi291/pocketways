@@ -1,5 +1,6 @@
 "use client";
 
+import { trackStep } from "@/lib/track";
 import { Check, ClipboardCopy, Link2, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -92,6 +93,7 @@ export function PackingList({ d, month, days, group, from, remoteId }: { d: Dest
       const r = await fetch("/api/pack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dest: d.id, from, month, days, group, data: saved }) });
       if (!r.ok) throw new Error();
       const url = `${location.origin}/pack/${(await r.json()).id}`;
+      trackStep("pack");
       if (navigator.share) { try { await navigator.share({ title: `Packing for ${d.name}`, url }); return; } catch { /* cancelled: copy instead */ } }
       await navigator.clipboard.writeText(url).catch(() => {});
       toast("Link copied. Anyone signed in who opens it ticks the same list.");

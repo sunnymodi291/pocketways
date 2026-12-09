@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanSource, sourceName } from "@/lib/source";
+import { classify, cleanSource, deviceOf, sourceName } from "@/lib/source";
 
 const self = "pocketways.app";
 
@@ -29,5 +29,15 @@ describe("where a visit came from", () => {
     expect(cleanSource("x".repeat(100))).toHaveLength(30);
     expect(sourceName("google")).toBe("Google");
     expect(sourceName("blog.example.com")).toBe("blog.example.com");
+  });
+});
+
+describe("kind of screen", () => {
+  it("is worked out from the width only", () => {
+    expect(deviceOf(390)).toBe("mobile");
+    expect(deviceOf(768)).toBe("tablet");
+    expect(deviceOf(1440)).toBe("desktop");
+    expect(deviceOf(639)).toBe("mobile");
+    expect(deviceOf(1024)).toBe("desktop");
   });
 });

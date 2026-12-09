@@ -251,6 +251,7 @@ export function AppShell() {
         <>
           <aside
             aria-label="Your trip filters"
+            data-view="results"
             className={cn(panel, "tw-fade min-[1101px]:top-[76px] min-[1101px]:bottom-3 min-[1101px]:left-3 min-[1101px]:w-[380px]", tab === "filters" ? "flex" : "max-[1100px]:hidden")}
           >
             <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-5">
@@ -264,6 +265,7 @@ export function AppShell() {
 
           <aside
             aria-label="Trips"
+            data-view="results"
             className={cn(panel, "tw-fade min-[1101px]:top-[76px] min-[1101px]:right-3 min-[1101px]:bottom-3 min-[1101px]:w-[420px]", tab === "trips" ? "flex" : "max-[1100px]:hidden")}
           >
             {selectedId ? <TripDetail onShareCard={(id) => setCardInput({ kind: "trip", trip: { id, from: S.from, days: S.days, travelers: S.travelers, stay: S.stay }, month: S.month })} /> : <ResultsList onSurprise={surprise} />}

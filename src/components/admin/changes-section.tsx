@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, ClipboardCheck, Loader2, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ClipboardCheck, Loader2, MapPin, Search, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FIELDS, type Item, type Kind } from "./fields";
-import { Badge, EmptyState } from "./ui";
+import { cn } from "@/lib/utils";
+import { Badge, EmptyState, Segmented } from "./ui";
 
 export type Change = {
   id: number; kind: Kind; itemId: string; data: Item; authorId: string; authorName: string; authorEmail: string;
@@ -64,6 +65,8 @@ export function ChangesSection({ role, changes, live, onDecided }: {
   const [rejecting, setRejecting] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [gone, setGone] = useState<Record<number, Change["status"]>>({}); // decided in this visit, shown at once
+  const [tab, setTab] = useState<"waiting" | "decided" | "all">("waiting");
+  const [q, setQ] = useState("");
 
   if (changes === null) return <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full rounded-xl" />)}</div>;
   if (!changes.length) {
@@ -91,16 +94,33 @@ export function ChangesSection({ role, changes, live, onDecided }: {
   const tone = (s: Change["status"]) => (s === "approved" ? "good" : s === "rejected" ? "bad" : "warn");
   const label = (s: Change["status"]) => (s === "approved" ? "Approved" : s === "rejected" ? "Rejected" : role === "admin" ? "Waiting for you" : "Waiting for approval");
 
+  const statusOf = (c: Change) => gone[c.id] ?? c.status;
+  const counts = { waiting: changes.filter((c) => statusOf(c) === "pending").length, approved: changes.filter((c) => statusOf(c) === "approved").length, rejected: changes.filter((c) => statusOf(c) === "rejected").length };
+  const shown = changes.filter((c) => (tab === "all" || (tab === "waiting") === (statusOf(c) === "pending")) && (!q.trim() || `${nameOf(c.kind, c.data)} ${c.authorName} ${c.authorEmail}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const KIND_ICON = { destination: MapPin, origin: Building2, vibe: Sparkles } as const;
+
   return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {([["Waiting", counts.waiting, "text-primary"], ["Approved", counts.approved, "text-good"], ["Rejected", counts.rejected, "text-bad"]] as const).map(([l, v, c]) => (
+          <div key={l} className="min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5 sm:px-4 sm:py-3"><span className="block truncate text-xs text-muted-foreground">{l}</span><b className={cn("mt-0.5 block text-xl tabular-nums sm:text-2xl", v > 0 && c)}>{v}</b></div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 sm:max-w-xs"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or editor" aria-label="Search changes" className="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-sm outline-none focus:border-primary" /></div>
+        <Segmented value={tab} onChange={setTab} label="Show" options={[{ value: "waiting", label: "Waiting", badge: counts.waiting }, { value: "decided", label: "Decided" }, { value: "all", label: "All" }]} />
+      </div>
+      {!shown.length && <div className="rounded-xl border border-line bg-surface"><EmptyState icon={ClipboardCheck} title={tab === "waiting" ? "Nothing waiting" : "Nothing here"} text={q ? "Try a different search." : tab === "waiting" ? "Everything has been decided." : "No changes in this view."} /></div>}
     <ul className="space-y-3">
-      {changes.map((c) => {
+      {shown.map((c) => {
         const status = gone[c.id] ?? c.status;
         const waiting = status === "pending";
         const before = live(c.kind, c.itemId);
         const rows = waiting && role === "admin" ? diff(c.kind, before, c.data) : [];
         return (
-          <li key={c.id} className="rounded-xl border border-line bg-surface p-4">
+          <li key={c.id} className={cn("overflow-hidden rounded-xl border border-line border-l-4 bg-surface p-4", status === "approved" ? "border-l-good" : status === "rejected" ? "border-l-bad" : "border-l-primary")}>
             <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+              {(() => { const I = KIND_ICON[c.kind]; return <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><I className="size-5" /></span>; })()}
               <div className="min-w-0 flex-1">
                 <b className="block truncate text-sm font-semibold">{nameOf(c.kind, c.data)}</b>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -119,11 +139,16 @@ export function ChangesSection({ role, changes, live, onDecided }: {
                   {!before && <p className="text-muted-foreground">A new {NOUN[c.kind].toLowerCase()}. It appears on the site when you approve it.</p>}
                   {before && !rows.length && <p className="text-muted-foreground">Nothing differs from what is live now.</p>}
                   {before && rows.length > 0 && (
-                    <dl className="space-y-2">
+                    <dl className="space-y-2.5">
+                      <p className="text-muted-foreground">{rows.length} field{rows.length === 1 ? "" : "s"} changed</p>
                       {rows.slice(0, 12).map((d) => (
                         <div key={d.key}>
-                          <dt className="font-semibold">{d.label}</dt>
-                          <dd className="mt-0.5 break-words text-muted-foreground"><s className="text-bad/80">{d.from}</s> <span aria-hidden>→</span> <span className="text-foreground">{d.to}</span></dd>
+                          <dt className="mb-1 font-semibold">{d.label}</dt>
+                          <dd className="grid items-stretch gap-1.5 sm:grid-cols-[1fr_auto_1fr]">
+                            <span className="min-w-0 rounded-md bg-bad/10 px-2 py-1.5 break-words text-bad/90"><span className="mb-0.5 block text-[10px] font-semibold uppercase opacity-70">Now</span>{d.from}</span>
+                            <ArrowRight aria-hidden className="mx-auto hidden size-4 self-center text-muted-foreground sm:block" />
+                            <span className="min-w-0 rounded-md bg-good/10 px-2 py-1.5 break-words text-good"><span className="mb-0.5 block text-[10px] font-semibold uppercase opacity-70">After</span>{d.to}</span>
+                          </dd>
                         </div>
                       ))}
                       {rows.length > 12 && <p className="text-muted-foreground">and {rows.length - 12} more fields</p>}
@@ -156,5 +181,6 @@ export function ChangesSection({ role, changes, live, onDecided }: {
         );
       })}
     </ul>
+    </div>
   );
 }

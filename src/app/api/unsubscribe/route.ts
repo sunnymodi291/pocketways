@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { reminders } from "@/db/schema";
+import { fareTips, reminders } from "@/db/schema";
 import { validUnsubscribe } from "@/lib/unsubscribe";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export async function GET(req: Request) {
   try {
     const db = await getDb();
     await db.delete(reminders).where(eq(reminders.userId, u));
+    await db.delete(fareTips).where(eq(fareTips.userId, u));
   } catch {
     return page("Something went wrong", "We couldn't update your reminders. Please try again, or delete them from your account page.", 500);
   }

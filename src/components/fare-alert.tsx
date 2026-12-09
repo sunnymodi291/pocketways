@@ -1,5 +1,6 @@
 "use client";
 
+import { trackStep } from "@/lib/track";
 import { BellRing, Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -61,6 +62,7 @@ export function FareAlert({ from, destId, month, price }: { from: string; destId
       const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!r.ok || !j.id) throw new Error(j.error || "Couldn't set the alert");
       setWatch({ id: j.id, threshold: n });
+      trackStep("alert");
       manageToast(`Alert set. We'll email you if ${MONTHS[month - 1]} fares fall below ${fmt(n)}.`, "reminders", router.push);
     } catch (e) {
       toast((e as Error).message || "Couldn't set the alert. Try again");
@@ -71,12 +73,11 @@ export function FareAlert({ from, destId, month, price }: { from: string; destId
 
   const stop = async () => {
     if (!watch) return;
-    setBusy(true);
-    const r = await fetch(`/api/me/reminders?id=${watch.id}`, { method: "DELETE" }).catch(() => null);
-    setBusy(false);
-    if (!r?.ok) return toast("Couldn't stop the alert. Try again");
-    setWatch(null);
+    const before = watch;
+    setWatch(null); // stops at once; comes back only if the server refuses
     toast("Alert stopped");
+    const r = await fetch(`/api/me/reminders?id=${before.id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { setWatch(before); toast("Couldn't stop the alert. Try again"); }
   };
 
   return (

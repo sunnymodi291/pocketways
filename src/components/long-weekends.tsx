@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarRange, ChevronRight, Info } from "lucide-react";
+import { trackStep } from "@/lib/track";
+import { CalendarRange, ChevronRight, Info, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { computeResults, fmt, guideState, hrsLabel, MONTHS } from "@/lib/engine";
-import { breakName, upcomingBreaks, type Break, type Holiday } from "@/lib/holidays";
+import { bestFirst, breakName, crowdOf, leaveWindows, ymd, type Break, type Holiday } from "@/lib/holidays";
 import { iconByName } from "@/lib/icons";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ function BreakCard({ b, from, budget }: { b: Break; from: string; budget: number
   );
   const top = results.slice(0, 3);
   const moves = b.holidays.some((h) => h.moves);
+  const crowd = crowdOf(b);
   return (
     <article className="rounded-xl border border-line bg-surface p-4">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -36,9 +38,15 @@ function BreakCard({ b, from, budget }: { b: Break; from: string; budget: number
           <p className="text-[13px] text-muted-foreground">{rangeFmt(b.start, b.end)} · {b.days} days</p>
         </div>
         <span className={cn("rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium", b.leave.length ? "border-warn/40 bg-warn/10 text-warn" : "border-good/30 bg-good/15 text-good")}>
-          {b.leave.length ? `Take ${dateFmt(b.leave[0])} off` : "No leave needed"}
+          {b.leave.length ? `${b.leave.length} leave ${b.leave.length === 1 ? "day" : "days"} → ${b.days} days off` : "No leave needed"}
         </span>
       </header>
+      {b.leave.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Take off: <b className="font-medium text-foreground">{b.leave.map(dateFmt).join(", ")}</b></p>}
+      <p className={cn("mt-2 flex items-start gap-1.5 rounded-lg px-2.5 py-1.5 text-xs", crowd.level === "high" ? "bg-bad/10 text-bad" : crowd.level === "medium" ? "bg-warn/10 text-warn" : "bg-surface-2 text-muted-foreground")}>
+        {crowd.level === "low" ? <Users className="mt-0.5 size-3.5 shrink-0" /> : <TrendingUp className="mt-0.5 size-3.5 shrink-0" />}
+        <span><b className="font-semibold">{crowd.level === "high" ? "Very busy" : crowd.level === "medium" ? "Busy" : "Quieter"}.</b> {crowd.why}</span>
+      </p>
+      <Link href={`/hub/new?from=${from}&dates=${ymd(b.start)}_${ymd(b.end)}`} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"><Users className="size-3.5" /> Plan this with friends</Link>
       {moves && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Info className="size-3.5 shrink-0" /> Festival dates can shift by a day. Confirm before booking.</p>}
 
       {top.length ? (
@@ -72,6 +80,8 @@ export function LongWeekends() {
   const home = useTrip((s) => s.S.from);
   const [from, setFrom] = useState(home);
   const [budget, setBudget] = useState(15000);
+  const [leave, setLeave] = useState(2); // working days off the person can take
+  const [order, setOrder] = useState<"best" | "soon">("best");
   const [now, setNow] = useState<Date | null>(null);
   /** null while loading; an empty list means the live feed was unavailable, so the built-in rules are used */
   const [feed, setFeed] = useState<Holiday[] | null>(null);
@@ -83,7 +93,11 @@ export function LongWeekends() {
       .then((d: { holidays?: Holiday[] }) => { setFeed(d.holidays ?? []); setLive(!!d.holidays?.length); })
       .catch(() => setFeed([]));
   }, []);
-  const breaks = useMemo(() => (now && feed ? upcomingBreaks(now, 12, feed) : []), [now, feed]);
+  const breaks = useMemo(() => {
+    if (!now || !feed) return [];
+    const list = leaveWindows(now, 12, feed, leave);
+    return order === "best" ? bestFirst(list) : list;
+  }, [now, feed, leave, order]);
 
   return (
     <>
@@ -95,13 +109,22 @@ export function LongWeekends() {
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><CalendarRange className="size-6" /></span>
           Long weekends
         </h1>
-        <p className="mt-2 max-w-[60ch] text-muted-foreground">The next holiday breaks, including ones where a single day off gives you four. Each shows the trips that fit from your city and budget.</p>
+        <p className="mt-2 max-w-[60ch] text-muted-foreground">Tell us how many leave days you can take and we find the best windows in the next year, stretching your leave around public holidays. Each window shows the trips that fit your city and budget, and how busy it is likely to be.</p>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-[220px_200px]">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-[220px_200px_200px]">
           <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Starting from</span><Dropdown label="Starting from" value={from} onChange={setFrom} options={originOptions()} /></label>
           <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Budget per person</span>
             <Dropdown label="Budget per person" value={String(budget)} onChange={(v) => setBudget(Number(v))} options={BUDGETS.map((b) => ({ v: String(b), label: fmt(b) }))} />
           </label>
+          <label><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Leave you can take</span>
+            <Dropdown label="Leave you can take" value={String(leave)} onChange={(v) => { setLeave(Number(v)); if (Number(v) > 0) trackStep("leave"); }} options={[0, 1, 2, 3, 4, 5].map((n) => ({ v: String(n), label: n === 0 ? "None (holidays only)" : `${n} working ${n === 1 ? "day" : "days"}` }))} />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Order">
+          {([["best", "Most days off first"], ["soon", "Soonest first"]] as const).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setOrder(k)} aria-pressed={order === k} className={cn("h-8 rounded-full border px-3 text-xs font-medium transition-colors", order === k ? "border-primary bg-primary/10 text-primary" : "border-line text-muted-foreground hover:border-primary/40 hover:text-foreground")}>{label}</button>
+          ))}
+          {!!breaks.length && <span className="text-xs text-muted-foreground">{breaks.length} windows in the next 12 months</span>}
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">

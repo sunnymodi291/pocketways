@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DeleteAll } from "@/components/delete-all";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FareTipsCard } from "@/components/fare-tips-card";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
 
 interface Item { id: string; kind: "trip" | "fare"; destId: string; from: string; startDate: string | null; days: number | null; month: number | null; threshold: number | null }
@@ -19,23 +20,27 @@ export function RemindersList({ email }: { email: string }) {
   }, []);
   useEffect(load, [load]);
 
+  // gone from the list at once; it comes back only if the server refuses
   const remove = async (id: string) => {
-    const r = await fetch(`/api/me/reminders?id=${id}`, { method: "DELETE" });
-    if (!r.ok) return toast("Couldn't delete it. Try again");
+    const before = list;
     setList((l) => (l ?? []).filter((x) => x.id !== id));
     toast("Reminder deleted");
+    const r = await fetch(`/api/me/reminders?id=${id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { setList(before); toast("Couldn't delete it. Try again"); }
   };
 
   const removeAll = async () => {
-    const r = await fetch("/api/me/reminders?all=1", { method: "DELETE" });
-    if (!r.ok) return void toast("Couldn't delete them. Try again");
+    const before = list;
     setList([]);
     toast("All reminders and fare alerts deleted");
+    const r = await fetch("/api/me/reminders?all=1", { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { setList(before); toast("Couldn't delete them. Try again"); }
   };
 
   if (list === null) return <div className="px-5 py-4"><Skeleton className="h-9 w-full" /></div>;
   return (
     <>
+      <FareTipsCard />
       {!list.length ? (
         <div className="px-5 py-4 text-[13px] text-muted-foreground">No reminders yet. Use <b className="text-foreground">Remind me</b> on an itinerary, or <b className="text-foreground">Email me if it drops</b> next to a live fare.</div>
       ) : (

@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarList, ColumnChart, TrendChart } from "@/components/charts";
 import { destOf, originOf } from "@/lib/engine";
-import { sourceName, STEP_LABEL } from "@/lib/source";
+import { downloadXlsx, type Sheet } from "@/lib/xlsx";
+import { sourceName } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { EmptyState, Segmented } from "./ui";
 
@@ -13,27 +14,48 @@ type Period = "7" | "30" | "90";
 /** The page a click came from, in plain words. */
 const pageName = (p: string) => (p === "/" ? "Home page" : p.startsWith("/guides/") ? "Guide: " + (destOf(p.split("/")[2])?.name ?? p.split("/")[2]) : p);
 
-/** A spreadsheet of what is on screen, for a monthly report. Opens in Excel or Google Sheets. */
-function exportCsv(d: Data) {
-  const q = (v: string | number) => '"' + String(v).replace(/"/g, '""') + '"';
-  const rows: (string | number)[][] = [
-    ["Pocketways analytics", "last " + d.days + " days"], [],
-    ["Summary", "This period", "Before"],
-    ["New people", d.users.now, d.users.prev], ["Things made", d.made.now, d.made.prev], ["Booking clicks", d.clicks.now, d.clicks.prev], ["Active makers", d.active, ""], [],
-    ["Made", "This period", "Before", "All time"], ...d.made.kinds.map((k) => [k.kind, k.now, k.prev, k.all]), [],
-    ["Day", "Sign-ups", "Made", "Booking clicks"], ...d.users.series.map((u, i) => [u.day, u.n, d.made.series[i]?.n ?? 0, d.clicks.series[i]?.n ?? 0]), [],
-    ["Popular place", "Count"], ...d.places.map((x) => [destOf(x.id)?.name ?? x.id, x.n]), [],
-    ["Home city", "Count"], ...d.homes.map((x) => [originOf(x.id)?.name ?? x.id, x.n]), [],
-    ["Source", "Visited", "Opened a trip", "Saw a live fare", "Clicked Book"], ...d.funnel2.sources.map((x) => [sourceName(x.source), x.visit, x.trip, x.fare, x.book]), [],
-    ["Clicks came from", "Count"], ...d.clicks.sources.map((x) => [pageName(x.id), x.n]), [],
-    ["Emails today", d.email.today.sent, "of", d.email.limit],
+/** The affiliate revenue, as shown under Revenue on the page: what was earned in rupees, the exchange rate used, and the balance in each currency. */
+function revenueSheet(d: Data): Sheet {
+  const r = d.revenue;
+  const columns: Sheet["columns"] = [{ h: "Item", w: 34 }, { h: "Amount", w: 16, t: "m" }, { h: "Note", w: 52 }];
+  const base = { name: "Revenue", title: "Revenue", columns };
+  if (r.status === "unconfigured") return { ...base, note: "Revenue tracking is not connected, so there is nothing to report.", rows: [] };
+  if (r.status === "error") return { ...base, note: `Revenue could not be loaded: ${r.message}`, rows: [] };
+  const bal = r.balances.filter((x) => x.currency !== "RUB" || x.amount > 0);
+  return {
+    ...base,
+    note: `Balance with the affiliate partner at the time of the export. Partners are paid after a booking is confirmed, so this can lag the clicks.`,
+    rows: [
+      ["Earned, in rupees (INR)", typeof r.inr === "number" ? r.inr : null, r.usdInr ? `Converted at today's rate of ${r.usdInr.toFixed(2)} rupees to the US dollar` : "Exchange rate was not available"],
+      ...(r.usdInr ? [["Exchange rate (rupees per US dollar)", r.usdInr, "Rate used for the conversion"]] : []),
+      ...bal.map((x) => [`Balance held (${x.currency})`, x.amount, "In the currency the partner pays in"]),
+    ],
+  };
+}
+
+/** The report as a formatted Excel workbook: a summary, then one sheet each for what people made, day by day, places, sources and where clicks came from. */
+function exportXlsx(d: Data) {
+  const share = (n: number, all: number) => (all ? n / all : 0);
+  const change = (now: number, prev: number) => (prev ? now / prev - 1 : null);
+  const kinds = d.made.kinds;
+  const placeTotal = d.places.reduce((t, x) => t + x.n, 0), homeTotal = d.homes.reduce((t, x) => t + x.n, 0), clickTotal = d.clicks.sources.reduce((t, x) => t + x.n, 0);
+  const sheets: Sheet[] = [
+    { name: "Summary", title: "Pocketways analytics", note: `Last ${d.days} days, compared with the ${d.days} days before. Exported ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.`,
+      columns: [{ h: "Measure", w: 26 }, { h: "This period", w: 14, t: "n" }, { h: "Before", w: 14, t: "n" }, { h: "Change", w: 12, t: "p" }],
+      rows: [["New people", d.users.now, d.users.prev, change(d.users.now, d.users.prev)], ["Things made", d.made.now, d.made.prev, change(d.made.now, d.made.prev)], ["Booking clicks", d.clicks.now, d.clicks.prev, change(d.clicks.now, d.clicks.prev)], ["Active makers", d.active, null, null], ["Emails sent today", d.email.today.sent, null, null], ["Daily email limit", d.email.limit, null, null]] },
+    revenueSheet(d),
+    { name: "What people made", title: "What people made", columns: [{ h: "Kind", w: 26 }, { h: "This period", w: 14, t: "n" }, { h: "Before", w: 14, t: "n" }, { h: "Change", w: 12, t: "p" }, { h: "All time", w: 14, t: "n" }],
+      rows: [...kinds.map((k) => [k.kind, k.now, k.prev, change(k.now, k.prev), k.all]), ["Total", d.made.now, d.made.prev, change(d.made.now, d.made.prev), kinds.reduce((t, k) => t + k.all, 0)]], total: true },
+    { name: "Day by day", title: "Day by day", columns: [{ h: "Day", w: 14 }, { h: "Sign-ups", w: 12, t: "n" }, { h: "Made", w: 12, t: "n" }, { h: "Booking clicks", w: 16, t: "n" }],
+      rows: [...d.users.series.map((u, i) => [u.day, u.n, d.made.series[i]?.n ?? 0, d.clicks.series[i]?.n ?? 0]), ["Total", d.users.series.reduce((t, u) => t + u.n, 0), d.made.series.reduce((t, u) => t + u.n, 0), d.clicks.series.reduce((t, u) => t + u.n, 0)]], total: true },
+    { name: "Popular places", title: "Popular places", columns: [{ h: "Place", w: 28 }, { h: "Count", w: 12, t: "n" }, { h: "Share", w: 12, t: "p" }], rows: d.places.map((x) => [destOf(x.id)?.name ?? x.id, x.n, share(x.n, placeTotal)]) },
+    { name: "Home cities", title: "Home cities", columns: [{ h: "Home city", w: 28 }, { h: "Count", w: 12, t: "n" }, { h: "Share", w: 12, t: "p" }], rows: d.homes.map((x) => [originOf(x.id)?.name ?? x.id, x.n, share(x.n, homeTotal)]) },
+    { name: "Sources", title: "Where visitors come from", note: "How far each source's visitors got.",
+      columns: [{ h: "Source", w: 26 }, { h: "Visited", w: 12, t: "n" }, { h: "Opened a trip", w: 15, t: "n" }, { h: "Saw a live fare", w: 16, t: "n" }, { h: "Clicked Book", w: 14, t: "n" }, { h: "Visit to Book", w: 14, t: "p" }],
+      rows: d.funnel2.sources.map((x) => [sourceName(x.source), x.visit, x.trip, x.fare, x.book, share(x.book, x.visit)]) },
+    { name: "Clicks came from", title: "Where booking clicks came from", columns: [{ h: "Page", w: 34 }, { h: "Clicks", w: 12, t: "n" }, { h: "Share", w: 12, t: "p" }], rows: d.clicks.sources.map((x) => [pageName(x.id), x.n, share(x.n, clickTotal)]) },
   ];
-  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "pocketways-analytics-" + d.days + "d-" + new Date().toISOString().slice(0, 10) + ".csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  downloadXlsx(`pocketways-analytics-${d.days}d-${new Date().toISOString().slice(0, 10)}.xlsx`, sheets);
 }
 
 interface Kind { kind: string; now: number; prev: number; all: number }
@@ -53,7 +75,7 @@ interface Data {
   email: { day: string; limit: number; today: { sent: number; failed: number; byKind: Record<string, number> }; history: { day: string; sent: number; failed: number }[] };
 }
 
-const EMAIL_KIND: Record<string, string> = { tripReminder: "Trip reminders", weatherAlert: "Weather heads-ups", fareAlert: "Fare alerts", pollResults: "Poll results", tripComment: "Trip comments", adminAlerts: "Admin alerts", editorNotices: "Editor notices", test: "Tests" };
+const EMAIL_KIND: Record<string, string> = { tripReminder: "Trip reminders", weatherAlert: "Weather heads-ups", fareAlert: "Fare alerts", fareTip: "Price-drop tips", pollResults: "Poll results", tripComment: "Trip comments", adminAlerts: "Admin alerts", editorNotices: "Editor notices", test: "Tests" };
 const short = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const money = (n: number, cur: string | null) => {
@@ -99,109 +121,6 @@ function Card({ title, aside, children, className }: { title: string; aside?: Re
   );
 }
 
-/** A titled group of cards, so the page reads top to bottom: money, growth, activity, booking links, places, email. */
-type Totals = Data["funnel2"]["totals"];
-const STEP_KEYS = ["visit", "trip", "fare", "book"] as const;
-const pct = (n: number, of: number) => (of > 0 ? Math.min(100, (n / of) * 100) : 0);
-const fmtPct = (v: number) => (v === 0 ? "0%" : v >= 10 ? `${Math.round(v)}%` : `${v.toFixed(1)}%`);
-
-/**
- * A funnel the way product-analytics tools show it: numbered steps with the count that reached each one, the share that
- * made it from the step before, and who dropped off in between; then a breakdown by source with the same step-to-step
- * conversion for each. Text and numbers, not bars.
- */
-function Funnel({ data, days }: { data: Data["funnel2"]; days: number }) {
-  const t: Totals = data.totals;
-  if (t.visit === 0) {
-    return <div className="rounded-xl border border-line bg-surface"><EmptyState icon={MousePointerClick} title="No visits counted yet" text="Visits are counted as people open the site. Open the site in a private window (with Do Not Track off) and this fills in within a minute." /></div>;
-  }
-  const overall = pct(t.book, t.visit);
-  // the source with the best booking rate, among those with enough visits to mean something
-  const best = [...data.sources].filter((x) => x.visit >= 3 && x.book > 0).sort((x, y) => pct(y.book, y.visit) - pct(x.book, x.visit))[0]?.source ?? null;
-  return (
-    <div className="grid gap-4 lg:grid-cols-5">
-      <section className="rounded-xl border border-line bg-surface lg:col-span-2">
-        <header className="border-b border-line px-4 py-3">
-          <span className="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Overall conversion</span>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <b className={cn("text-3xl leading-none font-semibold tabular-nums", overall > 0 ? "text-good" : "text-foreground")}>{fmtPct(overall)}</b>
-            <span className="text-xs text-muted-foreground">{t.visit} {t.visit === 1 ? "visit" : "visits"} → {t.book} clicked Book · last {days} days</span>
-          </div>
-        </header>
-        <ol className="px-4 py-3">
-          {STEP_KEYS.map((k, i) => {
-            const n = t[k];
-            const prev = i ? t[STEP_KEYS[i - 1]] : null;
-            const lost = prev === null ? 0 : Math.max(0, prev - n);
-            return (
-              <li key={k}>
-                {prev !== null && (
-                  <div className="my-1.5 ml-[13px] flex items-center gap-2 border-l-2 border-dashed border-line py-1.5 pl-5 text-xs">
-                    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium", lost ? "bg-bad/10 text-bad" : "bg-surface-2 text-muted-foreground")}>
-                      <ArrowDownRight className="size-3" /> {lost} dropped off{prev ? ` (${fmtPct(100 - pct(n, prev))})` : ""}
-                    </span>
-                    <span className="font-medium text-good tabular-nums">{fmtPct(pct(n, prev))} continued</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-3">
-                  <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", k === "book" ? "bg-good/15 text-good" : "bg-primary/10 text-primary")}>{i + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <b className="block text-sm font-semibold">{STEP_LABEL[k]}</b>
-                    <span className="text-xs text-muted-foreground">{i === 0 ? "Everyone who opened the site" : `${fmtPct(pct(n, t.visit))} of all visits`}</span>
-                  </div>
-                  <b className="text-2xl leading-none font-semibold tabular-nums">{n}</b>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      <section className="rounded-xl border border-line bg-surface lg:col-span-3">
-        <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h4 className="text-sm font-semibold">Breakdown by source</h4>
-          <span className="text-xs text-muted-foreground">% = reached this step from the one before</span>
-        </header>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[460px] text-sm">
-            <thead>
-              <tr className="border-b border-line text-left text-[11px] tracking-wide text-muted-foreground uppercase">
-                <th className="px-4 py-2 font-semibold">Source</th>
-                <th className="px-2 py-2 text-right font-semibold">Visited</th>
-                <th className="px-2 py-2 text-right font-semibold">Trip</th>
-                <th className="px-2 py-2 text-right font-semibold">Live fare</th>
-                <th className="px-2 py-2 text-right font-semibold">Book</th>
-                <th className="px-4 py-2 text-right font-semibold">Overall</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {data.sources.map((x) => {
-                const cells = [
-                  { n: x.trip, v: pct(x.trip, x.visit) },
-                  { n: x.fare, v: pct(x.fare, x.trip) },
-                  { n: x.book, v: pct(x.book, x.fare) },
-                ];
-                const all = pct(x.book, x.visit);
-                return (
-                  <tr key={x.source} className="align-top">
-                    <td className="max-w-[160px] px-4 py-2.5"><b className="block truncate font-medium">{sourceName(x.source)}</b>{x.source === best && <span className="text-[10px] font-semibold tracking-wide text-good uppercase">Best converting</span>}</td>
-                    <td className="px-2 py-2.5 text-right"><b className="tabular-nums">{x.visit}</b></td>
-                    {cells.map((c, i) => (
-                      <td key={i} className="px-2 py-2.5 text-right"><b className="block tabular-nums">{fmtPct(c.v)}</b><span className="text-[11px] text-muted-foreground tabular-nums">{c.n}</span></td>
-                    ))}
-                    <td className="px-4 py-2.5 text-right"><span className={cn("inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums", all > 0 ? "bg-good/10 text-good" : "bg-surface-2 text-muted-foreground")}>{fmtPct(all)}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="border-t border-line px-4 py-3 text-xs text-muted-foreground">Overall is visits that ended in a click on Book. Tag a link you share with <code className="rounded bg-surface-2 px-1">?utm_source=name</code> to see it as its own row.</p>
-      </section>
-    </div>
-  );
-}
-
 /** The download button: the same height and corners as the period switch beside it, and it says "Downloaded" for a moment so a click never feels ignored. */
 function CsvButton({ onClick }: { onClick: () => void }) {
   const [done, setDone] = useState(false);
@@ -210,7 +129,7 @@ function CsvButton({ onClick }: { onClick: () => void }) {
       className={cn("group inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap transition-all duration-200 active:scale-[0.97]",
         done ? "border-good/50 bg-good/10 text-good" : "border-line bg-surface-2/60 text-foreground hover:border-primary/60 hover:bg-primary/10 hover:text-primary")}>
       {done ? <Check className="size-4" /> : <Download className="size-4 text-primary transition-transform duration-200 group-hover:translate-y-0.5" />}
-      <span>{done ? "Downloaded" : "Download CSV"}</span>
+      <span>{done ? "Downloaded" : "Download Excel"}</span>
     </button>
   );
 }
@@ -258,7 +177,7 @@ export function AnalyticsSection() {
     <div className="flex flex-wrap items-center justify-between gap-3">
     <p className="text-sm text-muted-foreground">Compared with the {period} days before.</p>
     <div className="flex flex-wrap items-center gap-2">
-      <CsvButton onClick={() => exportCsv(d)} />
+      <CsvButton onClick={() => exportXlsx(d)} />
       <Segmented<Period> label="Period" value={period} onChange={setPeriod} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} />
     </div>
     </div>
@@ -345,8 +264,11 @@ export function AnalyticsSection() {
         </div>
       </Section>
 
-      <Section title="Where visitors come from" text="A funnel: how many visits reached each step, and where they dropped off. Each step is counted once per visit, from the day this was switched on.">
-        <Funnel data={d.funnel2} days={n} />
+      <Section title="Where visitors come from" text="The funnel has its own page now: build it from any steps and see who dropped off.">
+        <a href="/admin/funnels" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-primary/60">
+          <span><b className="block text-sm">{d.funnel2.totals.visit} visits, {d.funnel2.totals.book} clicked Book</b><span className="text-xs text-muted-foreground">Open Funnels for the step-by-step view, time to finish, sources and screens.</span></span>
+          <ArrowUpRight className="size-5 shrink-0 text-primary" />
+        </a>
       </Section>
 
       <Section title="Booking links" text='Clicks on "Book this fare". Earnings only count once a booking is confirmed.'>

@@ -27,14 +27,19 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS affiliate_clicks (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, partner TEXT NOT NULL DEFAULT 'travelpayouts', kind TEXT NOT NULL DEFAULT 'flight', dest TEXT NOT NULL, origin TEXT NOT NULL DEFAULT '', month INTEGER, price INTEGER, mock BOOLEAN NOT NULL DEFAULT FALSE, ref TEXT)",
   "CREATE TABLE IF NOT EXISTS error_log (id SERIAL PRIMARY KEY, fp TEXT NOT NULL UNIQUE, source TEXT NOT NULL, message TEXT NOT NULL, stack TEXT NOT NULL DEFAULT '', path TEXT NOT NULL DEFAULT '', first INTEGER NOT NULL, last INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 1, resolved BOOLEAN NOT NULL DEFAULT FALSE)",
   "CREATE TABLE IF NOT EXISTS fare_history (from_id TEXT NOT NULL, to_id TEXT NOT NULL, month TEXT NOT NULL, day TEXT NOT NULL, price INTEGER NOT NULL, PRIMARY KEY (from_id, to_id, month, day))",
+  "CREATE TABLE IF NOT EXISTS fare_tips (user_id TEXT PRIMARY KEY, from_id TEXT NOT NULL, created INTEGER NOT NULL, sent JSONB NOT NULL DEFAULT '{}')",
+  "CREATE TABLE IF NOT EXISTS trip_hubs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, data JSONB NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS trip_hubs_owner_idx ON trip_hubs (owner)",
   "CREATE TABLE IF NOT EXISTS pack_lists (id TEXT PRIMARY KEY, owner TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, month INTEGER NOT NULL, days INTEGER NOT NULL, \"group\" TEXT NOT NULL DEFAULT 'friends', data JSONB NOT NULL, updated INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS error_daily (fp TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (fp, day))",
-  "CREATE TABLE IF NOT EXISTS funnel_events (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, step TEXT NOT NULL, source TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS funnel_events (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, step TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL DEFAULT 'unknown', secs INTEGER, vid TEXT)",
+  "CREATE TABLE IF NOT EXISTS behavior_events (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, vid TEXT NOT NULL, k TEXT NOT NULL, path TEXT NOT NULL, label TEXT, secs INTEGER NOT NULL DEFAULT 0, device TEXT NOT NULL DEFAULT 'unknown', pid TEXT, x INTEGER, y INTEGER, sel TEXT, rx INTEGER, ry INTEGER, view TEXT)",
+  "CREATE TABLE IF NOT EXISTS visit_users (vid TEXT PRIMARY KEY, user_id TEXT NOT NULL, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS audit_log (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')",
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "affiliate_clicks", "error_log", "fare_history", "pack_lists", "error_daily", "funnel_events"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "affiliate_clicks", "error_log", "fare_history", "pack_lists", "error_daily", "funnel_events", "behavior_events", "visit_users", "trip_hubs", "fare_tips"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.
@@ -50,12 +55,29 @@ const MIGRATE = [
   "CREATE INDEX IF NOT EXISTS polls_creator_idx ON polls (creator)",
   "CREATE INDEX IF NOT EXISTS votes_user_idx ON votes (user_id)",
   "ALTER TABLE affiliate_clicks ADD COLUMN IF NOT EXISTS ref TEXT",
+  "ALTER TABLE funnel_events ADD COLUMN IF NOT EXISTS device TEXT NOT NULL DEFAULT 'unknown'",
+  "ALTER TABLE funnel_events ADD COLUMN IF NOT EXISTS secs INTEGER",
+  "ALTER TABLE funnel_events ADD COLUMN IF NOT EXISTS vid TEXT",
   "CREATE INDEX IF NOT EXISTS error_log_last_idx ON error_log (last)",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS pid TEXT",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS x INTEGER",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS y INTEGER",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS sel TEXT",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS rx INTEGER",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS ry INTEGER",
+  "ALTER TABLE behavior_events ADD COLUMN IF NOT EXISTS view TEXT",
+  "CREATE INDEX IF NOT EXISTS behavior_events_path_idx ON behavior_events (path, k)",
+  "CREATE INDEX IF NOT EXISTS behavior_events_pid_idx ON behavior_events (pid)",
+  "CREATE INDEX IF NOT EXISTS behavior_events_vid_idx ON behavior_events (vid)",
+  "CREATE INDEX IF NOT EXISTS visit_users_user_idx ON visit_users (user_id)",
+  "CREATE INDEX IF NOT EXISTS behavior_events_at_idx ON behavior_events (at)",
   "CREATE INDEX IF NOT EXISTS funnel_events_at_idx ON funnel_events (at)",
   "CREATE INDEX IF NOT EXISTS affiliate_clicks_at_idx ON affiliate_clicks (at)",
   "CREATE INDEX IF NOT EXISTS trip_bookings_user_idx ON trip_bookings (user_id, dest_id)",
 ];
-const MIGRATED_COLUMNS = 6;
+const MIGRATED_COLUMNS = 17;
+/** Changes whenever a table or a migrated column is added, so a server that stays running checks the database again. */
+const SCHEMA_VERSION = TABLE_COUNT * 100 + MIGRATED_COLUMNS;
 
 export class DbNotConfigured extends Error {
   constructor() {
@@ -76,7 +98,7 @@ function init() {
       "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (" +
         TABLE_NAMES.map((t) => `'${t}'`).join(",") +
         "))::int AS n, " +
-        "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes','notified')) OR (table_name = 'votes' AND column_name = 'user_id') OR (table_name IN ('staff_requests','catalog_changes') AND column_name = 'reminded')))::int AS c",
+        "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes','notified')) OR (table_name = 'votes' AND column_name = 'user_id') OR (table_name IN ('staff_requests','catalog_changes') AND column_name = 'reminded') OR (table_name = 'funnel_events' AND column_name IN ('device','secs','vid')) OR (table_name = 'affiliate_clicks' AND column_name = 'ref') OR (table_name = 'behavior_events' AND column_name IN ('pid','x','y','sel','rx','ry','view'))))::int AS c",
     )) as { n: number; c: number }[];
     if (rows[0]?.n === TABLE_COUNT && rows[0]?.c === MIGRATED_COLUMNS) return;
     await client.transaction([...DDL, ...MIGRATE].map((q) => client.query(q)));
@@ -89,8 +111,8 @@ const g = globalThis as unknown as { __twdb?: ReturnType<typeof init>; __twdbTab
 export async function getDb() {
   // A server that stays running (the dev server after you pull new code) keeps its old connection, which checked an
   // older list of tables. When the list has grown, check again so new tables appear without a restart.
-  if (g.__twdb && g.__twdbTables !== TABLE_COUNT) g.__twdb = undefined;
-  g.__twdbTables = TABLE_COUNT;
+  if (g.__twdb && g.__twdbTables !== SCHEMA_VERSION) g.__twdb = undefined;
+  g.__twdbTables = SCHEMA_VERSION;
   const inst = (g.__twdb ??= init());
   try {
     await inst.ready;

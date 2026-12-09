@@ -1,23 +1,24 @@
 "use client";
 
-import { BedDouble, BellRing, Car, ChevronDown, ChevronLeft, ChevronRight, Download, ShoppingBag, Ticket, Utensils, type LucideIcon, ExternalLink, Link2, Loader2, Receipt, Search, Trash2, Users, Vote } from "lucide-react";
+import { BedDouble, BellRing, Car, ChevronDown, ChevronLeft, ChevronRight, Download, ShoppingBag, Ticket, Utensils, type LucideIcon, ExternalLink, Link2, Loader2, Receipt, Search, Trash2, TrendingDown, Users, Vote } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dropdown } from "@/components/kit";
+import { downloadXlsx } from "@/lib/xlsx";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog, EmptyState } from "./ui";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 
-export type DataSection = "users" | "polls" | "shares" | "reminders" | "splits";
+export type DataSection = "users" | "polls" | "shares" | "reminders" | "splits" | "hubs";
 type Row = Record<string, unknown> & { id: string };
 
 const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const dest = (id: unknown) => destOf(String(id))?.name ?? String(id);
 const city = (id: unknown) => originOf(String(id))?.name ?? String(id);
 
-const ICON = { users: Users, polls: Vote, shares: Link2, reminders: BellRing, splits: Receipt } as const;
+const ICON = { users: Users, polls: Vote, shares: Link2, reminders: BellRing, splits: Receipt, hubs: Users } as const;
 const CONFIG: Record<DataSection, { empty: string; noun: string; cols: { h: string; cell: (r: Row) => React.ReactNode }[]; text: (r: Row) => string; link?: (r: Row) => string; confirm: (r: Row) => string }> = {
   users: {
     empty: "No signed-in users yet.", noun: "user",
@@ -62,6 +63,19 @@ const CONFIG: Record<DataSection, { empty: string; noun: string; cols: { h: stri
     ],
     text: (r) => `${dest(r.destId)} ${r.email}`,
     confirm: () => "Delete this reminder?",
+  },
+  hubs: {
+    empty: "No group trips yet.", noun: "group trip",
+    cols: [
+      { h: "Trip", cell: (r) => String(r.title) },
+      { h: "Organiser", cell: (r) => String(r.email ?? "Deleted user") },
+      { h: "Place", cell: (r) => (r.place ? dest(r.place) : `${r.options} to vote on`) },
+      { h: "Dates", cell: (r) => (r.start ? `${day(Date.parse(String(r.start)) / 1000)} to ${day(Date.parse(String(r.end)) / 1000)}` : "Not locked") },
+      { h: "Voters", cell: (r) => String(r.voters) },
+      { h: "Created", cell: (r) => day(Number(r.created)) },
+    ],
+    text: (r) => `${r.title} ${r.email}`, link: (r) => `/hub/${r.id}`,
+    confirm: (r) => `Delete the group trip "${r.title}"? Its votes and links are lost for everyone.`,
   },
   splits: {
     empty: "No split sheets yet.", noun: "split sheet",
@@ -115,6 +129,202 @@ const Stat = ({ label, value, tone }: { label: string; value: string; tone?: "go
     <div className={cn("mt-0.5 text-lg font-bold tabular-nums", tone === "good" && "text-good", tone === "bad" && "text-bad")}>{value}</div>
   </div>
 );
+
+interface UserInfo {
+  id: string; name: string | null; email: string | null; image: string | null; createdAt: string; providers: string[];
+  saved: { id: string; from: string; days: number; savedAt: number | null }[]; savedTotal: number; editedPlans: number; lastSync: number | null;
+  reminders: { kind: "trip" | "fare"; destId: string; fromId: string; month: number | null; threshold: number | null; startDate: string | null }[];
+  shares: { id: string; destId: string; fromId: string; days: number; created: number }[];
+  polls: { id: string; title: string; created: number }[];
+  splits: { id: string; title: string; updated: number }[];
+  hubs: { id: string; title: string; voters: number; updated: number }[];
+  tipsFrom: string | null; bookings: number;
+}
+const PROVIDER: Record<string, string> = { google: "Google" };
+
+/** Everything about one person: how they signed in, and everything they have saved or made. */
+function UserDetail({ id }: { id: string }) {
+  const [d, setD] = useState<UserInfo | null | "error">(null);
+  useEffect(() => {
+    fetch(`/api/admin/data?section=users&id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setD("error"));
+  }, [id]);
+  if (d === null) return <div className="grid gap-3 p-3 sm:grid-cols-3"><Skeleton className="h-20" /><Skeleton className="h-20" /><Skeleton className="h-20" /></div>;
+  if (d === "error") return <p className="p-4 text-sm text-muted-foreground">Couldn&apos;t load this person.</p>;
+  const list = <T,>(items: T[], row: (x: T, i: number) => React.ReactNode, none: string) => (items.length ? <ul className="divide-y divide-line">{items.map((x, i) => <li key={i} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">{row(x, i)}</li>)}</ul> : <Empty>{none}</Empty>);
+  const sub = (t: string) => <span className="shrink-0 text-xs text-muted-foreground">{t}</span>;
+  return (
+    <div className="space-y-3 p-3 text-sm">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Joined" value={new Date(d.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} />
+        <Stat label="Signed in with" value={d.providers.length ? d.providers.map((p) => PROVIDER[p] ?? p).join(", ") : "Unknown"} />
+        <Stat label="Saved trips" value={String(d.savedTotal)} />
+        <Stat label="Last synced" value={d.lastSync ? day(d.lastSync) : "Never"} />
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card title="Saved trips" aside={d.savedTotal > d.saved.length ? `latest ${d.saved.length} of ${d.savedTotal}` : String(d.savedTotal)}>
+          {list(d.saved, (s) => <><b className="min-w-0 truncate font-medium">{dest(s.id)}</b>{sub(`from ${city(s.from)} · ${s.days} days${s.savedAt ? " · " + day(Math.floor(s.savedAt / 1000)) : ""}`)}</>, "Nothing saved.")}
+        </Card>
+        <Card title="Reminders and fare alerts" aside={String(d.reminders.length)}>
+          {list(d.reminders, (r) => <><b className="min-w-0 truncate font-medium">{r.kind === "trip" ? `${dest(r.destId)} trip reminder` : `${city(r.fromId)} to ${dest(r.destId)}`}</b>{sub(r.kind === "trip" ? (r.startDate ?? "") : `${r.month ? MONTHS[r.month - 1] : ""} · below ${fmt(r.threshold ?? 0)}`)}</>, "None.")}
+        </Card>
+        <Card title="Shared links" aside={String(d.shares.length)}>
+          {list(d.shares, (s) => <><b className="min-w-0 truncate font-medium">{dest(s.destId)} · {s.days} days</b>{sub(`from ${city(s.fromId)} · ${day(s.created)}`)}</>, "None.")}
+        </Card>
+        <Card title="Polls made" aside={String(d.polls.length)}>
+          {list(d.polls, (p) => <><b className="min-w-0 truncate font-medium">{p.title}</b>{sub(day(p.created))}</>, "None.")}
+        </Card>
+        <Card title="Group trips" aside={String(d.hubs.length)}>
+          {list(d.hubs, (h) => <><b className="min-w-0 truncate font-medium">{h.title}</b>{sub(`${h.voters} voted · ${day(h.updated)}`)}</>, "None.")}
+        </Card>
+        <Card title="Split sheets owned" aside={String(d.splits.length)}>
+          {list(d.splits, (s) => <><b className="min-w-0 truncate font-medium">{s.title}</b>{sub(`updated ${day(s.updated)}`)}</>, "None.")}
+        </Card>
+      </div>
+      <p className="px-1 text-xs text-muted-foreground">{d.editedPlans} edited itinerar{d.editedPlans === 1 ? "y" : "ies"} · {d.bookings} booking{d.bookings === 1 ? "" : "s"} saved · price-drop tips {d.tipsFrom ? `on, flying from ${city(d.tipsFrom)}` : "off"}.</p>
+    </div>
+  );
+}
+
+interface HubInfo {
+  id: string; title: string; organiser: string; organiserName: string | null; from: string; mode: "single" | "multi"; created: number; updated: number;
+  locked: { dest?: string; date?: string }; packId: string | null; splitId: string | null;
+  dests: { id: string; n: number; names: string[] }[];
+  dates: { id: string; n: number; names: string[]; start: string; end: string }[];
+  people: { name: string; dests: string[]; dates: string[]; at: number }[];
+}
+const span = (a: string, b: string) => { const f = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }); return a === b ? f(a) : `${f(a)} to ${f(b)} ${b.slice(0, 4)}`; };
+
+/** One group trip: the options and their votes, who voted for what, and what the organiser locked in. */
+function HubDetail({ id }: { id: string }) {
+  const [d, setD] = useState<HubInfo | null | "error">(null);
+  useEffect(() => {
+    fetch(`/api/admin/data?section=hubs&id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setD("error"));
+  }, [id]);
+  if (d === null) return <div className="grid gap-3 p-3 sm:grid-cols-3"><Skeleton className="h-20" /><Skeleton className="h-20" /><Skeleton className="h-20" /></div>;
+  if (d === "error") return <p className="p-4 text-sm text-muted-foreground">Couldn&apos;t load this trip.</p>;
+  const lockedDate = d.dates.find((x) => x.id === d.locked.date);
+  const maxD = Math.max(1, ...d.dests.map((x) => x.n)), maxT = Math.max(1, ...d.dates.map((x) => x.n));
+  const bar = (n: number, max: number) => <span aria-hidden className="block h-1.5 rounded-full bg-surface-2"><span className="block h-full rounded-full bg-primary" style={{ width: `${(n / max) * 100}%` }} /></span>;
+  return (
+    <div className="space-y-3 p-3 text-sm">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Organiser" value={d.organiser} />
+        <Stat label="Starting from" value={city(d.from)} />
+        <Stat label="Voting" value={d.mode === "single" ? "One choice each" : "Pick several"} />
+        <Stat label="People voted" value={String(d.people.length)} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Place" value={d.locked.dest ? dest(d.locked.dest) : "Not locked"} tone={d.locked.dest ? "good" : undefined} />
+        <Stat label="Dates" value={lockedDate ? span(lockedDate.start, lockedDate.end) : d.dates.length ? "Not locked" : "None offered"} tone={lockedDate ? "good" : undefined} />
+        <Stat label="Packing list" value={d.packId ? "Started" : "Not yet"} tone={d.packId ? "good" : undefined} />
+        <Stat label="Cost sheet" value={d.splitId ? "Started" : "Not yet"} tone={d.splitId ? "good" : undefined} />
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card title="Places" aside={`${d.dests.length} options`}>
+          <ul className="divide-y divide-line">
+            {d.dests.map((x) => <li key={x.id} className="space-y-1 px-3.5 py-2.5"><div className="flex items-center justify-between gap-3"><b className="font-medium">{dest(x.id)}{d.locked.dest === x.id ? " (locked)" : ""}</b><span className="text-xs text-muted-foreground tabular-nums">{x.n} vote{x.n === 1 ? "" : "s"}</span></div>{bar(x.n, maxD)}</li>)}
+          </ul>
+        </Card>
+        <Card title="Dates" aside={`${d.dates.length} options`}>
+          {d.dates.length ? (
+            <ul className="divide-y divide-line">
+              {d.dates.map((x) => <li key={x.id} className="space-y-1 px-3.5 py-2.5"><div className="flex items-center justify-between gap-3"><b className="font-medium">{span(x.start, x.end)}{d.locked.date === x.id ? " (locked)" : ""}</b><span className="text-xs text-muted-foreground tabular-nums">{x.n} vote{x.n === 1 ? "" : "s"}</span></div>{bar(x.n, maxT)}</li>)}
+            </ul>
+          ) : <Empty>No dates were offered.</Empty>}
+        </Card>
+      </div>
+      <Card title="Who voted" aside={String(d.people.length)}>
+        {d.people.length ? (
+          <ul className="divide-y divide-line">
+            {d.people.map((p, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{initials(p.name)}</span>
+                <b className="font-medium">{p.name}</b>
+                <span className="min-w-0 flex-1 text-xs text-muted-foreground">{[...p.dests.map(dest), ...p.dates.map((id) => { const t = d.dates.find((x) => x.id === id); return t ? span(t.start, t.end) : id; })].join(", ") || "No picks"}</span>
+                <span className="text-xs text-muted-foreground">{day(p.at)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty>Nobody has voted yet.</Empty>}
+      </Card>
+      <p className="px-1 text-xs text-muted-foreground">Started {day(d.created)} · last changed {day(d.updated)}. Voter names are whatever each person typed.</p>
+    </div>
+  );
+}
+
+interface PollInfo { id: string; title: string; multiple: boolean; created: number; closes: number | null; creator: string; options: { id: string; from: string; days: number; votes: number }[]; voters: { name: string; picks: string[]; updated: number }[] }
+
+/** One poll: each trip with its votes, and who voted for what. */
+function PollDetail({ id }: { id: string }) {
+  const [d, setD] = useState<PollInfo | null | "error">(null);
+  useEffect(() => {
+    fetch(`/api/admin/data?section=polls&id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setD("error"));
+  }, [id]);
+  if (d === null) return <div className="grid gap-3 p-3 sm:grid-cols-2"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>;
+  if (d === "error") return <p className="p-4 text-sm text-muted-foreground">Couldn&apos;t load this poll.</p>;
+  const max = Math.max(1, ...d.options.map((o) => o.votes));
+  const name = (k: string) => { const o = d.options.find((x) => x.id === k); return o ? dest(o.id) : k; };
+  return (
+    <div className="grid gap-3 p-3 text-sm lg:grid-cols-2">
+      <Card title="Trips and votes" aside={d.multiple ? "tick several" : "one choice"}>
+        <ul className="divide-y divide-line">
+          {[...d.options].sort((a, b) => b.votes - a.votes).map((o) => (
+            <li key={o.id} className="space-y-1 px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3"><b className="font-medium">{dest(o.id)}</b><span className="text-xs text-muted-foreground tabular-nums">{o.votes} vote{o.votes === 1 ? "" : "s"}</span></div>
+              <span className="block text-xs text-muted-foreground">from {city(o.from)} · {o.days} days</span>
+              <span aria-hidden className="block h-1.5 rounded-full bg-surface-2"><span className="block h-full rounded-full bg-primary" style={{ width: `${(o.votes / max) * 100}%` }} /></span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card title="Who voted" aside={String(d.voters.length)}>
+        {d.voters.length ? (
+          <ul className="divide-y divide-line">
+            {d.voters.map((v, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{initials(v.name)}</span>
+                <b className="font-medium">{v.name}</b>
+                <span className="min-w-0 flex-1 text-xs text-muted-foreground">{v.picks.map(name).join(", ") || "No picks"}</span>
+                <span className="text-xs text-muted-foreground">{day(v.updated)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty>Nobody has voted yet.</Empty>}
+      </Card>
+    </div>
+  );
+}
+
+/** One row as a card: an icon, a title with detail lines, status chips, and optional open / expand / delete. Used by polls, shared links and reminders. */
+function RowCard({ icon: Icon, title, lines, chips, link, onDelete, busy, label, expanded, onToggle, detail }: {
+  icon: LucideIcon; title: string; lines: React.ReactNode[]; chips: { t: React.ReactNode; tone?: "good" | "bad" | "warn" }[];
+  link?: string; onDelete: () => void; busy: boolean; label: string; expanded?: boolean; onToggle?: () => void; detail?: React.ReactNode;
+}) {
+  const tone = { good: "border-good/40 text-good", bad: "border-bad/40 text-bad", warn: "border-primary/40 text-primary" };
+  const body = (
+    <>
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span>
+      <span className="min-w-0 flex-1 basis-40">
+        <b className="block text-sm font-semibold break-words sm:truncate">{title}</b>
+        {lines.map((l, i) => <span key={i} className="block text-xs break-words text-muted-foreground sm:truncate">{l}</span>)}
+      </span>
+      <span className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:order-last max-sm:w-full max-sm:pl-[52px] sm:max-w-[320px] sm:justify-end">
+        {chips.map((c, i) => <span key={i} className={cn("rounded-full border px-2 py-0.5 text-[11px]", c.tone ? tone[c.tone] : "border-line text-muted-foreground")}>{c.t}</span>)}
+      </span>
+      {onToggle && <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")} />}
+    </>
+  );
+  return (
+    <li className={cn("overflow-hidden rounded-xl border bg-surface-2/30 transition-colors", expanded ? "border-primary/60 shadow-md" : "border-line")}>
+      <div className={cn("flex items-center gap-3 px-4 py-3.5", expanded ? "bg-primary/10" : "hover:bg-surface-2/60")}>
+        {onToggle ? <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 text-left">{body}</button> : <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">{body}</div>}
+        {link && <a href={link} target="_blank" rel="noopener" aria-label="Open" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-primary"><ExternalLink className="size-4" /></a>}
+        <button type="button" onClick={onDelete} disabled={busy} aria-label={`Delete ${label}`} className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-bad/10 hover:text-bad disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}</button>
+      </div>
+      {expanded && detail && <div className="border-t border-primary/30 bg-background/40">{detail}</div>}
+    </li>
+  );
+}
 
 /** Everything inside one split sheet: numbers at a glance, people and balances, who pays whom, every expense and payment. */
 function SplitDetail({ id }: { id: string }) {
@@ -265,7 +475,7 @@ export function DataSectionView({ section }: { section: DataSection }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<Row | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const more = section === "splits";
+  const more = section === "splits" || section === "users" || section === "hubs" || section === "polls" || section === "shares" || section === "reminders";
   const toggle = (r: Row) => setOpen((o) => (o === r.id ? null : r.id));
   const moreBtn = (r: Row, size: string) => more ? (
     <button type="button" onClick={() => toggle(r)} aria-expanded={open === r.id} aria-label={open === r.id ? "Hide details" : "Show details"} className={cn("grid place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-primary", size)}>
@@ -312,19 +522,19 @@ export function DataSectionView({ section }: { section: DataSection }) {
   };
 
   /** Every row that matches the search (up to 5000), not just this page. */
-  const exportCsv = async () => {
+  const exportXlsx = async () => {
     try {
       const r = await fetch(`/api/admin/data?section=${section}&export=1&q=${encodeURIComponent(dq)}`);
       if (!r.ok) throw new Error();
       const all = ((await r.json()).rows ?? []) as Row[];
-      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-      const head = cfg.cols.map((c) => esc(c.h)).join(",");
-      const lines = all.map((row) => cfg.cols.map((c) => esc(typeof c.cell(row) === "string" ? c.cell(row) : "")).join(","));
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([[head, ...lines].join("\n")], { type: "text/csv" }));
-      a.download = `pocketways-${section}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      const cells = all.map((row) => cfg.cols.map((c) => { const v = c.cell(row); return typeof v === "string" ? v : ""; }));
+      downloadXlsx(`pocketways-${section}-${new Date().toISOString().slice(0, 10)}.xlsx`, [{
+        name: cfg.noun ? cfg.noun[0].toUpperCase() + cfg.noun.slice(1) + "s" : "Export",
+        title: `Pocketways: ${cfg.noun}s`,
+        note: `${all.length} ${cfg.noun}${all.length === 1 ? "" : "s"}${dq ? ` matching "${dq}"` : ""}, exported ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.`,
+        columns: cfg.cols.map((c, i) => ({ h: c.h, w: Math.min(50, Math.max(c.h.length + 4, 12, ...cells.slice(0, 200).map((r) => r[i].length + 2))) })),
+        rows: cells,
+      }]);
     } catch { toast("Couldn't export the list"); }
   };
 
@@ -341,11 +551,105 @@ export function DataSectionView({ section }: { section: DataSection }) {
         </div>
         <span className="flex items-center gap-3">
           <span className="text-xs text-muted-foreground tabular-nums">{total} {cfg.noun}{total === 1 ? "" : "s"}{dq ? " match" + (total === 1 ? "es" : "") : ""}</span>
-          <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!total}><Download /> Export CSV</Button>
+          <Button type="button" variant="outline" size="sm" onClick={exportXlsx} disabled={!total}><Download /> Export Excel</Button>
         </span>
       </div>
       {!shown.length ? (
         <EmptyState icon={Icon} title={dq ? "Nothing matches that search" : cfg.empty} text={dq ? "Try a different word." : undefined} />
+      ) : section === "polls" ? (
+        <ul className="space-y-2.5 p-3">
+          {shown.map((r) => {
+            const closes = r.closes ? Number(r.closes) : null, created = Number(r.created);
+            const ended = (closes !== null && closes * 1000 < Date.now()) || created * 1000 + 60 * 864e5 < Date.now();
+            return (
+              <RowCard key={r.id} icon={Vote} title={String(r.title)} label="poll" busy={busy === r.id} onDelete={() => setAsking(r)} link={`/poll/${r.id}`}
+                lines={[`Made by ${r.creator ?? "Guest"} · ${day(created)}`, ended ? (closes ? `Ended ${day(closes)}` : "Expired") : closes ? `Open until ${day(closes)}` : "Open for up to 60 days"]}
+                chips={[{ t: <><b className="text-foreground tabular-nums">{String(r.votes)}</b> votes</> }, { t: <><b className="text-foreground tabular-nums">{String(r.trips)}</b> trips</> }, { t: r.multiple ? "tick several" : "one choice" }, ended ? { t: "ended" } : { t: "open", tone: "good" }]}
+                expanded={open === r.id} onToggle={() => toggle(r)} detail={<PollDetail id={r.id} />} />
+            );
+          })}
+        </ul>
+      ) : section === "shares" ? (
+        <ul className="space-y-2.5 p-3">
+          {shown.map((r) => (
+            <RowCard key={r.id} icon={Link2} title={`${dest(r.destId)} · ${r.days} days`} label="link" busy={busy === r.id} onDelete={() => setAsking(r)} link={`/t/${r.id}`}
+              lines={[`Shared by ${r.email ?? "Deleted user"}`, `From ${city(r.fromId)} · ${MONTHS[Number(r.month ?? 1) - 1] ?? ""} · ${day(Number(r.created))}`]}
+              chips={[{ t: `${r.travelers} traveller${Number(r.travelers) === 1 ? "" : "s"}` }, { t: String(r.stay ?? "budget") }]} />
+          ))}
+        </ul>
+      ) : section === "reminders" ? (
+        <ul className="space-y-2.5 p-3">
+          {shown.map((r) => {
+            const trip = r.kind === "trip";
+            return (
+              <RowCard key={r.id} icon={trip ? BellRing : TrendingDown} title={trip ? `${dest(r.destId)} trip reminder` : `Fare alert: ${city(r.fromId)} to ${dest(r.destId)}`} label="reminder" busy={busy === r.id} onDelete={() => setAsking(r)}
+                lines={[`For ${r.email ?? "Deleted user"}`, trip ? `Starts ${r.startDate ?? ""} · ${r.days ?? ""} days` : `${MONTHS[Number(r.month ?? 1) - 1] ?? ""} · email when below ${fmt(Number(r.threshold ?? 0))}`, `Set ${day(Number(r.created))}`]}
+                chips={[{ t: trip ? "trip reminder" : "fare alert", tone: "warn" }, Number(r.emails) > 0 ? { t: `${r.emails} email${Number(r.emails) === 1 ? "" : "s"} sent`, tone: "good" } : { t: "nothing sent yet" }]} />
+            );
+          })}
+        </ul>
+      ) : section === "hubs" ? (
+        <ul className="space-y-2.5 p-3">
+          {shown.map((r) => {
+            return (
+              <li key={r.id} className={cn("overflow-hidden rounded-xl border bg-surface-2/30 transition-colors", open === r.id ? "border-primary/60 shadow-md" : "border-line")}>
+                <div className={cn("flex items-center gap-3 px-4 py-3.5", open === r.id ? "bg-primary/10" : "hover:bg-surface-2/60")}>
+                  <button type="button" onClick={() => toggle(r)} aria-expanded={open === r.id} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 text-left">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Users className="size-5" /></span>
+                    <span className="min-w-0 flex-1 basis-40">
+                      <b className="block text-sm font-semibold break-words sm:truncate">{String(r.title)}</b>
+                      <span className="block text-xs break-words text-muted-foreground sm:truncate">{String(r.email)} · from {city(r.from)} · {r.place ? dest(r.place) : `${r.options} places to vote on`}</span>
+                      <span className="block text-xs text-muted-foreground">Updated {day(Number(r.updated))}{r.start ? ` · ${day(Date.parse(String(r.start)) / 1000)} to ${day(Date.parse(String(r.end)) / 1000)}` : ""}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:order-last max-sm:w-full max-sm:pl-[52px] sm:justify-end">
+                      <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted-foreground"><b className="text-foreground tabular-nums">{String(r.voters)}</b> voted</span>
+                      <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted-foreground">{r.mode === "single" ? "one choice" : "pick several"}</span>
+                      <span className={cn("rounded-full border px-2 py-0.5 text-[11px]", r.place ? "border-good/40 text-good" : "border-line text-muted-foreground")}>{r.place ? "place locked" : "deciding"}</span>
+                      {r.pack ? <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted-foreground">packing</span> : null}
+                      {r.split ? <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted-foreground">costs</span> : null}
+                    </span>
+                    <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open === r.id && "rotate-180")} />
+                  </button>
+                  <a href={`/hub/${r.id}`} target="_blank" rel="noopener" aria-label="Open the trip page" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-primary"><ExternalLink className="size-4" /></a>
+                  <button type="button" onClick={() => setAsking(r)} disabled={busy === r.id} aria-label="Delete group trip" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-bad/10 hover:text-bad disabled:opacity-50">
+                    {busy === r.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  </button>
+                </div>
+                {open === r.id && <div className="border-t border-primary/30 bg-background/40"><HubDetail id={r.id} /></div>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : section === "users" ? (
+        <ul className="space-y-2.5 p-3">
+          {shown.map((r) => {
+            const chips: [string, number][] = [["saved", Number(r.saved)], ["reminders", Number(r.reminders)], ["links", Number(r.shares)], ["polls", Number(r.polls)], ["group trips", Number(r.hubs)], ["split sheets", Number(r.splits)]];
+            const active = chips.filter(([, n]) => n > 0);
+            return (
+              <li key={r.id} className={cn("overflow-hidden rounded-xl border bg-surface-2/30 transition-colors", open === r.id ? "border-primary/60 shadow-md" : "border-line")}>
+                <div className={cn("flex items-center gap-3 px-4 py-3.5", open === r.id ? "bg-primary/10" : "hover:bg-surface-2/60")}>
+                  <button type="button" onClick={() => toggle(r)} aria-expanded={open === r.id} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 text-left">
+                    {r.image ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={String(r.image)} alt="" referrerPolicy="no-referrer" className="size-10 shrink-0 rounded-full object-cover" /> : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{initials(String(r.name || r.email || "?"))}</span>}
+                    <span className="min-w-0 flex-1 basis-40">
+                      <span className="flex items-center gap-1.5"><b className="truncate text-sm font-semibold">{String(r.name || "No name")}</b>{r.role ? <span className="rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-semibold text-primary capitalize">{String(r.role)}</span> : null}</span>
+                      <span className="block text-xs break-words text-muted-foreground sm:truncate">{String(r.email ?? "")}</span>
+                      <span className="block text-xs text-muted-foreground">Joined {new Date(String(r.createdAt)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:order-last max-sm:w-full max-sm:pl-[52px] sm:max-w-[330px] sm:justify-end">
+                      {active.length ? active.map(([l, n]) => <span key={l} className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted-foreground"><b className="text-foreground tabular-nums">{n}</b> {l}</span>) : <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted-foreground">No activity yet</span>}
+                      {Number(r.tips) > 0 && <span className="rounded-full border border-good/40 px-2 py-0.5 text-[11px] text-good">tips on</span>}
+                    </span>
+                    <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open === r.id && "rotate-180")} />
+                  </button>
+                  <button type="button" onClick={() => setAsking(r)} disabled={busy === r.id} aria-label="Delete user" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-bad/10 hover:text-bad disabled:opacity-50">
+                    {busy === r.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  </button>
+                </div>
+                {open === r.id && <div className="border-t border-primary/30 bg-background/40"><UserDetail id={r.id} /></div>}
+              </li>
+            );
+          })}
+        </ul>
       ) : more ? (
         <ul className="space-y-2.5 p-3">
           {shown.map((r) => {

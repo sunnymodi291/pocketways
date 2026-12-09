@@ -81,10 +81,13 @@ export function SplitList() {
 
   const rename = useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) => splitOp(id, { op: "renameGroup", title }),
+    onMutate: ({ id, title }) => {
+      qc.setQueryData<MyGroup[]>(["my-splits"], (l) => l?.map((g) => (g.id === id ? { ...g, title } : g))); // new name shows at once
+      toast("Renamed");
+    },
     onSuccess: (g) => {
       qc.setQueryData(["split", g.id], g);
       qc.invalidateQueries({ queryKey: ["my-splits"] });
-      toast("Renamed");
     },
     onError: (e) => { toast(splitMessage(e)); qc.invalidateQueries({ queryKey: ["my-splits"] }); },
   });

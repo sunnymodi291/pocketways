@@ -57,18 +57,31 @@ export function TeamSection() {
     } finally { setBusy(false); setAsking(null); }
   };
 
+  const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[["Editors", editors ? String(editors.length) : "…", "have access now"], ["Waiting", String(requests.length), requests.length === 1 ? "request for access" : "requests for access"], ["Signed in", editors ? String(editors.filter((x) => x.name).length) : "…", "have opened the dashboard"]].map(([l, v, n]) => (
+          <div key={l} className="rounded-xl border border-line bg-surface px-4 py-3"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-0.5 text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-muted-foreground">{n}</div></div>
+        ))}
+      </div>
+
       <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-          <span><b className="text-foreground">Editors</b> can change destinations, home cities and vibes, but every change waits for your approval before it shows in the app. They cannot delete anything and cannot see users, polls, shared links or reminders.</span>
-        </p>
-        <form onSubmit={add} className="mt-3 flex flex-wrap gap-2">
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Google email address" aria-label="Email address" required
-            className="h-10 min-w-[220px] flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none focus:border-primary sm:max-w-sm" />
-          <Button type="submit" disabled={busy || !email.trim()}>{busy ? <Loader2 className="animate-spin" /> : <Plus />} Add editor</Button>
-        </form>
+        <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><UserPlus className="size-4 text-primary" /> Add an editor</h3>
+            <p className="mt-1 text-xs text-muted-foreground">They sign in with this Google address and the dashboard opens for them. You can remove them at any time.</p>
+            <form onSubmit={add} className="mt-3 flex flex-wrap gap-2">
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Google email address" aria-label="Email address" required
+                className="h-10 min-w-[200px] flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none focus:border-primary" />
+              <Button type="submit" disabled={busy || !email.trim()}>{busy ? <Loader2 className="animate-spin" /> : <Plus />} Add editor</Button>
+            </form>
+          </div>
+          <div className="grid gap-3 text-xs sm:grid-cols-2">
+            <div className="rounded-lg border border-good/30 bg-good/5 p-3"><b className="mb-1 flex items-center gap-1.5 text-good"><ShieldCheck className="size-3.5" /> Editors can</b><ul className="list-disc space-y-0.5 pl-4 text-muted-foreground"><li>Change destinations</li><li>Change home cities</li><li>Change vibes and trending</li><li>Send changes for approval</li></ul></div>
+            <div className="rounded-lg border border-bad/30 bg-bad/5 p-3"><b className="mb-1 flex items-center gap-1.5 text-bad"><X className="size-3.5" /> Editors cannot</b><ul className="list-disc space-y-0.5 pl-4 text-muted-foreground"><li>Delete anything</li><li>See users or their data</li><li>See analytics or settings</li><li>Publish without approval</li></ul></div>
+          </div>
+        </div>
       </div>
 
       {requests.length > 0 && (
@@ -77,10 +90,12 @@ export function TeamSection() {
           <ul className="divide-y divide-line">
             {requests.map((x) => (
               <li key={x.email} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="min-w-0 flex-1">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{(x.name || x.email)[0].toUpperCase()}</span>
+                <span className="min-w-0 flex-1 basis-48">
                   <b className="block truncate text-sm font-medium">{x.name || x.email}</b>
                   {x.name && <span className="block truncate text-xs text-muted-foreground">{x.email}</span>}
-                  {x.note && <span className="mt-1 block text-xs">“{x.note}”</span>}
+                  <span className="block text-xs text-muted-foreground">Asked on {day(x.created)}</span>
+                  {x.note && <span className="mt-1.5 block rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs">“{x.note}”</span>}
                 </span>
                 <Button type="button" size="sm" onClick={() => answer(x, true)} disabled={busy}><Check /> Approve</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => answer(x, false)} disabled={busy}><X /> Decline</Button>
@@ -91,24 +106,28 @@ export function TeamSection() {
       )}
 
       {editors === null ? (
-        <div className="space-y-2 rounded-xl border border-line bg-surface p-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+        <div className="grid gap-3 sm:grid-cols-2"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /></div>
       ) : !editors.length ? (
         <div className="rounded-xl border border-line bg-surface"><EmptyState icon={UserPlus} title="No editors yet" text="Add someone's Google email above to let them help with destinations, cities and vibes." /></div>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+        <div className="grid gap-3 sm:grid-cols-2">
           {editors.map((x) => (
-            <li key={x.email} className="flex items-center gap-3 px-4 py-3">
-              <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-sm font-bold text-primary">
+            <div key={x.email} className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
+              <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-sm font-bold text-primary">
                 {x.image ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={x.image} alt="" className="size-full object-cover" referrerPolicy="no-referrer" /> : (x.name || x.email)[0].toUpperCase()}
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-sm font-medium">{x.name || x.email}</b>
-                <span className="block truncate text-xs text-muted-foreground">{x.name ? x.email : "Has not signed in yet"}</span>
+                <span className="flex items-center gap-1.5"><b className="truncate text-sm font-semibold">{x.name || x.email}</b><span className="rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">Editor</span></span>
+                {x.name && <span className="block truncate text-xs text-muted-foreground">{x.email}</span>}
+                <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                  <span className={x.name ? "rounded-full border border-good/40 px-2 py-0.5 text-good" : "rounded-full border border-line px-2 py-0.5 text-muted-foreground"}>{x.name ? "has signed in" : "not signed in yet"}</span>
+                  <span className="rounded-full border border-line px-2 py-0.5 text-muted-foreground">added {day(x.created)}</span>
+                </span>
               </span>
-              <button type="button" onClick={() => setAsking(x)} aria-label={`Remove ${x.email}`} className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-bad"><Trash2 className="size-4" /></button>
-            </li>
+              <button type="button" onClick={() => setAsking(x)} aria-label={`Remove ${x.email}`} className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-bad/10 hover:text-bad"><Trash2 className="size-4" /></button>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
       <ConfirmDialog open={!!asking} busy={busy} title="Remove editor access?" confirmLabel="Remove"
         text={asking ? `${asking.name || asking.email} will no longer be able to open the dashboard. Changes they already sent stay in the review list.` : ""}

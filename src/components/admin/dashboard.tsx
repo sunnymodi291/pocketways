@@ -3,6 +3,12 @@
 import {
   Activity,
   BarChart3,
+  Compass,
+  Filter,
+  Search,
+  Flame,
+  Repeat,
+  MousePointerClick,
   BellRing,
   Bug,
   Building2,
@@ -33,6 +39,10 @@ import { cn } from "@/lib/utils";
 import { ActivitySection } from "./activity-section";
 import { AnalyticsSection } from "./analytics-section";
 import { AuditSection } from "./audit-section";
+import { FunnelsSection } from "./funnels-section";
+import { HeatmapsSection } from "./heatmaps-section";
+import { JourneysSection } from "./journeys-section";
+import { RetentionSection } from "./retention-section";
 import { ChangesSection, useChanges } from "./changes-section";
 import { ErrorsSection } from "./errors-section";
 import { ContentSection } from "./content-section";
@@ -62,6 +72,30 @@ const NAV: {
         label: "Analytics",
         blurb: "Sign-ups, what people make, popular places and email use.",
         icon: BarChart3,
+      },
+      {
+        key: "journeys",
+        label: "User journeys",
+        blurb: "How people move through the site and what they click, worked out for you, with what to improve.",
+        icon: MousePointerClick,
+      },
+      {
+        key: "retention",
+        label: "Retention",
+        blurb: "Do people come back? Cohorts by the week they first arrived, and what first-visit behaviour brings them back.",
+        icon: Repeat,
+      },
+      {
+        key: "heatmaps",
+        label: "Heatmaps",
+        blurb: "Where people click on each page, drawn over the real page, including clicks on things that do nothing.",
+        icon: Flame,
+      },
+      {
+        key: "funnels",
+        label: "Funnels",
+        blurb: "Optional: pick your own steps and see where visitors drop off, how long they take, and who they were.",
+        icon: Filter,
       },
     ],
   },
@@ -142,6 +176,12 @@ const NAV: {
         icon: Receipt,
       },
       {
+        key: "hubs",
+        label: "Group trips",
+        blurb: "Trips friends are planning together: votes, locked places and dates.",
+        icon: Users,
+      },
+      {
         key: "team",
         label: "Editors",
         blurb:
@@ -174,7 +214,15 @@ const NAV: {
     ],
   },
 ];
-const ALL = NAV.flatMap((g) => g.items);
+// The analytics pages live together under "Insights" so each section's side list stays short.
+const INSIGHTS: Key[] = ["analytics", "journeys", "funnels", "retention", "heatmaps"];
+const flat = NAV.flatMap((g) => g.items);
+const GROUPS: typeof NAV = [
+  { group: "Overview", items: flat.filter((i) => i.key === "overview") },
+  { group: "Insights", items: INSIGHTS.map((k) => flat.find((i) => i.key === k)!).filter(Boolean) },
+  ...NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.key !== "overview" && !INSIGHTS.includes(i.key)) })).filter((g) => g.items.length),
+];
+const ALL = flat;
 
 /** The admin dashboard: everything in the database, in one place, without opening the database. */
 export function AdminDashboard({
@@ -283,10 +331,13 @@ export function AdminDashboard({
             ? c?.reminders
             : k === "splits"
               ? c?.splits
-              : undefined;
+              : k === "hubs"
+                ? c?.hubs
+                : undefined;
   };
 
-const link = (i: (typeof ALL)[number]) => {
+const groupOf = (k: Key) => GROUPS.find((g) => g.items.some((i) => i.key === k))?.group ?? "";
+  const link = (i: (typeof ALL)[number]) => {
                 const n = count(i.key);
                 return (
                   <li key={i.key}>
@@ -306,19 +357,13 @@ const link = (i: (typeof ALL)[number]) => {
                       }}
                       aria-current={i.key === key ? "page" : undefined}
                       className={cn(
-                        "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors [@media(max-height:800px)]:py-1.5",
+                        "group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all",
                         i.key === key
-                          ? "bg-primary/10 text-primary"
-                          : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+                          ? "bg-gradient-to-r from-primary/25 via-primary/10 to-primary/[0.03] text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--primary)_35%,transparent)]"
+                          : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
                       )}
                     >
-                      {i.key === key && (
-                        <span
-                          aria-hidden
-                          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-primary"
-                        />
-                      )}
-                      <i.icon className={cn("size-4 shrink-0 transition-transform", i.key !== key && "group-hover:scale-110")} />{" "}
+                      <span className={cn("grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-200", i.key === key ? "bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--primary)_60%,transparent)]" : "text-muted-foreground group-hover:bg-surface-2 group-hover:text-foreground")}><i.icon className="size-[15px]" /></span>{" "}
                       <span className="min-w-0 flex-1 truncate text-left">{i.label}</span>
                       {n !== undefined && (
                         <span
@@ -339,30 +384,46 @@ const link = (i: (typeof ALL)[number]) => {
                 );
               };
 
+  const visible = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => canOpen(role, i.key)) })).filter((g) => g.items.length);
   const nav = (
-    <nav aria-label="Admin sections" className="space-y-6 [@media(max-height:800px)]:space-y-4">
-      {NAV.map((g) => ({
-        ...g,
-        items: g.items.filter((i) => canOpen(role, i.key)),
-      }))
-        .filter((g) => g.items.length)
-        .map((g) => (
-          <div key={g.group || "top"}>
-            {g.group && (
-              <span className="mb-1.5 flex items-center gap-2 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase after:h-px after:flex-1 after:bg-line">
-                {g.group}
-              </span>
-            )}
-            <ul className="space-y-1">{g.items.map(link)}</ul>
-          </div>
-        ))}
+    <nav aria-label="Admin sections" className="space-y-5">
+      {visible.map((g) => (
+        <div key={g.group}>
+          {g.items.length > 1 || g.group !== "Overview" ? <span className="mb-2 block px-2.5 text-xs font-semibold tracking-wide text-muted-foreground">{g.group}</span> : null}
+          <ul className="space-y-1">{g.items.map(link)}</ul>
+        </div>
+      ))}
     </nav>
+  );
+  const [mac, setMac] = useState(false); // show the shortcut that matches the keyboard: ⌘ on Apple devices, Ctrl elsewhere
+  useEffect(() => { const n = navigator as Navigator & { userAgentData?: { platform?: string } }; setMac(/mac|iphone|ipad|ipod/i.test(n.userAgentData?.platform ?? navigator.platform ?? "")); }, []);
+  const [cmd, setCmd] = useState(false);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQ(""); setCmd((c) => !c); } else if (e.key === "Escape") setCmd(false); };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  const found = visible.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group }))).filter((i) => (i.label + " " + i.blurb + " " + i.group).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8);
+  const open = (k: Key) => { setCmd(false); go(k); };
+  const palette = cmd && (
+    <div className="fixed inset-0 z-50 grid place-items-start justify-items-center bg-black/40 px-4 pt-[14vh] backdrop-blur-sm" onMouseDown={() => setCmd(false)}>
+      <div role="dialog" aria-label="Jump to a page" className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 border-b border-line px-4"><Search className="size-4 text-muted-foreground" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) open(found[0].key); }} placeholder="Jump to a page…" className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+          <kbd className="rounded border border-line px-1.5 text-[10px] text-muted-foreground">Esc</kbd></div>
+        <ul className="max-h-80 overflow-y-auto p-1.5">
+          {found.map((i) => (<li key={i.key}><button type="button" onClick={() => open(i.key)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2"><i.icon className="size-4 text-primary" /><span className="flex-1 font-medium">{i.label}</span><span className="text-xs text-muted-foreground">{i.group}</span></button></li>))}
+          {!found.length && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing matches.</li>}
+        </ul>
+      </div>
+    </div>
   );
 
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4">
+        <div className="flex h-14 items-center gap-2.5 px-3 sm:gap-3 md:px-5">
           <button
             type="button"
             onClick={() => setMenu(true)}
@@ -381,14 +442,16 @@ const link = (i: (typeof ALL)[number]) => {
               Pocketways
             </b>
           </Link>
-          <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <span className="hidden rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary sm:inline">
             {admin ? "Admin" : "Editor"}
           </span>
-          <span className="ml-auto flex items-center gap-3">
+          <span className="hidden min-w-0 items-center gap-2 text-sm text-muted-foreground md:flex" aria-hidden><span className="text-line">/</span><span className="truncate">{current.label}</span></span>
+          <span className="ml-auto flex items-center gap-2 sm:gap-3">
+            <button type="button" onClick={() => { setQ(""); setCmd(true); }} aria-label="Search the dashboard" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 md:hidden"><Search className="size-5" /></button>
             <Link
               href="/"
               target="_blank"
-              className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-primary sm:inline-flex"
             >
               View the site <ExternalLink className="size-3.5" />
             </Link>
@@ -400,7 +463,7 @@ const link = (i: (typeof ALL)[number]) => {
               <Home className="size-5" />
             </Link>
             {user && (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2 border-l border-line pl-2 sm:pl-3">
                 <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-surface-2 text-xs font-bold text-primary">
                   {user.image ? (
                     /* eslint-disable-next-line @next/next/no-img-element */ <img
@@ -413,20 +476,22 @@ const link = (i: (typeof ALL)[number]) => {
                     (user.name || "A")[0]
                   )}
                 </span>
-                <span className="hidden max-w-[140px] truncate text-sm font-medium lg:inline">
-                  {user.name}
-                </span>
+                <span className="hidden max-w-[140px] truncate text-sm font-medium lg:inline">{user.name}</span>
               </span>
             )}
           </span>
         </div>
       </header>
+      {palette}
 
-      <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-6 md:grid-cols-[230px_1fr]">
-        <aside className="hidden md:block">
-          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{nav}</div>
+      <div className="md:grid md:grid-cols-[272px_1fr]">
+        <aside className="hidden border-r border-line md:block">
+          <div className="sticky top-14 flex h-[calc(100vh-3.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-5">
+            <button type="button" onClick={() => { setQ(""); setCmd(true); }} className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted-foreground transition-colors hover:border-primary/50"><Search className="size-4" /> Search <kbd className="ml-auto rounded border border-line px-1.5 text-[10px] [@media(hover:none)]:hidden">{mac ? "⌘ K" : "Ctrl K"}</kbd></button>
+            {nav}
+          </div>
         </aside>
-        <main id="main" className="min-w-0">
+        <main id="main" className="mx-auto w-full min-w-0 max-w-[1480px] px-4 py-7 md:px-10">
           <div className="mb-5">
             <h1 className="text-2xl font-semibold">{current.label}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -452,6 +517,10 @@ const link = (i: (typeof ALL)[number]) => {
             {key === "team" && admin && <TeamSection />}
             {key === "settings" && admin && <SettingsSection />}
             {key === "analytics" && admin && <AnalyticsSection />}
+            {key === "journeys" && admin && <JourneysSection />}
+            {key === "retention" && admin && <RetentionSection />}
+            {key === "heatmaps" && admin && <HeatmapsSection />}
+            {key === "funnels" && admin && <FunnelsSection />}
             {key === "audit" && admin && <AuditSection />}
             {key === "errors" && admin && <ErrorsSection onChange={loadErrors} />}
           {key === "activity" && admin && <ActivitySection />}
@@ -521,7 +590,8 @@ const link = (i: (typeof ALL)[number]) => {
                 key === "polls" ||
                 key === "shares" ||
                 key === "reminders" ||
-                key === "splits") && (
+                key === "splits" ||
+                key === "hubs") && (
                 <DataSectionView key={key} section={key} />
               )}
           </div>

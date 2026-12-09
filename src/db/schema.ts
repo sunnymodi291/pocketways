@@ -1,5 +1,6 @@
 import { boolean, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { DayPlan } from "@/lib/engine";
+import type { HubData } from "@/lib/hub";
 import type { Destination } from "@/lib/types";
 
 export interface PollOption {
@@ -297,6 +298,16 @@ export const affiliateClicks = pgTable("affiliate_clicks", {
 });
 
 /** A packing list shared with a group by link: the trip it is for, and what has been ticked and added. */
+/** A group trip hub: friends vote on where and when, the organiser locks the winners, and it points at the packing list and split sheet. See lib/hub.ts. */
+export const tripHubs = pgTable("trip_hubs", {
+  id: text("id").primaryKey(), // 8 hex chars
+  owner: text("owner").notNull(),
+  title: text("title").notNull(),
+  data: jsonb("data").$type<HubData>().notNull(),
+  created: integer("created").notNull(),
+  updated: integer("updated").notNull(),
+});
+
 export const packLists = pgTable("pack_lists", {
   id: text("id").primaryKey(),
   owner: text("owner").notNull(),
@@ -317,6 +328,12 @@ export const funnelEvents = pgTable("funnel_events", {
   step: text("step").notNull(),
   /** a short word such as google, instagram or direct */
   source: text("source").notNull(),
+  /** mobile, tablet, desktop (from the screen width) or unknown for older rows */
+  device: text("device").notNull().default("unknown"),
+  /** seconds since the visit began when this step happened (empty for the visit itself and older rows) */
+  secs: integer("secs"),
+  /** a random word made fresh for each browser tab visit (never stored on the device beyond the tab), so one visit's steps can be read together */
+  vid: text("vid"),
 });
 
 /** How many times each error happened on each day, so the Errors page can show its history. */
@@ -328,6 +345,16 @@ export const errorDaily = pgTable("error_daily", {
 }, (t) => [primaryKey({ columns: [t.fp, t.day] })]);
 
 /** The cheapest live fare seen for a route and month, one row per day, so people can see if now is a good price. */
+/** People who turned on price-drop tips: they get an email when a place they saved is clearly cheaper than usual. See lib/fare-tips.ts. */
+export const fareTips = pgTable("fare_tips", {
+  userId: text("user_id").primaryKey(),
+  /** the city they fly from */
+  fromId: text("from_id").notNull(),
+  created: integer("created").notNull(),
+  /** route and month already mentioned, with the day, so nothing is repeated */
+  sent: jsonb("sent").$type<Record<string, string>>().notNull().default({}),
+});
+
 export const fareHistory = pgTable("fare_history", {
   fromId: text("from_id").notNull(),
   toId: text("to_id").notNull(),
@@ -351,4 +378,38 @@ export const errorLog = pgTable("error_log", {
   last: integer("last").notNull(),
   count: integer("count").notNull().default(1),
   resolved: boolean("resolved").notNull().default(false),
+});
+
+/** One thing a visitor did, for the User journeys page: opened a page, clicked a control, or clicked something that is not clickable. No identity. */
+export const behaviorEvents = pgTable("behavior_events", {
+  id: serial("id").primaryKey(),
+  at: integer("at").notNull(),
+  /** the random per-tab visit word */
+  vid: text("vid").notNull(),
+  /** v = page view, c = click on a control, d = click on something that is not clickable */
+  k: text("k").notNull(),
+  /** the page, with ids replaced (/pack/:id) and no query string */
+  path: text("path").notNull(),
+  /** the name of the thing clicked (a button's text or label), never typed text */
+  label: text("label"),
+  secs: integer("secs").notNull().default(0),
+  device: text("device").notNull().default("unknown"),
+  /** a random id for the device, made only after the visitor agreed; lets a returning visitor be told from a new one */
+  pid: text("pid"),
+  /** where on the screen a click landed, in thousandths of the window width and height (0-1000), for heatmaps */
+  x: integer("x"),
+  y: integer("y"),
+  /** the element that was clicked (a short path) and where in it, in thousandths of its width and height: the heatmap finds the element again and draws the dot on it */
+  sel: text("sel"),
+  rx: integer("rx"),
+  ry: integer("ry"),
+  /** the screen inside the page the click was in, when the app marks one (data-view), like "results" */
+  view: text("view"),
+});
+
+/** Which signed-in account a visit belongs to, so an admin can see what a given user did. Only set while the person is signed in. */
+export const visitUsers = pgTable("visit_users", {
+  vid: text("vid").primaryKey(),
+  userId: text("user_id").notNull(),
+  at: integer("at").notNull(),
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackStep } from "@/lib/track";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCopied } from "@/lib/use-copied";
@@ -85,6 +86,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
     });
     const j = (await r.json().catch(() => ({}))) as { path?: string; error?: string };
     if (!r.ok || !j.path) throw new Error(j.error || "Couldn't create the link");
+    trackStep("share");
     return location.origin + j.path;
   };
   const shareLink = async () => {
@@ -120,6 +122,7 @@ export function TripExport({ days, destName, month, doc, share }: { days: DayPla
       });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) throw new Error(j.error || "Couldn't set the reminder");
+      trackStep("remind");
       manageToast(`Reminder set. We'll email you the day before ${fmtDate(start, 0)}.`, "reminders", router.push);
     } catch (e) { toast((e as Error).message || "Couldn't set the reminder. Try again"); }
     finally { setReminding(false); }

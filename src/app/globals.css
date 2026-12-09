@@ -142,24 +142,30 @@
 
 /* logo: pin drops in from above, leaves downward */
 
-/* ---------- custom scrollbar: thin, flat, follows the theme ---------- */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent) transparent;
-}
+/* ---------- custom scrollbar: slim rounded thumb that follows the theme ----------
+   Chrome and Safari draw it from the ::-webkit-scrollbar rules. Chrome ignores those rules as soon as the standard
+   scrollbar-width / scrollbar-color are set (it then shows its plain default bar), so the standard ones are only given to
+   browsers that do not know the webkit ones (Firefox). */
 *::-webkit-scrollbar { width: 10px; height: 10px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--muted-foreground) 38%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 22%, transparent);
   border-radius: 99px;
-  /* transparent border keeps the thumb slim and inset from the edge */
-  border: 3px solid transparent;
+  /* the transparent border keeps the thumb slim and inset from the edge */
+  border: 3px solid transparent; /* 10px bar minus 3px each side: a 4px line */
   background-clip: content-box;
+  min-height: 40px;
   transition: background-color 0.2s var(--ease);
 }
-*::-webkit-scrollbar-thumb:hover { background-color: var(--primary); }
-*::-webkit-scrollbar-thumb:active { background-color: var(--primary-2); }
+*::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--foreground) 42%, transparent); }
+*::-webkit-scrollbar-thumb:active { background-color: var(--primary); }
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent) transparent;
+  }
+}
 /* chip rows scroll sideways without a visible bar */
 .tw-noscroll { scrollbar-width: none; }
 .tw-noscroll::-webkit-scrollbar { display: none; }

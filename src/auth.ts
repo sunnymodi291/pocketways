@@ -33,7 +33,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
     trustHost: true,
     callbacks: {
       // The sign-up lock (admin Settings). Only a brand-new person is turned away: anyone with an account, and every admin and editor, still gets in.
-      async signIn({ user }) {
+      async signIn({ user, profile }) {
+        // Admin and editor rights follow the email address, so only an address Google says it has verified may sign in
+        if ((profile as { email_verified?: boolean } | undefined)?.email_verified === false) return false;
         const email = user.email?.toLowerCase();
         if (!email || (await getSettings())["signups.open"]) return true;
         if (isAdminEmail(email) || (await roleOfEmail(email))) return true;

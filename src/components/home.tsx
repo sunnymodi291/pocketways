@@ -86,7 +86,7 @@ export const Hero = forwardRef<
   const S = useTrip((s) => s.S);
   const set = useTrip((s) => s.set);
   const [busy, setBusy] = useState(false);
-  const o = originOf(S.from)!;
+  const homeName = originOf(S.from)?.name ?? "your city";
   const moods = S.vibes
     .map((v) => VIBES.find((x) => x.id === v)?.label)
     .filter(Boolean)
@@ -229,7 +229,7 @@ export const Hero = forwardRef<
         </p>
         <p className="mt-1 text-[12px] text-muted-foreground sm:mt-1.5 sm:mb-3 sm:text-[13px]">
           {results.length
-            ? `From ${o.name} · ${S.days} days · ${MONTHS[S.month - 1]}${moods ? " · " + moods : ""}`
+            ? `From ${homeName} · ${S.days} days · ${MONTHS[S.month - 1]}${moods ? " · " + moods : ""}`
             : stats.budget && isFinite(stats.cheapestHidden)
               ? `Nothing fits yet. The cheapest trip starts at ${fmt(stats.cheapestHidden)} per person.`
               : "Try fewer moods, or more days."}

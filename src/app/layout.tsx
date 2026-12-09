@@ -4,6 +4,7 @@ import { DestinationsHydrator } from "@/components/destinations-hydrator";
 import { Providers } from "@/components/providers";
 import { ErrorReporter } from "@/components/error-reporter";
 import { StatusBanner } from "@/components/status-banner";
+import { ConsentBanner } from "@/components/consent-banner";
 import { VisitTracker } from "@/components/visit-tracker";
 import { ensureCatalog } from "@/lib/catalog-server";
 import "./globals.css";
@@ -56,6 +57,7 @@ export default async function RootLayout({
         <StatusBanner />
         <ErrorReporter />
         <VisitTracker />
+        <ConsentBanner />
       </body>
     </html>
   );

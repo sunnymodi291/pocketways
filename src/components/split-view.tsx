@@ -75,7 +75,8 @@ function Donut({ parts }: { parts: { category: Category; amount: number }[] }) {
 type Aside = "settle" | "balances" | "spend" | "people";
 
 /** /split/[id]: one shared expense sheet. */
-export function SplitView({ id }: { id: string }) {
+/** `embedded`: shown inside a side drawer (no site header, back link or page padding). */
+export function SplitView({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const qc = useQueryClient();
   const router = useRouter();
   const { user } = useAccount();
@@ -125,7 +126,7 @@ export function SplitView({ id }: { id: string }) {
       // leave the sheet at once; the list is read again when the server answers
       qc.setQueryData<MyGroup[]>(["my-splits"], (l) => l?.filter((x) => x.id !== id));
       toast("Sheet deleted");
-      router.push("/split");
+      if (embedded) location.reload(); else router.push("/split");
     },
     onSuccess: () => qc.removeQueries({ queryKey: key }),
     onError: (e) => { toast(splitMessage(e)); setConfirmDelete(false); },
@@ -539,12 +540,12 @@ export function SplitView({ id }: { id: string }) {
 
   return (
     <>
-      <Header />
-      <SavedHost />
-      <main className="mx-auto w-full max-w-[1180px] px-4 pt-[88px] pb-28 sm:px-6 lg:px-8 lg:pb-16">
-        <div className="mb-3 flex items-center justify-between gap-2">
+      {!embedded && <Header />}
+      {!embedded && <SavedHost />}
+      <main className={embedded ? "w-full px-4 py-4" : "mx-auto w-full max-w-[1180px] px-4 pt-[88px] pb-28 sm:px-6 lg:px-8 lg:pb-16"}>
+        {!embedded && <div className="mb-3 flex items-center justify-between gap-2">
           <Link href="/split" className="rounded text-xs font-medium text-muted-foreground outline-none hover:text-primary focus-visible:text-primary">&larr; All sheets</Link>
-        </div>
+        </div>}
         {query.isPending ? (
           <Skel />
         ) : query.isError || !g || !view ? (

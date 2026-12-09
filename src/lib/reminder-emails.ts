@@ -120,3 +120,28 @@ export function fareEmail(a: Common & { month: number; year: number; price: numb
   });
   return { subject: `${greet(who)}fare dropped: ${o.name} to ${d.name}`, ...mail };
 }
+/** A place the traveller saved is clearly cheaper than usual. Sent only to people who turned price-drop tips on. */
+export function fareTipsEmail(a: { who?: string; unsub: string; today: string; drops: { d: Destination; o: Origin; month: number; year: number; price: number; usual: number; saves: number; pct: number; stops: number; link?: string; key?: string }[] }): Built {
+  const first = a.drops[0];
+  const one = a.drops.length === 1;
+  const mail = layout({
+    preheader: `${greet(a.who)}${first.d.name} is ${fmt(first.saves)} cheaper than usual for ${MONTHS[first.month - 1]}.`,
+    eyebrow: "Price-drop tip",
+    heading: one ? `${first.d.name} is ${fmt(first.saves)} cheaper than usual` : `${a.drops.length} places you saved just got cheaper`,
+    name: a.who,
+    intro: ["Flights to places you saved are well below what they usually cost. We compared today's cheapest return fare with the usual price we have seen for the same month."],
+    blocks: [
+      ...a.drops.map((x): Block => ({ type: "summary", title: `${x.o.name} to ${x.d.name}, ${MONTHS[x.month - 1]} ${x.year}`, rows: [
+        ["Now from", `${fmt(x.price)} return, per person`],
+        ["Usually", fmt(x.usual)],
+        ["You save", `${fmt(x.saves)} (${x.pct}% less)`],
+        ["Stops", x.stops === 0 ? "Non-stop" : `${x.stops} stop${x.stops > 1 ? "s" : ""}`],
+      ] })),
+      { type: "note", tone: "warn", text: "Fares change quickly and can sell out. Check the final price on the booking page before you pay. The usual price is the middle of what we saw over the last month, not a promise." },
+    ],
+    cta: { label: "See the fare", href: first.link || `${SITE}/#from=${first.o.id}&trip=${first.d.id}` },
+    secondary: { label: "Plan this trip on Pocketways", href: `${SITE}/#from=${first.o.id}&trip=${first.d.id}` },
+    unsubscribe: a.unsub,
+  });
+  return { subject: `${greet(a.who)}${one ? `${first.d.name} is ${fmt(first.saves)} cheaper than usual` : `${a.drops.length} places you saved just got cheaper`}`, ...mail };
+}

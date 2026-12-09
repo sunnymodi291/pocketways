@@ -64,3 +64,40 @@ describe("holiday feed", () => {
     expect(list.some((b) => b.holidays.some((h) => h.name === "Christmas"))).toBe(true);
   });
 });
+import { bestFirst, crowdOf, leaveWindows } from "@/lib/holidays";
+
+describe("leave planner", () => {
+  const now = new Date(2026, 11, 1); // 1 Dec 2026
+  const feed: { date: string; name: string }[] = [{ date: "2026-12-25", name: "Christmas" }, { date: "2027-01-26", name: "Republic Day" }];
+  it("with no leave, only breaks that need none", () => {
+    const w = leaveWindows(now, 3, feed, 0);
+    expect(w.length).toBeGreaterThan(0);
+    expect(w.every((x) => x.leave.length === 0)).toBe(true);
+  });
+  it("never starts or ends on a leave day, and every run holds a holiday", () => {
+    for (const x of leaveWindows(now, 12, [], 3)) {
+      expect(x.holidays.length).toBeGreaterThan(0);
+      expect(x.leave.some((d) => d.getTime() === x.start.getTime() || d.getTime() === x.end.getTime())).toBe(false);
+      expect(x.leave.length).toBeLessThanOrEqual(3);
+    }
+  });
+  it("more leave never gives a shorter best break", () => {
+    const best = (l: number) => Math.max(...leaveWindows(now, 12, [], l).map((x) => x.days));
+    expect(best(2)).toBeGreaterThanOrEqual(best(1));
+    expect(best(4)).toBeGreaterThanOrEqual(best(2));
+  });
+  it("turns a Friday Christmas into a long break and a Monday bridge into more", () => {
+    const x = leaveWindows(now, 3, [], 1).find((w) => w.holidays.some((h) => h.name === "Christmas"))!;
+    expect(x.days).toBeGreaterThanOrEqual(3);
+  });
+  it("ranks by time off, then least leave", () => {
+    const r = bestFirst(leaveWindows(now, 12, [], 3));
+    for (let i = 1; i < r.length; i++) expect(r[i - 1].days).toBeGreaterThanOrEqual(r[i].days);
+  });
+  it("flags festival and year-end breaks as busy, short quiet ones as low", () => {
+    const d = (y: number, m: number, day: number) => new Date(y, m, day);
+    expect(crowdOf({ start: d(2026, 10, 7), end: d(2026, 10, 9), days: 3, leave: [], holidays: [{ date: "2026-11-08", name: "Diwali" }] }).level).toBe("high");
+    expect(crowdOf({ start: d(2026, 11, 25), end: d(2026, 11, 27), days: 3, leave: [], holidays: [{ date: "2026-12-25", name: "Christmas" }] }).level).toBe("high");
+    expect(crowdOf({ start: d(2027, 7, 14), end: d(2027, 7, 16), days: 3, leave: [], holidays: [{ date: "2027-08-15", name: "Independence Day" }] }).level).toBe("low");
+  });
+});

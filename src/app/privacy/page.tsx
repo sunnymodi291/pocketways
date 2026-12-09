@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact, LegalPage, Section, Table } from "@/components/legal-page";
+import { PrivacyChoice } from "@/components/privacy-choice";
 import { LEGAL } from "@/lib/legal-config";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 const TOC = [
   ["who", "Who we are"], ["collect", "What we collect"], ["use", "How we use it"], ["google", "Google user data"],
-  ["sharing", "Who we share it with"], ["storage", "Cookies and local storage"], ["retention", "How long we keep it"],
+  ["sharing", "Who we share it with"], ["choices", "Your choice about recording"], ["storage", "Cookies and local storage"], ["retention", "How long we keep it"],
   ["rights", "Your rights and choices"], ["security", "Security"], ["children", "Children"],
   ["transfers", "International transfers"], ["changes", "Changes"], ["contact", "Contact"],
 ] as const;
@@ -42,8 +43,10 @@ export default function Page() {
             ["Sessions", "A session token and its expiry so you stay signed in.", "Only if you sign in"],
             ["Google Calendar access", "An access token and refresh token, and the permission granted, so we can add events when you ask.", "Only if you allow calendar access"],
             ["Your plans", "Saved trips and itineraries you edited (as you changed them).", "Stored on your device; synced to your account if you sign in"],
+            ["Price-drop tips", "Only if you turn them on: the city you fly from, the places in your saved trips, and which tips we already emailed, plus your account email. Turn off or delete any time; every email has a stop link.", "Only if you turn them on"],
             ["Reminders", "Trip reminders and fare alerts you ask for: the destination, trip dates or fare limit, and your account email so we can send them.", "Only if you ask for one"],
             ["Shared trips", "The itinerary you choose to share through a public link (destination, length and your edits). The link shows no name or email.", "Only if you create a link"],
+            ["Group trips", "Trip name, the places and dates offered, what was locked in, the links to a packing list and cost sheet, and each friend's votes with an optional display name and the same random voter ID kept in their browser. Friends vote without an account. Deleted with the trip, or with your account if you started it."],
             ["Polls", "Poll title, the trips offered, when voting closes, votes, optional display names, and a random voter ID kept in your browser. When you are signed in, polls you create and votes you cast are also linked to your account, so they appear under My polls, and your first name is shown on polls you create and next to votes you cast.", "Only if you create or vote in a poll"],
             ["Technical data", "IP address, browser type and pages requested, in hosting logs. Hourly request counters tied to an IP address, used only to limit abuse.", "Automatically, when you use the site"],
             ["Messages to us", "Whatever you send if you contact us.", "Only if you contact us"],
@@ -54,7 +57,7 @@ export default function Page() {
 
       <Section id="use" n={3} title="How we use it">
         <ul>
-          <li><b>To run the service:</b> sign you in, keep your saved trips and edits, and run polls.</li>
+          <li><b>To run the service:</b> sign you in, keep your saved trips and edits, and run polls and group trips.</li>
           <li><b>To do what you ask:</b> add itinerary days to your Google Calendar, show weather and photos for a destination, check flight fares.</li>
           <li><b>To keep it safe:</b> limit abuse, find and fix faults, and protect accounts.</li>
           <li><b>To improve it:</b> understand errors and general usage from server logs. We do not build advertising profiles.</li>
@@ -88,11 +91,17 @@ export default function Page() {
           ]}
         />
         <p>Links to booking, stay, map and activity sites leave Pocketways. Those sites have their own privacy policies. Flight booking links may be affiliate links (see the <Link href="/disclosure">affiliate disclosure</Link>).</p>
-        <p><b>Visit counts.</b> To learn which sites bring people here and how far a visit gets, we count a visit, opening a trip, seeing a live fare and pressing a booking link, each once per visit, together with one short word for where the visit came from (such as &ldquo;google&rdquo; or &ldquo;direct&rdquo;). We do not use cookies for this, keep no address or ID, and cannot tie the steps to you. Nothing is counted if your browser sends Do Not Track.</p>
+        <p><b>Visit counts.</b> To learn which sites bring people here and how far a visit gets, we count a visit, opening a trip, seeing a live fare, pressing a booking link, and using sharing, alert, reminder and packing-list features, each once per visit, together with one short word for where the visit came from (such as &ldquo;google&rdquo; or &ldquo;direct&rdquo;), the kind of screen (phone, tablet or computer, from its width) how many seconds into the visit the step happened, and a random word made fresh for each visit that lives only in your browser tab, so the steps of one visit can be read together. We do not use cookies for this, keep no address or account ID, and cannot tie a visit to you unless you allow it (see "Your choice about recording pages and clicks"). Nothing is counted if your browser sends Do Not Track.</p>
+        <p><b>Pages and clicks.</b> To see where the site is confusing, we note which page is open, the name of each button or link pressed and roughly where on the screen the click landed (never what you type, never your account), with the same temporary per-visit word, for everyone and anonymously by default (nothing is kept on your device beyond that word, which disappears when you close the tab, and the visit is not linked to you). Only if you press Allow (see "Your choice about recording pages and clicks") is a random id also kept on your device so we can tell a returning visitor from a new one, and, if you are signed in, that visit linked to your account so the team can see how signed-in people use the product and fix what confuses them. If you are not signed in, or you did not press Allow, it stays anonymous. Team members must give a reason to see who a visit belongs to, and every such look is logged. Deleting your account erases these records. We do not use cookies for this and nothing is recorded when your browser sends Do Not Track.</p>
         <p>We may disclose data if the law requires it, or to protect the rights, safety and security of our users and the service.</p>
       </Section>
 
-      <Section id="storage" n={6} title="Cookies and local storage">
+      <Section id="choices" n={6} title="Your choice about recording pages and clicks">
+        <p>We count which pages are opened and which buttons are pressed for every visitor, anonymously: only a temporary word that disappears when you close the tab, never your account. Pressing Allow lets us also recognise you when you come back (a random id kept on this device) and, if you are signed in, link your visits to your account. Choosing "Keep anonymous", or ignoring the notice, keeps it anonymous. Change your mind here at any time; going back to anonymous also forgets the device id. Your browser's Do Not Track setting is always respected.</p>
+        <PrivacyChoice />
+      </Section>
+
+      <Section id="storage" n={7} title="Cookies and local storage">
         <p>We use only what the service needs. There are no advertising or analytics cookies.</p>
         <Table
           head={["Name", "Purpose", "Type"]}
@@ -100,31 +109,34 @@ export default function Page() {
             ["Session and sign-in cookies (authjs.*)", "Keep you signed in and protect the sign-in flow from forgery", "Essential cookie, set when you sign in"],
             ["Saved trips and itinerary edits", "Remember your trips and changes on this device", "Local storage"],
             ["Theme", "Remember light or dark mode", "Local storage"],
-            ["Poll voter ID and name", "Recognise your vote in a poll so you can change it", "Local storage"],
+            ["Your choice about recording pages and clicks, and (only if you allow it) a random device id", "Remember your choice, and tell a returning visitor from a new one", "Local storage"],
+            ["A temporary visit word", "Read the steps of one visit together, anonymously", "Session storage, gone when you close the tab"],
+            ["Poll and group-trip voter ID and name", "Recognise your vote in a poll or group trip so you can change it", "Local storage"],
           ]}
         />
         <p>You can clear these at any time in your browser settings. Clearing local storage removes saved trips that are not synced to an account.</p>
       </Section>
 
-      <Section id="retention" n={7} title="How long we keep it">
+      <Section id="retention" n={8} title="How long we keep it">
         <ul>
           <li><b>Account, saved trips and edits:</b> until you delete your account.</li>
           <li><b>Sessions:</b> until they expire or you sign out.</li>
           <li><b>Calendar tokens:</b> until you disconnect calendar access or delete your account. Disconnecting asks Google to revoke them.</li>
           <li><b>Reminders:</b> until the trip or fare month has passed, or until you delete them.</li>
           <li><b>Shared trip links:</b> until you delete them on your account page or delete your account.</li>
+          <li><b>Recorded pages and clicks:</b> {LEGAL.visitRetentionDays} days, after which they are removed automatically (this includes the temporary visit word and, if you pressed Allow, the links to your device id or account).</li>
           <li><b>Polls and votes:</b> around {LEGAL.pollRetentionDays} days after the poll is created, after which they are removed.</li>
           <li><b>Hosting logs:</b> kept by our hosting provider for a short period under its own retention settings.</li>
         </ul>
       </Section>
 
-      <Section id="rights" n={8} title="Your rights and choices">
+      <Section id="rights" n={9} title="Your rights and choices">
         <p>Depending on where you live (including under India&apos;s DPDP Act and the GDPR) you can ask us to access, correct, export or erase your personal data, object to or restrict some processing, withdraw consent, and complain to a data protection authority.</p>
         <ul>
           <li><b>Export:</b> use <i>Export my data</i> on the <Link href="/account">account page</Link>.</li>
           <li><b>Correct:</b> change your display name on the account page.</li>
           <li><b>Delete:</b> use <i>Delete account</i> on the account page. It removes your profile, sessions, synced data and Google access.</li>
-          <li><b>Stop emails:</b> every reminder email has a one-click link that removes all your reminders. You can also delete them on the account page.</li>
+          <li><b>Stop emails:</b> every reminder and price-drop email has a one-click link that removes all your reminders and turns tips off. You can also delete them on the account page.</li>
           <li><b>Remove a shared link:</b> delete it on the account page and it stops opening.</li>
           <li><b>Withdraw calendar consent:</b> use <i>Disconnect</i> next to Google Calendar on the account page.</li>
           <li><b>Polls:</b> to remove a poll before it expires, contact us with its link.</li>
@@ -132,23 +144,23 @@ export default function Page() {
         <p>For anything else, or if you are unhappy with how we handled a request, write to us (section 13). We reply within 30 days.</p>
       </Section>
 
-      <Section id="security" n={9} title="Security">
+      <Section id="security" n={10} title="Security">
         <p>The site is served over HTTPS. Data is stored in a managed database, session cookies are protected, and access to production systems is limited to the person running the service. No method of transmission or storage is completely secure, so we cannot guarantee absolute security. If a breach affects your data we will tell you and the authorities as the law requires.</p>
       </Section>
 
-      <Section id="children" n={10} title="Children">
+      <Section id="children" n={11} title="Children">
         <p>Pocketways is not directed at children. If you are under 18, please use it with a parent or guardian. We do not knowingly collect personal data from children. If you think a child has given us data, contact us and we will delete it.</p>
       </Section>
 
-      <Section id="transfers" n={11} title="International transfers">
+      <Section id="transfers" n={12} title="International transfers">
         <p>Our providers may process data in other countries, including the United States and the region where our database is hosted. Where the law requires it, we rely on the safeguards those providers offer, such as standard contractual clauses.</p>
       </Section>
 
-      <Section id="changes" n={12} title="Changes to this policy">
+      <Section id="changes" n={13} title="Changes to this policy">
         <p>We will update this page when our practices change and show the new date at the top. If a change is significant we will tell signed-in users before it takes effect.</p>
       </Section>
 
-      <Section id="contact" n={13} title="Contact">
+      <Section id="contact" n={14} title="Contact">
         <p>Questions, requests and complaints about privacy: write to <Contact />. This is also our grievance contact under the DPDP Act, 2023.</p>
       </Section>
     </LegalPage>

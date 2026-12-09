@@ -26,8 +26,13 @@ export async function GET() {
     }
     waits.sort((a, b) => a - b);
     const total = { submitted: all.length, approved: all.filter((c) => c.status === "approved").length, rejected: all.filter((c) => c.status === "rejected").length, waiting: all.filter((c) => c.status === "pending").length };
+    // changes sent per day, the last 14 days (India time is close enough for a chart), oldest first
+    const dayKey = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
+    const perDay = new Map<string, number>();
+    for (const c of all) perDay.set(dayKey(c.created), (perDay.get(dayKey(c.created)) ?? 0) + 1);
+    const daily = Array.from({ length: 14 }, (_, i) => { const k = dayKey(Math.floor(Date.now() / 1000) - (13 - i) * 86400); return { day: k, n: perDay.get(k) ?? 0 }; });
     return ok({
-      total,
+      total, daily,
       medianReviewSeconds: waits.length ? waits[Math.floor(waits.length / 2)] : null,
       editors: [...by.entries()].map(([id, e]) => ({ id, ...e })).sort((a, b) => b.submitted - a.submitted),
       recent: all.slice(0, 40).map((c) => {

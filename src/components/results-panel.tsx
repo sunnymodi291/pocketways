@@ -73,12 +73,12 @@ export function ResultsList({ onSurprise }: { onSurprise: () => void }) {
   const select = useTrip((s) => s.select);
   const selectedId = useTrip((s) => s.selectedId);
   const { results, stats } = useResults();
-  const o = originOf(S.from)!;
+  const homeName = originOf(S.from)?.name ?? "your city"; // the city can be missing while the catalog loads or after it was removed
   const raise = isFinite(stats.cheapestHidden) ? Math.ceil(stats.cheapestHidden / 1000) * 1000 : 0;
 
   const shareList = () => {
     const lines = results.slice(0, 5).map((r, i) => `${i + 1}. ${r.d.name}: ${fmt(r.cost.total)}/person`);
-    const text = ["✈ Top trips from " + o.name + " (" + fmt(budgetPP(S)) + "/person, " + S.days + " days):", ...lines, "", "See them ⬇", location.href].join("\n");
+    const text = ["✈ Top trips from " + homeName + " (" + fmt(budgetPP(S)) + "/person, " + S.days + " days):", ...lines, "", "See them ⬇", location.href].join("\n");
     window.open(waUrl(text), "_blank", "noopener");
   };
 
@@ -94,7 +94,7 @@ export function ResultsList({ onSurprise }: { onSurprise: () => void }) {
         </div>
       </div>
       <div className="space-y-2.5 px-5 pt-3 pb-3">
-        <p className="text-[13px] text-muted-foreground">From {o.name} · {fmt(budgetPP(S))}/person · {S.days} day{S.days > 1 ? "s" : ""} · {MONTHS[S.month - 1]}</p>
+        <p className="text-[13px] text-muted-foreground">From {homeName} · {fmt(budgetPP(S))}/person · {S.days} day{S.days > 1 ? "s" : ""} · {MONTHS[S.month - 1]}</p>
         <Seg
           size="sm"
           value={S.sort}

@@ -3,7 +3,7 @@
 import { useAccount } from "@/lib/use-account";
 import { SignInButton } from "./sign-in";
 import { UserMenu } from "./user-menu";
-import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, PlaneTakeoff, Receipt, Route, Sun, UserRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, PlaneTakeoff, Receipt, Route, Sun, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -202,7 +202,7 @@ export function Header({ onHome, transparent }: { onHome?: () => void; transpare
             <ul className="flex-1 space-y-1 p-3">
               {[
                 { icon: <Heart className="size-[18px]" />, label: "My trips", count: saved.length, onClick: () => openSaved() },
-                ...(isSignedIn ? [{ icon: <Receipt className="size-[18px]" />, label: "Split costs", href: "/split" }] : []),
+                ...(isSignedIn ? [{ icon: <Receipt className="size-[18px]" />, label: "Split costs", href: "/split" }, { icon: <Users className="size-[18px]" />, label: "Group trips", href: "/hub" }] : []),
                 { icon: <Route className="size-[18px]" />, label: "Multi-city", href: "/multi-city" },
                 { icon: <CalendarRange className="size-[18px]" />, label: "Long weekends", href: "/long-weekends" },
                 { icon: <BookOpen className="size-[18px]" />, label: "Guides", href: "/guides" },

@@ -25,18 +25,21 @@ export function SharedLinks() {
     if (await copyText(`${location.origin}/t/${id}`)) flashCopied(id);
     else toast("Couldn't copy. Open the link and copy it from the address bar");
   };
+  // gone from the list at once; it comes back only if the server refuses
   const remove = async (id: string) => {
-    const r = await fetch(`/api/trips/share?id=${id}`, { method: "DELETE" });
-    if (!r.ok) return toast("Couldn't delete the link. Try again");
+    const before = list;
     setList((l) => (l ?? []).filter((s) => s.id !== id));
     toast("Link deleted. It no longer opens.");
+    const r = await fetch(`/api/trips/share?id=${id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { setList(before); toast("Couldn't delete the link. Try again"); }
   };
 
   const removeAll = async () => {
-    const r = await fetch("/api/trips/share?all=1", { method: "DELETE" });
-    if (!r.ok) return void toast("Couldn't delete the links. Try again");
+    const before = list;
     setList([]);
     toast("All links deleted. None of them open any more.");
+    const r = await fetch("/api/trips/share?all=1", { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { setList(before); toast("Couldn't delete the links. Try again"); }
   };
 
   if (list === null) return <div className="px-5 py-4"><Skeleton className="h-9 w-full" /></div>;

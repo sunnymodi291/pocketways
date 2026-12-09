@@ -12,7 +12,7 @@ import { TrendingPreview, type Prefill, type Trending } from "./trending";
 import { Bars, EmptyState, StatCard } from "./ui";
 
 export type Overview = {
-  counts: { users: number; polls: number; votes: number; shares: number; reminders: number; splits: number; destinations: number };
+  counts: { users: number; polls: number; votes: number; shares: number; reminders: number; splits: number; hubs: number; destinations: number };
   signups: number[];
   activity: { type: string; text: string; at: number }[];
 };
@@ -48,6 +48,7 @@ export function OverviewSection({ catalog, data, go, tr, onDestinations }: { cat
         <StatCard icon={Link2} label="Shared trips" value={c ? c.shares : <Skeleton className="h-8 w-14" />} note="public trip pages" onClick={() => go("shares")} />
         <StatCard icon={Vote} label="Polls" value={c ? c.polls : <Skeleton className="h-8 w-14" />} note={c ? `${c.votes} votes cast` : ""} onClick={() => go("polls")} />
         <StatCard icon={Receipt} label="Split sheets" value={c ? c.splits : <Skeleton className="h-8 w-14" />} note="shared expense sheets" onClick={() => go("splits")} />
+        <StatCard icon={Users} label="Group trips" value={c ? c.hubs : <Skeleton className="h-8 w-14" />} note="friends planning together" onClick={() => go("hubs")} />
         <StatCard icon={BellRing} label="Reminders" value={c ? c.reminders : <Skeleton className="h-8 w-14" />} note="trip reminders and fare alerts" onClick={() => go("reminders")} />
       </div>
 

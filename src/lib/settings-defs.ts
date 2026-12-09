@@ -25,6 +25,7 @@ export const SETTING_DEFS = [
   { key: "email.tripReminder", kind: "bool", group: "email", label: "Trip reminder (day before)", blurb: "The plan emailed to a traveller the day before a trip they set a reminder for.", default: true },
   { key: "email.weatherAlert", kind: "bool", group: "email", label: "Weather heads-up", blurb: "Warns a traveller when bad weather is forecast during their trip.", default: true },
   { key: "email.fareAlert", kind: "bool", group: "email", label: "Fare alerts", blurb: "Tells a traveller when a flight price drops below the limit they set.", default: true },
+  { key: "email.fareTip", kind: "bool", group: "email", label: "Price-drop tips", blurb: "Emails people who turned tips on when a place they saved is clearly cheaper than usual.", default: true },
   { key: "email.pollResults", kind: "bool", group: "email", label: "Poll results", blurb: "Sent to the creator and voters when a poll ends. Polls that end while this is off are emailed once it is back on, if they ended recently.", default: true },
   { key: "email.tripComment", kind: "bool", group: "email", label: "Comments on shared trips", blurb: "Tells the owner of a shared trip when someone comments or suggests a change.", default: true },
   { key: "email.adminAlerts", kind: "bool", group: "email", label: "Alerts to admins", blurb: "Editor requests, changes waiting for approval and the daily reminder about what is still waiting.", default: true },
