@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DeleteAll } from "@/components/delete-all";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FareTipsCard } from "@/components/fare-tips-card";
+import { PushCard } from "@/components/push-card";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
 
 interface Item { id: string; kind: "trip" | "fare"; destId: string; from: string; startDate: string | null; days: number | null; month: number | null; threshold: number | null }
@@ -41,6 +42,7 @@ export function RemindersList({ email }: { email: string }) {
   return (
     <>
       <FareTipsCard />
+      <PushCard />
       {!list.length ? (
         <div className="px-5 py-4 text-[13px] text-muted-foreground">No reminders yet. Use <b className="text-foreground">Remind me</b> on an itinerary, or <b className="text-foreground">Email me if it drops</b> next to a live fare.</div>
       ) : (

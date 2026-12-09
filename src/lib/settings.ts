@@ -1,6 +1,6 @@
 import { getDb } from "@/db";
 import { siteSettings } from "@/db/schema";
-import { checkSetting, defaultSettings, labelOfFeature, type EmailKind, type FeatureKey, type LimitKey, type SettingKey, type Settings } from "./settings-defs";
+import { checkSetting, defaultSettings, labelOfFeature, type EmailKind, type FeatureKey, type LimitKey, type PushKind, type SettingKey, type Settings } from "./settings-defs";
 
 export * from "./settings-defs";
 
@@ -46,6 +46,12 @@ export async function saveSettings(patch: Partial<Record<SettingKey, boolean | n
 export async function emailOn(kind: EmailKind): Promise<boolean> {
   const s = await getSettings();
   return s["email.all"] && s[`email.${kind}`];
+}
+
+/** Whether this kind of notification may go out: the master switch and its own switch must both be on. */
+export async function pushOn(kind: PushKind): Promise<boolean> {
+  const s = await getSettings();
+  return s["push.all"] && s[`push.${kind}`];
 }
 
 export async function featureOn(f: FeatureKey): Promise<boolean> {

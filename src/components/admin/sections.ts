@@ -1,9 +1,9 @@
-export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "changes" | "activity" | "users" | "polls" | "shares" | "reminders" | "splits" | "hubs" | "team" | "analytics" | "journeys" | "retention" | "heatmaps" | "funnels" | "settings" | "audit" | "errors";
+export type Key = "overview" | "destinations" | "trending" | "origins" | "vibes" | "changes" | "activity" | "users" | "polls" | "shares" | "reminders" | "splits" | "hubs" | "team" | "analytics" | "journeys" | "retention" | "heatmaps" | "funnels" | "settings" | "notifications" | "audit" | "errors";
 
 /** The address of each admin section: /admin, /admin/destinations, /admin/cities ... */
 export const SLUG: Record<Key, string> = {
   overview: "", destinations: "destinations", trending: "trending", origins: "cities", vibes: "vibes", changes: "changes", activity: "activity",
-  users: "users", polls: "polls", shares: "shared-links", reminders: "reminders", splits: "splits", hubs: "group-trips", team: "team", analytics: "analytics", journeys: "journeys", retention: "retention", heatmaps: "heatmaps", funnels: "funnels", settings: "settings", audit: "audit-log", errors: "errors",
+  users: "users", polls: "polls", shares: "shared-links", reminders: "reminders", splits: "splits", hubs: "group-trips", team: "team", analytics: "analytics", journeys: "journeys", retention: "retention", heatmaps: "heatmaps", funnels: "funnels", settings: "settings", notifications: "notifications", audit: "audit-log", errors: "errors",
 };
 export const hrefOf = (k: Key) => (SLUG[k] ? `/admin/${SLUG[k]}` : "/admin");
 

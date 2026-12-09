@@ -93,10 +93,11 @@ export function ResultsList({ onSurprise }: { onSurprise: () => void }) {
           <Button variant="outline" size="icon-sm" className="text-whatsapp hover:border-whatsapp hover:bg-whatsapp/10 hover:text-whatsapp" onClick={shareList} title="Share these trips on WhatsApp" aria-label="Share these trips on WhatsApp"><WhatsAppIcon /></Button>
         </div>
       </div>
-      <div className="space-y-2.5 px-5 pt-3 pb-3">
+      <div className="space-y-3 px-5 pt-3 pb-3">
         <p className="text-[13px] text-muted-foreground">From {homeName} · {fmt(budgetPP(S))}/person · {S.days} day{S.days > 1 ? "s" : ""} · {MONTHS[S.month - 1]}</p>
         <Seg
           size="sm"
+          fill
           value={S.sort}
           onChange={(v) => set({ sort: v })}
           options={[{ v: "match", label: "Best match" }, { v: "cheap", label: "Cheapest" }, { v: "near", label: "Closest" }, { v: "rating", label: "Top rated" }]}

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { authUsers, reminders, userData } from "@/db/schema";
 import { sendEmail } from "./email";
+import { pushToUser } from "./push-server";
 import { ensureCatalog } from "./catalog-server";
 import { IATA, destOf, evaluate, guideState, itinerary, originOf, type DayPlan } from "./engine";
 import { getFare } from "./fares";
@@ -61,7 +62,7 @@ export async function runReminders(): Promise<JobResult> {
         const mine = (edits as Record<string, DayPlan[]> | null)?.[`${d.id}|${o.id}|${r.days}`];
         const edited = mine?.length === r.days;
         const mail = tripEmail({ ...base, start, end, days: r.days, ev, plan: edited ? mine! : itinerary(st, ev), edited, forecast: days });
-        if (await sendEmail({ to: email, ...mail }, "tripReminder")) await mark("dayBefore");
+        if (await sendEmail({ to: email, ...mail }, "tripReminder")) { await mark("dayBefore"); await pushToUser(r.userId, { title: `${d.name} is tomorrow`, body: "Your itinerary and packing list are ready.", url: "/", tag: `trip-${r.id}` }, "tripReminder"); }
       }
 
       if (until >= 0 && until <= 3 && !sent.weather && days.some(isBad)) {
@@ -82,7 +83,7 @@ export async function runReminders(): Promise<JobResult> {
       const recently = sent.fare && diffDays(today, sent.fare) < 7;
       if (f.data.found && typeof price === "number" && price < r.threshold && !recently) {
         const mail = fareEmail({ ...base, month: r.month, year, price, threshold: r.threshold, stops: Number(f.data.transfers ?? 0), from, to, today, link: typeof f.data.link === "string" ? f.data.link : undefined });
-        if (await sendEmail({ to: email, ...mail }, "fareAlert")) await mark("fare");
+        if (await sendEmail({ to: email, ...mail }, "fareAlert")) { await mark("fare"); await pushToUser(r.userId, { title: `Flights to ${d.name} dropped`, body: `Now from ₹${Math.round(price).toLocaleString("en-IN")}, under your ₹${r.threshold.toLocaleString("en-IN")} alert.`, url: "/", tag: `fare-${r.id}` }, "fareAlert"); }
       }
     }
   }

@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { ActivitySection } from "./activity-section";
 import { AnalyticsSection } from "./analytics-section";
 import { AuditSection } from "./audit-section";
+import { NotificationsSection } from "./notifications-section";
 import { FunnelsSection } from "./funnels-section";
 import { HeatmapsSection } from "./heatmaps-section";
 import { JourneysSection } from "./journeys-section";
@@ -198,6 +199,12 @@ const NAV: {
         label: "Errors",
         blurb: "Errors from the server, the daily job and visitors' browsers, grouped, with how often each happened.",
         icon: Bug,
+      },
+      {
+        key: "notifications",
+        label: "Notifications",
+        blurb: "Who has notifications on, which ones are sent, and send one by hand.",
+        icon: BellRing,
       },
       {
         key: "audit",
@@ -521,6 +528,7 @@ const groupOf = (k: Key) => GROUPS.find((g) => g.items.some((i) => i.key === k))
             {key === "retention" && admin && <RetentionSection />}
             {key === "heatmaps" && admin && <HeatmapsSection />}
             {key === "funnels" && admin && <FunnelsSection />}
+            {key === "notifications" && admin && <NotificationsSection />}
             {key === "audit" && admin && <AuditSection />}
             {key === "errors" && admin && <ErrorsSection onChange={loadErrors} />}
           {key === "activity" && admin && <ActivitySection />}

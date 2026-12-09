@@ -42,7 +42,8 @@ export async function ensureCatalog(): Promise<Catalog> {
   if (last && last.failedAt && Date.now() - last.failedAt < RETRY) return live();
   try {
     const c = await cached();
-    if (g.__twcat?.version !== c.version || g.__twcat?.failedAt) {
+    // also when the shared lists are empty: a hot reload (dev) or a fresh module copy starts them empty while this flag survives
+    if (g.__twcat?.version !== c.version || g.__twcat?.failedAt || !DESTINATIONS.length) {
       setCatalog(c); // only when something changed, so concurrent renders never reshuffle the arrays
       g.__twcat = { version: c.version, failedAt: 0 };
     }

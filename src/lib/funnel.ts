@@ -131,6 +131,8 @@ export const EVENT_LABEL: Record<string, string> = {
   hubvote: "Voted in a group trip",
   tips: "Turned on price-drop tips",
   leave: "Used the leave planner",
+  install: "Installed the app",
+  push: "Turned on notifications",
 };
 export const EVENTS = Object.keys(EVENT_LABEL);
 

@@ -4,7 +4,7 @@
  * Switches are on/off, limits are whole numbers within a range, and messages are short text.
  */
 
-export type SettingGroup = "site" | "email" | "features" | "limits";
+export type SettingGroup = "site" | "email" | "features" | "limits" | "push";
 
 interface Base { key: string; group: SettingGroup; label: string; /** what it does, in plain words */ blurb: string }
 export type SettingDef =
@@ -48,6 +48,13 @@ export const SETTING_DEFS = [
   { key: "limit.sharesPerUser", kind: "number", group: "limits", label: "Share links per person", blurb: "How many trip links one person can have at a time.", default: 100, min: 1, max: 10000 },
   { key: "limit.remindersPerUser", kind: "number", group: "limits", label: "Reminders per person", blurb: "How many reminders and fare alerts one person can keep.", default: 20, min: 1, max: 1000 },
   { key: "limit.commentsPerHour", kind: "number", group: "limits", label: "Comments per hour, per person", blurb: "How many comments and suggestions one person can post in an hour.", default: 10, min: 1, max: 1000 },
+
+  // push notifications (managed on the Notifications page): the first one is the master switch
+  { key: "push.all", kind: "bool", group: "push", label: "Send notifications", blurb: "The master switch. Off stops every notification below, including ones you send by hand.", default: true },
+  { key: "push.fareAlert", kind: "bool", group: "push", label: "Fare alerts", blurb: "Tells a traveller when a flight price drops below the limit they set.", default: true },
+  { key: "push.fareTip", kind: "bool", group: "push", label: "Price-drop tips", blurb: "Tells people who turned tips on when a place they saved is clearly cheaper than usual.", default: true },
+  { key: "push.tripReminder", kind: "bool", group: "push", label: "Trip reminder (day before)", blurb: "A reminder the day before a trip they set a reminder for.", default: true },
+  { key: "push.install", kind: "bool", group: "push", label: "New app installs", blurb: "Tells admins when someone adds the app to their home screen, and welcomes that person.", default: true },
 ] as const satisfies readonly SettingDef[];
 
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
@@ -59,6 +66,8 @@ type Suffix<P extends string, K = SettingKey> = K extends `${P}.${infer S}` ? S 
 /** The kinds of email, without the master switch. */
 export type EmailKind = Exclude<Suffix<"email">, "all">;
 export type FeatureKey = Suffix<"feature">;
+/** The kinds of notification, without the master switch. */
+export type PushKind = Exclude<Suffix<"push">, "all">;
 export type LimitKey = Suffix<"limit">;
 
 export const SETTING_KEYS = SETTING_DEFS.map((d) => d.key) as SettingKey[];

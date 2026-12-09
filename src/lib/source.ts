@@ -2,9 +2,9 @@
  * Where a visit came from, as one short word. Worked out in the visitor's browser from the page they came from (the
  * referrer) or a `?utm_source=` / `?ref=` in the link. Only this word is ever sent, never the full address.
  */
-export const STEPS = ["visit", "trip", "fare", "book", "share", "alert", "remind", "pack", "hub", "hubinvite", "hubvote", "tips", "leave"] as const;
+export const STEPS = ["visit", "trip", "fare", "book", "share", "alert", "remind", "pack", "hub", "hubinvite", "hubvote", "tips", "leave", "install", "push"] as const;
 export type Step = (typeof STEPS)[number];
-export const STEP_LABEL: Record<Step, string> = { visit: "Visited", trip: "Opened a trip", fare: "Saw a live fare", book: "Clicked Book", share: "Shared a trip link", alert: "Set a fare alert", remind: "Set a trip reminder", pack: "Shared a packing list", hub: "Started a group trip", hubinvite: "Invited friends to a group trip", hubvote: "Voted in a group trip", tips: "Turned on price-drop tips", leave: "Used the leave planner" };
+export const STEP_LABEL: Record<Step, string> = { visit: "Visited", trip: "Opened a trip", fare: "Saw a live fare", book: "Clicked Book", share: "Shared a trip link", alert: "Set a fare alert", remind: "Set a trip reminder", pack: "Shared a packing list", hub: "Started a group trip", hubinvite: "Invited friends to a group trip", hubvote: "Voted in a group trip", tips: "Turned on price-drop tips", leave: "Used the leave planner", install: "Installed the app", push: "Turned on notifications" };
 
 const KNOWN: [RegExp, string][] = [
   [/(^|\.)google\./, "google"],

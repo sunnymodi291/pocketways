@@ -4,6 +4,8 @@ import { Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTrip } from "@/lib/store";
+import { trackStep } from "@/lib/track";
+import { announceInstall } from "@/lib/push-client";
 import { Logo } from "./header";
 import { Button } from "@/components/ui/button";
 
@@ -30,7 +32,12 @@ export function useInstall() {
     if (isStandalone()) return;
     setIos(isIOS() && window.matchMedia("(max-width: 1100px)").matches);
     const onPrompt = (e: Event) => { e.preventDefault(); setEvt(e as BIPEvent); };
-    const onInstalled = () => { setEvt(null); setDone(true); toast("Pocketways added to your home screen"); };
+    const onInstalled = () => {
+      setEvt(null); setDone(true);
+      trackStep("install");
+      void announceInstall(); // the admins hear about it; the installed app asks for notifications when it opens
+      toast("Pocketways added to your home screen");
+    };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {

@@ -38,7 +38,7 @@ export function Num({ value, format = (n: number) => String(Math.round(n)), ms }
 }
 
 export function Seg<T extends string>({
-  value, onChange, options, size = "md", className, stack,
+  value, onChange, options, size = "md", className, stack, fill,
 }: {
   value: T;
   onChange: (v: T) => void;
@@ -47,6 +47,8 @@ export function Seg<T extends string>({
   className?: string;
   /** icon above the label (used for the "who is going" control) */
   stack?: boolean;
+  /** small size, but the options share the whole row evenly and are easier to tap */
+  fill?: boolean;
 }) {
   const { box, item, marker, glide } = useGlide(options.findIndex((o) => o.v === value), options.length);
   return (
@@ -63,7 +65,7 @@ export function Seg<T extends string>({
           className={cn(
             stack && "flex-col gap-1 py-2.5",
             "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[color,transform] duration-200 active:scale-95 [&_svg]:size-3.5",
-            size === "sm" ? "h-6 flex-none px-2.5 text-xs" : stack ? "px-1 text-xs [&_svg]:size-3" : "h-7 px-1 text-xs [&_svg]:size-3",
+            size === "sm" ? (fill ? "h-8 flex-1 px-1 text-[13px]" : "h-6 flex-none px-2.5 text-xs") : stack ? "px-1 text-xs [&_svg]:size-3" : "h-7 px-1 text-xs [&_svg]:size-3",
             value === o.v ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -170,6 +172,9 @@ export function Dropdown({
         <S.Content
           position="popper"
           sideOffset={6}
+          collisionPadding={12}
+          // the list is shrunk to the space available, so without a minimum it always "fits" below and never flips above
+          style={{ minHeight: Math.min(options.length * 36 + 8, 180) }}
           onCloseAutoFocus={(e) => {
             if (byPointer.current) {
               e.preventDefault();

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { DbNotConfigured, getDb } from "@/db";
-import { authUsers, reminders, sharedTrips, fareTips, tripBookings, tripHubs, userData } from "@/db/schema";
+import { authUsers, pushSubs, reminders, sharedTrips, fareTips, tripBookings, tripHubs, userData } from "@/db/schema";
 import { clearGoogleTokens, googleAccess } from "@/lib/google-token";
 import { fail, ok } from "@/lib/http";
 import { eraseJourneys } from "@/lib/journey-store";
@@ -33,6 +33,7 @@ export async function DELETE() {
     await db.delete(reminders).where(eq(reminders.userId, id));
     await db.delete(tripBookings).where(eq(tripBookings.userId, id));
     await db.delete(fareTips).where(eq(fareTips.userId, id));
+    await db.delete(pushSubs).where(eq(pushSubs.userId, id));
     await db.delete(tripHubs).where(eq(tripHubs.owner, id)); // their group trips
     await db.delete(authUsers).where(eq(authUsers.id, id)); // accounts and sessions cascade
     return ok({ deleted: true });

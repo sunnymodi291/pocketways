@@ -413,3 +413,14 @@ export const visitUsers = pgTable("visit_users", {
   userId: text("user_id").notNull(),
   at: integer("at").notNull(),
 });
+
+/** A device that agreed to notifications. `userId` is empty for people who are not signed in. */
+export const pushSubs = pgTable("push_subs", {
+  endpoint: text("endpoint").primaryKey(),
+  userId: text("user_id"),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  created: integer("created").notNull(),
+  /** the "app installed" message was already sent to this device */
+  welcomed: boolean("welcomed").notNull().default(false),
+});
