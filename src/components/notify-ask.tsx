@@ -21,7 +21,9 @@ export function NotifyAsk() {
   useEffect(() => {
     (async () => {
       if (!pushSupported() || Notification.permission === "denied") return;
-      if (Notification.permission === "default" && recentlyAsked()) return;
+      // the installed app asks every time it opens until answered; a browser tab waits a week after the box was closed
+      const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      if (Notification.permission === "default" && !installed && recentlyAsked()) return;
       if (await currentSub()) return;
       if (!(await pushAvailable())) return;
       const r = await enablePush(); // opens the browser's permission box when it has not been answered yet
