@@ -32,8 +32,8 @@ export function NotifyAsk() {
       if (have) {
         // already subscribed: tell the server who this device belongs to now (they may have signed in since), once per visit
         try {
-          if (sessionStorage.getItem("tw-push-linked") === who) return; // once per account, so signing in later links it
-          sessionStorage.setItem("tw-push-linked", who);
+          if (sessionStorage.getItem("tw-push-linked2") === who) return; // once per account, so signing in later links it
+          sessionStorage.setItem("tw-push-linked2", who);
         } catch { /* storage blocked */ }
         await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: have.toJSON() }) }).catch(() => {});
         return;

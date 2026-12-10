@@ -24,8 +24,9 @@ export async function POST(req: Request) {
     if (!s) return fail(400, "bad subscription");
     const userId = (await auth())?.user?.id ?? null;
     const db = await getDb();
-    await db.insert(pushSubs).values({ ...s, userId, created: Math.floor(Date.now() / 1000) })
-      .onConflictDoUpdate({ target: pushSubs.endpoint, set: { p256dh: s.p256dh, auth: s.auth, ...(userId ? { userId } : {}) } });
+    const ua = (req.headers.get("user-agent") ?? "").slice(0, 200);
+    await db.insert(pushSubs).values({ ...s, userId, ua, created: Math.floor(Date.now() / 1000) })
+      .onConflictDoUpdate({ target: pushSubs.endpoint, set: { p256dh: s.p256dh, auth: s.auth, ua, ...(userId ? { userId } : {}) } });
     return ok({ on: true });
   } catch (e) { return handle(e); }
 }

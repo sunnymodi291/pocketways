@@ -1,51 +1,89 @@
 "use client";
 
-import { Bell, BellRing, Download, Loader2, Send, Smartphone, UserCheck, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Bell, BellRing, Globe, Loader2, Monitor, Search, Send, Smartphone, Tablet, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { Badge, ConfirmDialog, EmptyState, Segmented, StatCard } from "./ui";
+import { Badge, ConfirmDialog, EmptyState, Segmented } from "./ui";
 
-type Audience = "all" | "users" | "admins" | "me";
+type Audience = "all" | "admins" | "me" | "user";
+type Tab = "send" | "history" | "devices" | "settings";
+type Row = { id: string; userId: string | null; name: string; email: string; admin: boolean; device: string; phone: boolean; kind: "phone" | "tablet" | "computer" | "unknown"; service: string; created: number; welcomed: boolean };
+type Person = { id: string; name: string; email: string; devices: number };
+type Entry = { id: number; at: number; kind: string; title: string; body: string; to: string; by: string; sent: number; total: number };
 type Data = {
   configured: boolean;
-  devices: { total: number; signedIn: number; anonymous: number; thisWeek: number; installed: number; admins: number };
+  devices: { total: number; signedIn: number; anonymous: number; admins: number; people: number };
   settings: Record<string, boolean>;
-  history: { id: number; at: number; by: string; detail: string }[];
+  week: { runs: number; sent: number; total: number };
 };
+type Pending = Entry & { pending?: boolean };
 
+const KIND: Record<string, string> = { fareAlert: "Fare alert", fareTip: "Price tip", tripReminder: "Trip reminder", install: "Install alert", welcome: "Welcome", manual: "Sent by hand" };
 const SWITCHES: [key: string, label: string, blurb: string][] = [
-  ["push.all", "Send notifications", "The master switch. Off stops every notification below, including ones you send by hand."],
-  ["push.fareAlert", "Fare alerts", "A flight price dropped below the limit someone set."],
-  ["push.fareTip", "Price-drop tips", "A place someone saved is clearly cheaper than usual."],
-  ["push.tripReminder", "Trip reminders", "A reminder the day before a trip."],
-  ["push.install", "New app installs", "Tells admins when someone adds the app to their home screen, and welcomes that person."],
+  ["push.all", "Notifications", "The main switch. Off stops everything on this page, including ones you send yourself."],
+  ["push.fareAlert", "Fare alerts", "When a flight gets cheaper than the price someone set."],
+  ["push.fareTip", "Price-drop tips", "When a place someone saved is much cheaper than usual."],
+  ["push.tripReminder", "Trip reminders", "The day before someone's trip."],
+  ["push.install", "App installs", "Tell admins when someone installs the app, and welcome that person."],
 ];
-const AUDIENCE: { value: Audience; label: string }[] = [{ value: "all", label: "Everyone" }, { value: "users", label: "Signed in" }, { value: "admins", label: "Admins" }, { value: "me", label: "Just me" }];
+const WHO: { value: Audience; label: string; hint: string }[] = [
+  { value: "me", label: "Just me", hint: "A test to your own devices" },
+  { value: "user", label: "One person", hint: "Someone who turned notifications on" },
+  { value: "admins", label: "Admins", hint: "Everyone who runs the site" },
+  { value: "all", label: "Everyone", hint: "All devices with notifications on" },
+];
+const KIND_ICON = { phone: Smartphone, tablet: Tablet, computer: Monitor, unknown: Globe } as const;
 const when = (s: number) => new Date(s * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const field = "w-full rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none focus:border-primary";
 
-/** Admins: who has notifications on, which kinds are sent, and a way to send one by hand. */
+/** Admins: send a notification, see what was sent, see who has notifications on, and choose which kinds go out. */
 export function NotificationsSection() {
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<Tab>("send");
   const [audience, setAudience] = useState<Audience>("me");
+  const [person, setPerson] = useState<Person | null>(null);
+  const [find, setFind] = useState("");
+  const [found, setFound] = useState<Person[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("/");
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
+  const [view, setView] = useState<"all" | "signed" | "anon">("all");
+  const [q, setQ] = useState("");
+  const [hist, setHist] = useState<"all" | "auto" | "hand">("all");
+  const [shown, setShown] = useState(15);
+  // the page opens with counts only; each tab loads its own list the first time it is opened, then keeps it
+  const [list, setList] = useState<{ list: Row[]; total: number } | null>(null);
+  const [history, setHistory] = useState<Pending[] | null>(null);
 
-  const load = useCallback(() => {
+  useEffect(() => {
     fetch("/api/admin/notifications", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setFailed(true));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (tab === "devices" && !list) fetch("/api/admin/notifications?part=devices", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setList(j)).catch(() => {});
+    if ((tab === "history") && !history) fetch("/api/admin/notifications?part=history", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setHistory(j.history)).catch(() => {});
+  }, [tab, list, history]);
+
+  useEffect(() => {
+    if (audience !== "user" || person) return;
+    const t = setTimeout(() => {
+      fetch(`/api/admin/notifications?find=${encodeURIComponent(find)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : { users: [] })).then((j: { users: Person[] }) => setFound(j.users)).catch(() => setFound([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [find, audience, person]);
+
+  const rows = useMemo(() => (list?.list ?? []).filter((r) => (view === "all" || (view === "signed") === !!r.userId) && (!q.trim() || `${r.name} ${r.email} ${r.device}`.toLowerCase().includes(q.trim().toLowerCase()))), [list, view, q]);
+  const entries = useMemo(() => (history ?? []).filter((h) => hist === "all" || (hist === "hand") === (h.kind === "manual")), [history, hist]);
 
   if (failed) return <div className="rounded-xl border border-line bg-surface p-6 text-sm text-muted-foreground">Couldn&apos;t load notifications. Refresh to try again.</div>;
-  if (!d) return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>;
+  if (!d) return <div className="space-y-3"><Skeleton className="h-20 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>;
 
   const flip = async (key: string, on: boolean) => {
     const before = d;
@@ -54,88 +92,191 @@ export function NotificationsSection() {
     if (!r?.ok) { setD(before); toast("Couldn't save that"); } else toast(`${SWITCHES.find((x) => x[0] === key)?.[1]}: ${on ? "on" : "off"}`);
   };
 
-  const count = { all: d.devices.total, users: d.devices.signedIn, admins: d.devices.admins, me: 0 }[audience];
-  const valid = title.trim().length > 0 && body.trim().length > 0;
+  const devices = audience === "all" ? d.devices.total : audience === "admins" ? d.devices.admins : audience === "user" ? (person?.devices ?? 0) : 0;
+  const solo = audience === "me" || audience === "user";
+  const valid = title.trim() && body.trim() && (audience !== "user" || person);
+  const on = d.settings["push.all"];
   const send = async () => {
+    // it shows in History at once as "Sending"; the server's answer fills in how many devices got it
+    const tmp: Pending = { id: -Date.now(), at: Math.floor(Date.now() / 1000), kind: "manual", title, body, to: audience === "all" ? "everyone" : audience === "admins" ? "admins" : audience === "me" ? "just me" : (person?.name || person?.email || ""), by: "you", sent: 0, total: devices, pending: true };
+    const sentTitle = title, sentBody = body, sentUrl = url;
     setBusy(true);
+    setHistory((h) => (h ? [tmp, ...h] : h));
+    setAsk(false);
+    if (!solo) { setTitle(""); setBody(""); setUrl("/"); } // ready for the next one
     try {
-      const r = await fetch("/api/admin/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body, url, audience }) });
+      const r = await fetch("/api/admin/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: sentTitle, body: sentBody, url: sentUrl, audience, userId: person?.id }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string; sent?: number; total?: number };
-      if (!r.ok) return void toast(j.error || "Couldn't send it");
-      toast(j.total ? `Sent to ${j.sent} of ${j.total} devices` : audience === "me" ? "You have no device with notifications on" : "No devices to send to");
-      if (audience !== "me") { setTitle(""); setBody(""); setUrl("/"); }
-      load();
-    } finally { setBusy(false); setAsk(false); }
+      if (!r.ok) {
+        setHistory((h) => (h ? h.filter((x) => x.id !== tmp.id) : h));
+        if (!solo) { setTitle(sentTitle); setBody(sentBody); setUrl(sentUrl); } // give the text back so nothing is lost
+        return void toast(j.error || "Couldn't send it");
+      }
+      const done = { ...tmp, id: tmp.id, sent: j.sent ?? 0, total: j.total ?? 0, pending: false };
+      setHistory((h) => (h ? h.map((x) => (x.id === tmp.id ? done : x)) : h));
+      setD((x) => (x ? { ...x, week: { runs: x.week.runs + 1, sent: x.week.sent + done.sent, total: x.week.total + done.total } } : x));
+      toast(j.total ? `Sent to ${plural(j.sent ?? 0, "device")} of ${j.total}` : audience === "me" ? "You have no device with notifications on" : "No devices to send to");
+    } catch {
+      setHistory((h) => (h ? h.filter((x) => x.id !== tmp.id) : h));
+      toast("Couldn't send it");
+    } finally { setBusy(false); }
+  };
+  const writeTo = (r: Row) => {
+    if (!r.userId) return;
+    setPerson({ id: r.userId, name: r.name, email: r.email, devices: (list?.list ?? []).filter((x) => x.userId === r.userId).length || 1 });
+    setAudience("user");
+    setTab("send");
   };
 
   return (
-    <div className="space-y-5">
-      {!d.configured && <div role="status" className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">Notifications are not set up on this server. Add <code>VAPID_PUBLIC_KEY</code> and <code>VAPID_PRIVATE_KEY</code> (make them with <code>node scripts/vapid-keys.mjs</code>), then restart.</div>}
+    <div className="space-y-4">
+      {!d.configured && <div role="status" className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">Notifications are not set up on this server yet. Add <code>VAPID_PUBLIC_KEY</code> and <code>VAPID_PRIVATE_KEY</code> (make them with <code>node scripts/vapid-keys.mjs</code>) and restart.</div>}
+      {d.configured && !on && <div role="status" className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">Notifications are switched off. Turn them on in the Settings tab.</div>}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={Smartphone} label="Devices" value={d.devices.total} note="with notifications on" />
-        <StatCard icon={UserCheck} label="Signed in" value={d.devices.signedIn} note={`${d.devices.anonymous} not signed in`} />
-        <StatCard icon={Download} label="Welcomed" value={d.devices.installed} note="after installing the app" />
-        <StatCard icon={Users} label="This week" value={d.devices.thisWeek} note={`${d.devices.admins} admin device${d.devices.admins === 1 ? "" : "s"}`} />
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {([["Devices", d.devices.total, "with notifications on"], ["People", d.devices.people, "signed in"], ["Sent this week", d.week.runs, `${d.week.sent} of ${d.week.total} reached`]] as const).map(([l, v, n]) => (
+          <div key={l} className="min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5 sm:px-4 sm:py-3"><span className="block truncate text-xs text-muted-foreground">{l}</span><b className="mt-0.5 block text-xl tabular-nums sm:text-2xl">{v}</b><span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{n}</span></div>
+        ))}
       </div>
 
-      <section className="rounded-xl border border-line bg-surface">
-        <header className="border-b border-line px-4 py-3"><b className="text-sm">What gets sent</b><span className="ml-2 text-xs text-muted-foreground">automatic notifications, turn off any kind</span></header>
-        <ul className="divide-y divide-line">
-          {SWITCHES.map(([key, label, blurb], i) => (
-            <li key={key} className={cn("flex items-start justify-between gap-4 px-4 py-3.5", i > 0 && !d.settings["push.all"] && "opacity-60")}>
-              <div className="min-w-0"><label htmlFor={key} className="text-sm font-medium">{label}</label><p className="mt-0.5 text-xs text-muted-foreground">{blurb}</p></div>
-              <Switch id={key} checked={!!d.settings[key]} onCheckedChange={(v) => flip(key, v)} aria-label={label} />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="overflow-x-auto"><Segmented value={tab} onChange={setTab} label="Notifications" options={[{ value: "send", label: "Send" }, { value: "history", label: "History" }, { value: "devices", label: "Devices" }, { value: "settings", label: "Settings" }]} /></div>
 
-      <section className="rounded-xl border border-line bg-surface">
-        <header className="border-b border-line px-4 py-3"><b className="text-sm">Send a notification</b><span className="ml-2 text-xs text-muted-foreground">goes out now and can&apos;t be recalled</span></header>
-        <div className="grid gap-4 p-4 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-3">
-            <div><span className="mb-1.5 block text-xs font-semibold text-muted-foreground">Send to</span><Segmented value={audience} onChange={setAudience} label="Send to" options={AUDIENCE} /></div>
-            <label className="block"><span className="mb-1.5 flex justify-between text-xs font-semibold text-muted-foreground"><span>Title</span><span className="font-normal tabular-nums">{title.length}/60</span></span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder="Long weekend coming up" className={cn(field, "h-10")} /></label>
-            <label className="block"><span className="mb-1.5 flex justify-between text-xs font-semibold text-muted-foreground"><span>Message</span><span className="font-normal tabular-nums">{body.length}/160</span></span><textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={160} rows={3} placeholder="Plan it with friends in a few taps." className={cn(field, "resize-none py-2")} /></label>
-            <label className="block"><span className="mb-1.5 block text-xs font-semibold text-muted-foreground">Opens this page</span><input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={200} placeholder="/long-weekends" className={cn(field, "h-10")} /></label>
-          </div>
-          <div>
-            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">Preview</span>
-            <div className="rounded-2xl border border-line bg-surface-2/60 p-3.5">
-              <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Bell className="size-4" /></span>
-                <div className="min-w-0 text-sm"><b className="block truncate">{title || "Title"}</b><span className="block break-words text-xs text-muted-foreground">{body || "Your message appears here."}</span><span className="mt-1 block text-[11px] text-muted-foreground">Pocketways · now</span></div>
+      {tab === "send" && (
+        <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+            <div className="space-y-5">
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">1. Who gets it?</h3>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {WHO.map((w) => (
+                    <button key={w.value} type="button" onClick={() => { setAudience(w.value); if (w.value !== "user") setPerson(null); }} aria-pressed={audience === w.value}
+                      className={cn("rounded-xl border p-3 text-left transition-colors", audience === w.value ? "border-primary bg-primary/10" : "border-line hover:border-primary/50")}>
+                      <b className="block text-sm">{w.label}</b><span className="block text-[11px] leading-snug text-muted-foreground">{w.hint}</span>
+                    </button>
+                  ))}
+                </div>
+                {audience === "user" && (
+                  <div className="mt-3">
+                    {person ? (
+                      <div className="flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2.5">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-bold text-primary">{(person.name || person.email)[0]?.toUpperCase()}</span>
+                        <span className="min-w-0 flex-1 text-sm"><b className="block truncate">{person.name || person.email}</b><span className="block truncate text-xs text-muted-foreground">{person.email} · {plural(person.devices, "device")}</span></span>
+                        <button type="button" onClick={() => { setPerson(null); setFind(""); }} aria-label="Pick someone else" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-surface-2"><X className="size-4" /></button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search by name or email" aria-label="Find a person" className={cn(field, "h-10 pl-9")} /></div>
+                        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
+                          {found.map((p) => (
+                            <li key={p.id}><button type="button" onClick={() => setPerson(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-surface-2">
+                              <span className="min-w-0 flex-1"><b className="block truncate font-medium">{p.name || p.email}</b><span className="block truncate text-xs text-muted-foreground">{p.email}</span></span>
+                              <Badge>{plural(p.devices, "device")}</Badge>
+                            </button></li>
+                          ))}
+                          {!found.length && <li className="px-3 py-3 text-xs text-muted-foreground">{find ? "No one with notifications on matches that." : "Only people who turned notifications on are listed."}</li>}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold">2. Write it</h3>
+                <label className="block"><span className="mb-1.5 flex justify-between text-xs text-muted-foreground"><span>Title</span><span className="tabular-nums">{title.length}/60</span></span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder="Long weekend coming up" className={cn(field, "h-10")} /></label>
+                <label className="block"><span className="mb-1.5 flex justify-between text-xs text-muted-foreground"><span>Message</span><span className="tabular-nums">{body.length}/160</span></span><textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={160} rows={3} placeholder="Plan it with friends in a few taps." className={cn(field, "resize-none py-2")} /></label>
+                <label className="block"><span className="mb-1.5 block text-xs text-muted-foreground">Page it opens (optional)</span><input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={200} placeholder="/long-weekends" className={cn(field, "h-10")} /></label>
               </div>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button type="button" disabled={!valid || busy || !d.configured || !d.settings["push.all"]} onClick={() => (audience === "me" ? void send() : setAsk(true))}>
-                {busy ? <Loader2 className="animate-spin" /> : <Send />} {audience === "me" ? "Send test to me" : "Send"}
-              </Button>
-              {audience !== "me" && <span className="text-xs text-muted-foreground tabular-nums">{count} device{count === 1 ? "" : "s"}</span>}
-            </div>
-            {!d.settings["push.all"] && <p className="mt-2 text-xs text-warn">Turn on &quot;Send notifications&quot; above first.</p>}
-          </div>
-        </div>
-      </section>
 
-      <section className="rounded-xl border border-line bg-surface">
-        <header className="border-b border-line px-4 py-3"><b className="text-sm">Sent by hand</b></header>
-        {!d.history.length ? <EmptyState icon={BellRing} title="Nothing sent yet" text="Notifications you send from here are listed with who sent them and how many devices got them." /> : (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">3. Send</h3>
+              <div className="rounded-2xl border border-line bg-surface-2/60 p-3.5">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Bell className="size-4" /></span>
+                  <div className="min-w-0 text-sm"><b className="block truncate">{title || "Title"}</b><span className="block break-words text-xs text-muted-foreground">{body || "Your message appears here."}</span><span className="mt-1 block text-[11px] text-muted-foreground">Pocketways · now</span></div>
+                </div>
+              </div>
+              <Button type="button" className="mt-3 w-full" disabled={!valid || busy || !d.configured || !on} onClick={() => (solo ? void send() : setAsk(true))}>
+                {busy ? <Loader2 className="animate-spin" /> : <Send />} {audience === "me" ? "Send test to me" : audience === "user" ? "Send to this person" : "Send now"}
+              </Button>
+              <p className="mt-2 text-xs text-muted-foreground">{audience === "me" ? "Goes to your own devices." : `Will reach ${plural(devices, "device")}.`} It can&apos;t be taken back.</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {tab === "history" && (
+        <section className="rounded-xl border border-line bg-surface">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <span className="text-sm text-muted-foreground">Every notification the app sent, newest first.</span>
+            <Segmented value={hist} onChange={(v) => { setHist(v); setShown(15); }} label="Show" options={[{ value: "all", label: "All" }, { value: "auto", label: "Automatic" }, { value: "hand", label: "By hand" }]} />
+          </header>
+          {!history ? <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}</div> : !entries.length ? <EmptyState icon={BellRing} title="Nothing sent yet" text="Fare alerts, price tips, reminders, install alerts and anything you send will show up here." /> : (
+            <>
+              <ul className="divide-y divide-line">
+                {entries.slice(0, shown).map((h) => (
+                  <li key={h.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-3">
+                    <span className="min-w-0 flex-1 basis-56 text-sm">
+                      <b className="block truncate font-medium">{h.title}</b>
+                      <span className="block truncate text-xs text-muted-foreground">To {h.to || "a person"} · {when(h.at)}{h.by !== "system" ? ` · by ${h.by}` : ""}</span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={h.kind === "manual" ? "primary" : "muted"}>{KIND[h.kind] ?? h.kind}</Badge>
+                      {h.pending ? <Badge tone="muted"><Loader2 className="mr-1 size-3 animate-spin" />Sending</Badge> : <Badge tone={h.total && h.sent === h.total ? "good" : "warn"}>{h.total ? `${h.sent} of ${h.total} reached` : "No devices"}</Badge>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {entries.length > shown && <div className="border-t border-line p-3 text-center"><Button type="button" variant="outline" size="sm" onClick={() => setShown(shown + 15)}>Show more</Button></div>}
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === "devices" && (
+        <section className="rounded-xl border border-line bg-surface">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <span className="relative"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search devices" className="h-9 w-44 rounded-lg border border-line bg-surface-2 pr-2 pl-8 text-sm outline-none focus:border-primary" /></span>
+            <Segmented value={view} onChange={setView} label="Show" options={[{ value: "all", label: "All" }, { value: "signed", label: "Signed in" }, { value: "anon", label: "Not signed in" }]} />
+          </header>
+          {!list ? <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}</div> : !rows.length ? <EmptyState icon={BellRing} title="No devices" text={list && list.total ? "Nothing matches that." : "Devices appear here once people allow notifications."} /> : (
+            <ul className="divide-y divide-line">
+              {rows.map((r) => {
+                const Icon = KIND_ICON[r.kind] ?? Globe;
+                return (
+                  <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span>
+                    <span className="min-w-0 flex-1 basis-48">
+                      <b className="block truncate text-sm font-medium">{r.userId ? (r.name || r.email) : "Not signed in"}{r.admin && <span className="ml-2 align-middle"><Badge tone="primary">Admin</Badge></span>}</b>
+                      <span className="block truncate text-xs text-muted-foreground">{r.device} · added {when(r.created)}</span>
+                    </span>
+                    {r.userId && <Button type="button" variant="outline" size="sm" onClick={() => writeTo(r)}><Send /> Message</Button>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {list && list.total > list.list.length && <p className="border-t border-line px-4 py-2.5 text-xs text-muted-foreground">Showing the newest {list.list.length} of {list.total}.</p>}
+        </section>
+      )}
+
+      {tab === "settings" && (
+        <section className="rounded-xl border border-line bg-surface">
+          <header className="border-b border-line px-4 py-3 text-sm text-muted-foreground">Choose which notifications the app sends on its own.</header>
           <ul className="divide-y divide-line">
-            {d.history.map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                <span className="min-w-0 flex-1 break-words">{h.detail}</span>
-                <Badge>{h.by}</Badge>
-                <span className="text-xs text-muted-foreground">{when(h.at)}</span>
+            {SWITCHES.map(([key, label, blurb], i) => (
+              <li key={key} className={cn("flex items-start justify-between gap-4 px-4 py-3.5", i > 0 && !on && "opacity-60")}>
+                <div className="min-w-0"><label htmlFor={key} className="text-sm font-medium">{label}</label><p className="mt-0.5 text-xs text-muted-foreground">{blurb}</p></div>
+                <Switch id={key} checked={!!d.settings[key]} onCheckedChange={(v) => flip(key, v)} aria-label={label} />
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
-      <ConfirmDialog open={ask} busy={busy} danger={false} confirmLabel="Send now" title={`Send to ${count} device${count === 1 ? "" : "s"}?`}
-        text={`"${title}" goes to ${audience === "all" ? "everyone who turned notifications on" : audience === "users" ? "signed-in people" : "admins"}. It can't be recalled once sent, and you can send to people up to 5 times a day.`}
+      <ConfirmDialog open={ask} busy={busy} danger={false} confirmLabel="Send now" title={`Send to ${plural(devices, "device")}?`}
+        text={`"${title}" goes to ${audience === "all" ? "everyone who has notifications on" : "all admins"}. It can't be taken back. You can send to groups up to 5 times a day.`}
         onConfirm={send} onCancel={() => setAsk(false)} />
     </div>
   );

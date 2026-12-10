@@ -423,4 +423,24 @@ export const pushSubs = pgTable("push_subs", {
   created: integer("created").notNull(),
   /** the "app installed" message was already sent to this device */
   welcomed: boolean("welcomed").notNull().default(false),
+  /** the browser's user-agent text, shortened, so the admin can tell devices apart */
+  ua: text("ua"),
+});
+
+/** Every notification the app sent: automatic ones and ones an admin sent by hand. Old rows are pruned after 90 days. */
+export const pushLog = pgTable("push_log", {
+  id: serial("id").primaryKey(),
+  at: integer("at").notNull(),
+  /** fareAlert, fareTip, tripReminder, install, welcome or manual */
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  /** the person it was for, when it was for one */
+  userId: text("user_id"),
+  /** who it went to in words: "everyone", "admins", "signed-in people", "one person", "just me"; empty for an automatic one-person alert */
+  target: text("target").notNull().default(""),
+  /** the admin's email for a manual send, "system" otherwise */
+  by: text("by").notNull().default("system"),
+  sent: integer("sent").notNull().default(0),
+  total: integer("total").notNull().default(0),
 });

@@ -1,6 +1,6 @@
-import { eq, isNotNull, inArray } from "drizzle-orm";
+import { eq, isNotNull, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
-import { authUsers, pushSubs } from "@/db/schema";
+import { authUsers, pushLog, pushSubs } from "@/db/schema";
 import { isAdminEmail } from "./admin-emails";
 import { pushOn } from "./settings";
 import type { PushKind } from "./settings-defs";
@@ -27,6 +27,18 @@ export async function pushTo(subs: PushSub[], payload: PushPayload) {
   return sent;
 }
 
+export type LogKind = "fareAlert" | "fareTip" | "tripReminder" | "install" | "welcome" | "manual";
+
+/** One line in the history of notifications. Never throws: a log problem must not stop a notification. Rows older than 90 days are dropped now and then. */
+export async function logPush(e: { kind: LogKind; payload: PushPayload; userId?: string | null; target?: string; by?: string; sent: number; total: number }) {
+  try {
+    const db = await getDb();
+    const now = Math.floor(Date.now() / 1000);
+    await db.insert(pushLog).values({ at: now, kind: e.kind, title: e.payload.title.slice(0, 120), body: e.payload.body.slice(0, 300), userId: e.userId ?? null, target: e.target ?? "", by: e.by ?? "system", sent: e.sent, total: e.total });
+    if (Math.random() < 0.02) await db.delete(pushLog).where(lt(pushLog.at, now - 90 * 86400));
+  } catch (err) { console.error("push log", err); }
+}
+
 const cols = { endpoint: pushSubs.endpoint, p256dh: pushSubs.p256dh, auth: pushSubs.auth };
 
 /** Every device a signed-in person turned notifications on for. Does nothing when this kind of notification is switched off. */
@@ -34,7 +46,10 @@ export async function pushToUser(userId: string, payload: PushPayload, kind: Pus
   try {
     if (!(await pushOn(kind))) return 0;
     const db = await getDb();
-    return await pushTo(await db.select(cols).from(pushSubs).where(eq(pushSubs.userId, userId)), payload);
+    const subs = await db.select(cols).from(pushSubs).where(eq(pushSubs.userId, userId));
+    const sent = await pushTo(subs, payload);
+    if (subs.length) await logPush({ kind, payload, userId, sent, total: subs.length }); // people with no device are not worth a line
+    return sent;
   } catch { return 0; }
 }
 
@@ -42,7 +57,10 @@ export async function pushToUser(userId: string, payload: PushPayload, kind: Pus
 export async function pushToAdmins(payload: PushPayload, kind: PushKind) {
   try {
     if (!(await pushOn(kind))) return 0;
-    return await pushTo(await adminDevices(), payload);
+    const subs = await adminDevices();
+    const sent = await pushTo(subs, payload);
+    await logPush({ kind, payload, target: "admins", sent, total: subs.length });
+    return sent;
   } catch { return 0; }
 }
 
@@ -52,11 +70,12 @@ export async function adminDevices() {
   return rows.filter((r) => isAdminEmail(r.email));
 }
 
-export type Audience = "all" | "users" | "admins" | "me";
+export type Audience = "all" | "users" | "admins" | "me" | "user";
 
 /** The devices for one audience of a hand-sent notification. */
-export async function devicesFor(audience: Audience, me: string): Promise<PushSub[]> {
+export async function devicesFor(audience: Audience, me: string, userId?: string): Promise<PushSub[]> {
   const db = await getDb();
+  if (audience === "user") return userId ? db.select(cols).from(pushSubs).where(eq(pushSubs.userId, userId)) : [];
   if (audience === "admins") return adminDevices();
   if (audience === "me") return db.select(cols).from(pushSubs).where(eq(pushSubs.userId, me));
   if (audience === "users") return db.select(cols).from(pushSubs).where(isNotNull(pushSubs.userId)).limit(5000);
