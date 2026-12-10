@@ -8,7 +8,7 @@ import type { Feature, FeatureCollection, LineString } from "geojson";
 // the version in the address means the file can be kept for a year: a new MapLibre gets a new address
 maplibregl.setWorkerUrl(`/vendor/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/lib/theme";
 import { useEffect, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { bearing, fmtK, greatCircle, type Result } from "@/lib/engine";

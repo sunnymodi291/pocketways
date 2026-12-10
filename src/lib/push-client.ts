@@ -43,14 +43,6 @@ export async function disablePush() {
   await sub.unsubscribe().catch(() => {});
 }
 
-/** Sends one test notification to this device. */
-export async function testPush(): Promise<"sent" | "gone" | "failed"> {
-  const sub = await currentSub();
-  if (!sub) return "failed";
-  const r = await fetch("/api/push/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => null);
-  return r?.ok ? "sent" : r?.status === 410 ? "gone" : "failed";
-}
-
 /** Tell the server the app was installed: it greets this device (if notifications are on) and notifies the admins. */
 export async function announceInstall() {
   const sub = await currentSub();

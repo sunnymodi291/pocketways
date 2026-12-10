@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider } from "next-auth/react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { ThemeProvider } from "next-themes";
+import { ThemeProvider } from "@/lib/theme";
 import { useState } from "react";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -19,7 +19,7 @@ import { SignupNotice } from "./signup-notice";
 export function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }));
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+    <ThemeProvider>
       {/* SessionProvider wraps everything that reads the session, including AccountSync */}
       <SessionProvider>
         <QueryClientProvider client={qc}>
@@ -28,12 +28,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
           </NuqsAdapter>
         </QueryClientProvider>
         <AccountSync />
+        <NotifyAsk />
       </SessionProvider>
       <RouteProgress />
       <OfflineSupport />
       <AnimatedFavicon />
       <InstallChip />
-      <NotifyAsk />
       <SignInHost />
       <SignupNotice />
       <Toaster position="bottom-center" />

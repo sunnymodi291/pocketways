@@ -5,7 +5,7 @@ import { SignInButton } from "./sign-in";
 import { UserMenu } from "./user-menu";
 import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, PlaneTakeoff, Receipt, Route, Sun, UserRound, Users } from "lucide-react";
 import Link from "next/link";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/lib/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ORIGINS } from "@/lib/catalog-store";
 import { DESTINATIONS } from "@/lib/catalog-store";

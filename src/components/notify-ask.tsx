@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useAccount } from "@/lib/use-account";
 import { enablePush, pushAvailable, pushSupported, currentSub } from "@/lib/push-client";
 import { trackStep } from "@/lib/track";
 
@@ -18,18 +19,30 @@ const recentlyAsked = () => {
  *  - Closed without choosing: asked again after a week.
  */
 export function NotifyAsk() {
+  const { isLoaded, isSignedIn, user } = useAccount();
+  const who = isSignedIn ? (user?.id ?? "in") : "out";
   useEffect(() => {
+    if (!isLoaded) return; // wait to learn whether they are signed in, so the device is linked to the right account
     (async () => {
       if (!pushSupported() || Notification.permission === "denied") return;
       // the installed app asks every time it opens until answered; a browser tab waits a week after the box was closed
       const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
       if (Notification.permission === "default" && !installed && recentlyAsked()) return;
-      if (await currentSub()) return;
+      const have = await currentSub();
+      if (have) {
+        // already subscribed: tell the server who this device belongs to now (they may have signed in since), once per visit
+        try {
+          if (sessionStorage.getItem("tw-push-linked") === who) return; // once per account, so signing in later links it
+          sessionStorage.setItem("tw-push-linked", who);
+        } catch { /* storage blocked */ }
+        await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: have.toJSON() }) }).catch(() => {});
+        return;
+      }
       if (!(await pushAvailable())) return;
       const r = await enablePush(); // opens the browser's permission box when it has not been answered yet
       if (r === "on") trackStep("push");
       else if (Notification.permission === "default") { try { localStorage.setItem(ASKED, String(Date.now())); } catch { /* storage blocked */ } }
     })();
-  }, []);
+  }, [isLoaded, who]);
   return null;
 }

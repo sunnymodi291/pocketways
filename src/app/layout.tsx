@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan } from "next/font/google";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { DestinationsHydrator } from "@/components/destinations-hydrator";
 import { Providers } from "@/components/providers";
 import { ErrorReporter } from "@/components/error-reporter";
@@ -50,6 +51,9 @@ export default async function RootLayout({
   const catalog = await ensureCatalog();
   return (
     <html lang="en" suppressHydrationWarning className={anuphan.variable}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
         <DestinationsHydrator catalog={catalog} />

@@ -4,7 +4,9 @@
  *  - Everything else on this site: stale while revalidate.
  *  - Never cached: /api, sign-in, account, admin and poll pages (private or always fresh).
  */
-const VERSION = "pw-v2";
+const VERSION = "pw-v3";
+// On a developer machine the app files change all the time under the same names, so never serve them from a cache there.
+const DEV = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 const OFFLINE_URL = "/offline.html";
 const SKIP = [/^\/api\//, /^\/signin/, /^\/account/, /^\/admin/, /^\/poll\//, /^\/split\//, /^\/pack\//, /^\/sw\.js$/];
 
@@ -27,6 +29,7 @@ const put = (req, res) => {
 };
 
 self.addEventListener("fetch", (event) => {
+  if (DEV) return;
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
