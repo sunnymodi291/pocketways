@@ -13,7 +13,8 @@ type Audience = "all" | "admins" | "me" | "user";
 type Tab = "send" | "history" | "devices" | "settings";
 type Row = { id: string; userId: string | null; name: string; email: string; admin: boolean; device: string; phone: boolean; kind: "phone" | "tablet" | "computer" | "unknown"; service: string; created: number; welcomed: boolean };
 type Person = { id: string; name: string; email: string; devices: number };
-type Entry = { id: number; at: number; kind: string; title: string; body: string; to: string; by: string; sent: number; total: number };
+type Entry = { id: number; at: number; kind: string; title: string; body: string; to: string; by: string; sent: number; total: number; opened: number };
+type Later = { id: number; at: number; title: string; body: string; to: string; by: string };
 type Data = {
   configured: boolean;
   devices: { total: number; signedIn: number; anonymous: number; admins: number; people: number };
@@ -62,14 +63,18 @@ export function NotificationsSection() {
   // the page opens with counts only; each tab loads its own list the first time it is opened, then keeps it
   const [list, setList] = useState<{ list: Row[]; total: number } | null>(null);
   const [history, setHistory] = useState<Pending[] | null>(null);
+  const [later, setLater] = useState<Later[] | null>(null);
+  const [when_, setWhen] = useState<"now" | "later">("now");
+  const [at, setAt] = useState(""); // the chosen time, as the browser's date and time box gives it
 
   useEffect(() => {
     fetch("/api/admin/notifications", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setFailed(true));
   }, []);
   useEffect(() => {
     if (tab === "devices" && !list) fetch("/api/admin/notifications?part=devices", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setList(j)).catch(() => {});
+    if (tab === "send" && !later) fetch("/api/admin/notifications?part=scheduled", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setLater(j.scheduled)).catch(() => {});
     if ((tab === "history") && !history) fetch("/api/admin/notifications?part=history", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setHistory(j.history)).catch(() => {});
-  }, [tab, list, history]);
+  }, [tab, list, history, later]);
 
   useEffect(() => {
     if (audience !== "user" || person) return;
@@ -94,11 +99,31 @@ export function NotificationsSection() {
 
   const devices = audience === "all" ? d.devices.total : audience === "admins" ? d.devices.admins : audience === "user" ? (person?.devices ?? 0) : 0;
   const solo = audience === "me" || audience === "user";
-  const valid = title.trim() && body.trim() && (audience !== "user" || person);
+  const atSec = at ? Math.floor(new Date(at).getTime() / 1000) : 0;
+  const tooSoon = when_ === "later" && (!atSec || atSec < Math.floor(Date.now() / 1000) + 120);
+  const valid = title.trim() && body.trim() && (audience !== "user" || person) && !tooSoon;
   const on = d.settings["push.all"];
+  const refreshLater = () => fetch("/api/admin/notifications?part=scheduled", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setLater(j.scheduled)).catch(() => {});
+  const schedule = async () => {
+    setBusy(true); setAsk(false);
+    try {
+      const r = await fetch("/api/admin/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body, url, audience, userId: person?.id, at: atSec }) });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) return void toast(j.error || "Couldn't schedule it");
+      toast(`Scheduled for ${when(atSec)}`);
+      setTitle(""); setBody(""); setUrl("/"); setWhen("now"); setAt("");
+      void refreshLater();
+    } finally { setBusy(false); }
+  };
+  const cancel = async (id: number) => {
+    const before = later;
+    setLater((l) => (l ? l.filter((x) => x.id !== id) : l));
+    const r = await fetch(`/api/admin/notifications?id=${id}`, { method: "DELETE" }).catch(() => null);
+    if (r?.ok) toast("Cancelled"); else { setLater(before); toast("It was already sent or cancelled"); void refreshLater(); }
+  };
   const send = async () => {
     // it shows in History at once as "Sending"; the server's answer fills in how many devices got it
-    const tmp: Pending = { id: -Date.now(), at: Math.floor(Date.now() / 1000), kind: "manual", title, body, to: audience === "all" ? "everyone" : audience === "admins" ? "admins" : audience === "me" ? "just me" : (person?.name || person?.email || ""), by: "you", sent: 0, total: devices, pending: true };
+    const tmp: Pending = { id: -Date.now(), at: Math.floor(Date.now() / 1000), kind: "manual", title, body, to: audience === "all" ? "everyone" : audience === "admins" ? "admins" : audience === "me" ? "just me" : (person?.name || person?.email || ""), by: "you", sent: 0, total: devices, opened: 0, pending: true };
     const sentTitle = title, sentBody = body, sentUrl = url;
     setBusy(true);
     setHistory((h) => (h ? [tmp, ...h] : h));
@@ -187,6 +212,17 @@ export function NotificationsSection() {
                 <label className="block"><span className="mb-1.5 flex justify-between text-xs text-muted-foreground"><span>Message</span><span className="tabular-nums">{body.length}/160</span></span><textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={160} rows={3} placeholder="Plan it with friends in a few taps." className={cn(field, "resize-none py-2")} /></label>
                 <label className="block"><span className="mb-1.5 block text-xs text-muted-foreground">Page it opens (optional)</span><input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={200} placeholder="/long-weekends" className={cn(field, "h-10")} /></label>
               </div>
+
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold">When?</h3>
+                <Segmented value={when_} onChange={setWhen} label="When" options={[{ value: "now", label: "Send now" }, { value: "later", label: "Schedule for later" }]} />
+                {when_ === "later" && (
+                  <>
+                    <input type="datetime-local" value={at} min={new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 + 3 * 6e4).toISOString().slice(0, 16)} onChange={(e) => setAt(e.target.value)} aria-label="Send at" className={cn(field, "h-10 sm:w-64")} />
+                    <p className="text-xs text-muted-foreground">Goes out once that time passes: within minutes if an outside timer calls the scheduled job, otherwise with the daily job or when an admin opens this page. You can cancel it until then.</p>
+                  </>
+                )}
+              </div>
             </div>
 
             <div>
@@ -197,12 +233,26 @@ export function NotificationsSection() {
                   <div className="min-w-0 text-sm"><b className="block truncate">{title || "Title"}</b><span className="block break-words text-xs text-muted-foreground">{body || "Your message appears here."}</span><span className="mt-1 block text-[11px] text-muted-foreground">Pocketways · now</span></div>
                 </div>
               </div>
-              <Button type="button" className="mt-3 w-full" disabled={!valid || busy || !d.configured || !on} onClick={() => (solo ? void send() : setAsk(true))}>
-                {busy ? <Loader2 className="animate-spin" /> : <Send />} {audience === "me" ? "Send test to me" : audience === "user" ? "Send to this person" : "Send now"}
+              <Button type="button" className="mt-3 w-full" disabled={!valid || busy || !d.configured || !on} onClick={() => (solo ? void (when_ === "later" ? schedule() : send()) : setAsk(true))}>
+                {busy ? <Loader2 className="animate-spin" /> : <Send />} {when_ === "later" ? "Schedule it" : audience === "me" ? "Send test to me" : audience === "user" ? "Send to this person" : "Send now"}
               </Button>
-              <p className="mt-2 text-xs text-muted-foreground">{audience === "me" ? "Goes to your own devices." : `Will reach ${plural(devices, "device")}.`} It can&apos;t be taken back.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{audience === "me" ? "Goes to your own devices." : `Will reach ${plural(devices, "device")}.`} {when_ === "later" ? "You can cancel it before it goes." : "It can't be taken back."}</p>
             </div>
           </div>
+        </section>
+      )}
+
+      {tab === "send" && later && later.length > 0 && (
+        <section className="rounded-xl border border-line bg-surface">
+          <header className="border-b border-line px-4 py-3 text-sm font-semibold">Scheduled <span className="font-normal text-muted-foreground">({later.length})</span></header>
+          <ul className="divide-y divide-line">
+            {later.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <span className="min-w-0 flex-1 basis-56 text-sm"><b className="block truncate font-medium">{x.title}</b><span className="block truncate text-xs text-muted-foreground">To {x.to || "a person"} · goes out {when(x.at)} · by {x.by}</span></span>
+                <Button type="button" variant="outline" size="sm" onClick={() => void cancel(x.id)}>Cancel</Button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -223,7 +273,7 @@ export function NotificationsSection() {
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={h.kind === "manual" ? "primary" : "muted"}>{KIND[h.kind] ?? h.kind}</Badge>
-                      {h.pending ? <Badge tone="muted"><Loader2 className="mr-1 size-3 animate-spin" />Sending</Badge> : <Badge tone={h.total && h.sent === h.total ? "good" : "warn"}>{h.total ? `${h.sent} of ${h.total} reached` : "No devices"}</Badge>}
+                      {h.pending ? <Badge tone="muted"><Loader2 className="mr-1 size-3 animate-spin" />Sending</Badge> : <><Badge tone={h.total && h.sent === h.total ? "good" : "warn"}>{h.total ? `${h.sent} of ${h.total} reached` : "No devices"}</Badge>{h.sent > 0 && <Badge tone={h.opened ? "primary" : "muted"}>{h.opened} opened</Badge>}</>}
                     </span>
                   </li>
                 ))}
@@ -275,9 +325,9 @@ export function NotificationsSection() {
         </section>
       )}
 
-      <ConfirmDialog open={ask} busy={busy} danger={false} confirmLabel="Send now" title={`Send to ${plural(devices, "device")}?`}
-        text={`"${title}" goes to ${audience === "all" ? "everyone who has notifications on" : "all admins"}. It can't be taken back. You can send to groups up to 5 times a day.`}
-        onConfirm={send} onCancel={() => setAsk(false)} />
+      <ConfirmDialog open={ask} busy={busy} danger={false} confirmLabel={when_ === "later" ? "Schedule it" : "Send now"} title={when_ === "later" ? `Schedule for ${atSec ? when(atSec) : "later"}?` : `Send to ${plural(devices, "device")}?`}
+        text={`"${title}" goes to ${audience === "all" ? "everyone who has notifications on" : "all admins"}. ${when_ === "later" ? "You can cancel it until then." : "It can't be taken back."} You can send to groups up to 5 times a day.`}
+        onConfirm={() => (when_ === "later" ? void schedule() : void send())} onCancel={() => setAsk(false)} />
     </div>
   );
 }

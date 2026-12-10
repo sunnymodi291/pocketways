@@ -5,7 +5,7 @@ import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, si
  * Server only. Needs VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (made by scripts/vapid-keys.mjs).
  */
 export type PushSub = { endpoint: string; p256dh: string; auth: string };
-export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+export type PushPayload = { title: string; body: string; url?: string; tag?: string; /** the history line this belongs to, so a tap can be counted */ lid?: number };
 
 /** Push services want a contact for the sender (Apple rejects a token without one). The site address does, and keeps every email private. */
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, "");

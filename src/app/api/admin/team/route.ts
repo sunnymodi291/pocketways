@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
-import { mailAccessRemoved, mailAdminGranted, mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
+import { mailAccessRemoved, mailAdminAdded, mailAdminGranted, mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, staff, staffRequests } from "@/db/schema";
 import { adminId, forgetEditors, ownerId } from "@/lib/admin";
@@ -44,8 +44,10 @@ export async function POST(req: Request) {
       const [was] = await db.select({ role: staff.role }).from(staff).where(eq(staff.email, e.data)).limit(1);
       await db.insert(staff).values({ email: e.data, role: "admin", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: staff.email, set: { role: "admin" } });
       if (was?.role !== "admin") {
+        const by = await actorEmail();
         after(() => mailAdminGranted(e.data));
-        await audit(await actorEmail(), "Admin added", e.data);
+        after(() => mailAdminAdded(e.data, by)); // the owners hear about every new admin
+        await audit(by, "Admin added", e.data);
       }
       forgetEditors();
       return ok({ added: e.data, role: "admin" });

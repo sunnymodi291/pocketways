@@ -29,6 +29,29 @@ export async function pushTo(subs: PushSub[], payload: PushPayload) {
 
 export type LogKind = "fareAlert" | "fareTip" | "tripReminder" | "install" | "welcome" | "manual";
 
+/** Opens a history line before sending, so the notification can carry its id and a tap can be counted. Returns 0 when it could not be written. */
+export async function startLog(e: { kind: LogKind; payload: PushPayload; userId?: string | null; target?: string; by?: string; total: number }): Promise<number> {
+  try {
+    const db = await getDb();
+    const [r] = await db.insert(pushLog).values({ at: Math.floor(Date.now() / 1000), kind: e.kind, title: e.payload.title.slice(0, 120), body: e.payload.body.slice(0, 300), userId: e.userId ?? null, target: e.target ?? "", by: e.by ?? "system", sent: 0, total: e.total }).returning({ id: pushLog.id });
+    return r?.id ?? 0;
+  } catch (err) { console.error("push log", err); return 0; }
+}
+
+/** Fills in how many devices got it. Never throws. */
+export async function finishLog(id: number, sent: number) {
+  if (!id) return;
+  try { const db = await getDb(); await db.update(pushLog).set({ sent }).where(eq(pushLog.id, id)); } catch (err) { console.error("push log", err); }
+}
+
+/** Sends to some devices and keeps a history line that counts taps. Returns how many got it. */
+export async function pushLogged(subs: PushSub[], payload: PushPayload, meta: { kind: LogKind; userId?: string | null; target?: string; by?: string }) {
+  const id = await startLog({ ...meta, payload, total: subs.length });
+  const sent = subs.length ? await pushTo(subs, { ...payload, lid: id || undefined }) : 0;
+  await finishLog(id, sent);
+  return sent;
+}
+
 /** One line in the history of notifications. Never throws: a log problem must not stop a notification. Rows older than 90 days are dropped now and then. */
 export async function logPush(e: { kind: LogKind; payload: PushPayload; userId?: string | null; target?: string; by?: string; sent: number; total: number }) {
   try {
@@ -47,9 +70,8 @@ export async function pushToUser(userId: string, payload: PushPayload, kind: Pus
     if (!(await pushOn(kind))) return 0;
     const db = await getDb();
     const subs = await db.select(cols).from(pushSubs).where(eq(pushSubs.userId, userId));
-    const sent = await pushTo(subs, payload);
-    if (subs.length) await logPush({ kind, payload, userId, sent, total: subs.length }); // people with no device are not worth a line
-    return sent;
+    if (!subs.length) return 0; // people with no device are not worth a line
+    return await pushLogged(subs, payload, { kind, userId });
   } catch { return 0; }
 }
 
@@ -58,9 +80,7 @@ export async function pushToAdmins(payload: PushPayload, kind: PushKind) {
   try {
     if (!(await pushOn(kind))) return 0;
     const subs = await adminDevices();
-    const sent = await pushTo(subs, payload);
-    await logPush({ kind, payload, target: "admins", sent, total: subs.length });
-    return sent;
+    return await pushLogged(subs, payload, { kind, target: "admins" });
   } catch { return 0; }
 }
 

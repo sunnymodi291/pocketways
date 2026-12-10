@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { pushSubs } from "@/db/schema";
 import { allow } from "@/lib/rate-limit";
 import { clientIp, fail, handle, ok, readJson } from "@/lib/http";
-import { logPush, pushTo, pushToAdmins } from "@/lib/push-server";
+import { pushLogged, pushToAdmins } from "@/lib/push-server";
 import { pushOn } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +23,8 @@ export async function POST(req: Request) {
       if (s && !s.welcomed && (await pushOn("install"))) {
         await db.update(pushSubs).set({ welcomed: true }).where(eq(pushSubs.endpoint, endpoint));
         const payload = { title: "Pocketways is on your home screen", body: "We'll tell you about price drops and trip reminders here.", url: "/", tag: "installed" };
-        const sent = await pushTo([s], payload);
+        const sent = await pushLogged([s], payload, { kind: "welcome", userId: s.userId });
         welcomed = sent > 0;
-        await logPush({ kind: "welcome", payload, userId: s.userId, sent, total: 1 });
       }
     }
     const admins = await pushToAdmins({ title: "New app install", body: "Someone added Pocketways to their home screen.", url: "/admin", tag: "install" }, "install");

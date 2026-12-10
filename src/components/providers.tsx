@@ -11,6 +11,7 @@ import { AccountSync } from "./account-sync";
 import { AnimatedFavicon } from "./animated-favicon";
 import { InstallChip } from "./install";
 import { NotifyAsk } from "./notify-ask";
+import { PushNudge } from "./push-nudge";
 import { OfflineSupport } from "./offline-support";
 import { RouteProgress } from "./route-progress";
 import { SignInHost } from "./sign-in";
@@ -29,6 +30,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         </QueryClientProvider>
         <AccountSync />
         <NotifyAsk />
+        <PushNudge />
       </SessionProvider>
       <RouteProgress />
       <OfflineSupport />

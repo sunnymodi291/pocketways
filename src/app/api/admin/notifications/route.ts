@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { authUsers, pushLog, pushSubs } from "@/db/schema";
+import { authUsers, pushLog, pushScheduled, pushSubs } from "@/db/schema";
 import { roleOfEmail } from "@/lib/staff-roles";
 import { adminId } from "@/lib/admin";
 import { actorEmail, audit } from "@/lib/audit";
 import { describeAgent, guessFromService, serviceOf } from "@/lib/device";
 import { fail, handle, ok, readJson } from "@/lib/http";
-import { devicesFor, logPush, pushTo, type Audience } from "@/lib/push-server";
+import { devicesFor, pushLogged, type Audience } from "@/lib/push-server";
+import { cancelScheduled, MAX_AHEAD, MAX_PENDING, MIN_AHEAD, runScheduled } from "@/lib/push-schedule";
 import { allow } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { pushConfigured } from "@/lib/webpush";
@@ -57,7 +58,14 @@ export async function GET(req: Request) {
     // the history tab: the latest 200 notifications
     if (part === "history") {
       const log = await db.select({ l: pushLog, name: authUsers.name, email: authUsers.email }).from(pushLog).leftJoin(authUsers, eq(authUsers.id, pushLog.userId)).orderBy(desc(pushLog.at)).limit(200);
-      return ok({ history: log.map(({ l, name, email }) => ({ id: l.id, at: l.at, kind: l.kind, title: l.title, body: l.body, to: l.target || name || email || "", by: l.by, sent: l.sent, total: l.total })) });
+      return ok({ history: log.map(({ l, name, email }) => ({ id: l.id, at: l.at, kind: l.kind, title: l.title, body: l.body, to: l.target || name || email || "", by: l.by, sent: l.sent, total: l.total, opened: l.opened })) });
+    }
+
+    // the scheduled list; anything already due is sent first, so opening the page never shows a stale one
+    if (part === "scheduled") {
+      await runScheduled().catch((e) => console.error("scheduled push", e));
+      const list = await db.select().from(pushScheduled).orderBy(pushScheduled.at).limit(MAX_PENDING);
+      return ok({ scheduled: list.map((x) => ({ id: x.id, at: x.at, title: x.title, body: x.body, to: x.target, by: x.by })) });
     }
 
     // the page itself: only counts, so it opens fast however many devices there are
@@ -83,7 +91,7 @@ export async function POST(req: Request) {
   if (!me) return fail(404, "not found");
   try {
     if (!pushConfigured()) return fail(503, "notifications are not set up on this server (VAPID keys are missing)");
-    const b = (await readJson(req)) as { title?: unknown; body?: unknown; url?: unknown; audience?: unknown; userId?: unknown };
+    const b = (await readJson(req)) as { title?: unknown; body?: unknown; url?: unknown; audience?: unknown; userId?: unknown; at?: unknown };
     const title = typeof b.title === "string" ? b.title.trim() : "";
     const body = typeof b.body === "string" ? b.body.trim() : "";
     const url = typeof b.url === "string" && b.url.trim() ? b.url.trim() : "/";
@@ -107,11 +115,34 @@ export async function POST(req: Request) {
     if (!(await allow(solo ? "push-test-admin" : "push-broadcast", me, solo ? 30 : 5, solo ? 3600 : 86400))) {
       return fail(429, solo ? "too many sends to single people, try again later" : "you reached today's limit for sending to groups");
     }
-    const subs = await devicesFor(audience, me, target);
-    const sent = subs.length ? await pushTo(subs, { title, body, url, tag: solo ? "admin-direct" : "broadcast" }) : 0;
     const label = { all: "everyone", users: "signed-in people", admins: "admins", me: "just me", user: "" }[audience];
-    await logPush({ kind: "manual", payload: { title, body }, userId: audience === "user" ? target : audience === "me" ? me : null, target: label, by: await actorEmail(), sent, total: subs.length });
+    // written now, sent later: stored, and the daily job, an outside timer or an admin opening the page sends it once it is due
+    if (b.at !== undefined && b.at !== null) {
+      const at = Number(b.at), now = Math.floor(Date.now() / 1000);
+      if (!Number.isInteger(at) || at < now + MIN_AHEAD || at > now + MAX_AHEAD) return fail(400, "pick a time between a minute and 60 days from now");
+      const db = await getDb();
+      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(pushScheduled);
+      if (n >= MAX_PENDING) return fail(409, `${MAX_PENDING} are already scheduled. Cancel one first`);
+      const [row] = await db.insert(pushScheduled).values({ at, title, body, url, audience, userId: audience === "user" ? target : audience === "me" ? me : null, target: audience === "user" ? who.trim() : label, by: await actorEmail(), created: now }).returning({ id: pushScheduled.id });
+      await audit(await actorEmail(), "scheduled a notification", `to ${audience === "user" ? "person" + who : audience}: "${title}", for ${new Date(at * 1000).toISOString()}`);
+      return ok({ scheduled: row.id, at });
+    }
+    const subs = await devicesFor(audience, me, target);
+    const sent = await pushLogged(subs, { title, body, url, tag: solo ? "admin-direct" : "broadcast" }, { kind: "manual", userId: audience === "user" ? target : audience === "me" ? me : null, target: label, by: await actorEmail() });
     await audit(await actorEmail(), ACTION, `to ${audience === "user" ? "person" + who : audience}: "${title}", reached ${sent} of ${subs.length} devices`);
     return ok({ sent, total: subs.length });
+  } catch (e) { return handle(e); }
+}
+
+/** ?id=... cancels a scheduled notification before it goes out. Admins only. */
+export async function DELETE(req: Request) {
+  if (!(await adminId())) return fail(404, "not found");
+  try {
+    const id = Number(new URL(req.url).searchParams.get("id"));
+    if (!Number.isInteger(id) || id <= 0) return fail(400, "bad id");
+    const gone = await cancelScheduled(id);
+    if (!gone) return fail(404, "it was already sent or cancelled");
+    await audit(await actorEmail(), "cancelled a scheduled notification", `"${gone.title}"`);
+    return ok({ cancelled: id });
   } catch (e) { return handle(e); }
 }

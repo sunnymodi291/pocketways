@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { create } from "zustand";
 import { toast } from "sonner";
+import { nudgePush } from "./nudge";
 import {
   computeResults,
   defaultState,
@@ -233,6 +234,7 @@ export const useTrip = create<Store>((set, get) => ({
         ...saved,
       ];
       toast("Saved to My trips");
+      nudgePush("trip");
     }
     persist(next);
     set({ saved: next });

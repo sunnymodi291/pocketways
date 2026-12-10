@@ -4,6 +4,7 @@ import { trackStep } from "@/lib/track";
 import { BellRing, Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { nudgePush } from "@/lib/nudge";
 import { useRouter } from "next/navigation";
 import { manageToast } from "@/lib/manage-toast";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ export function FareAlert({ from, destId, month, price }: { from: string; destId
       if (!r.ok || !j.id) throw new Error(j.error || "Couldn't set the alert");
       setWatch({ id: j.id, threshold: n });
       trackStep("alert");
+      nudgePush("alert");
       manageToast(`Alert set. We'll email you if ${MONTHS[month - 1]} fares fall below ${fmt(n)}.`, "reminders", router.push);
     } catch (e) {
       toast((e as Error).message || "Couldn't set the alert. Try again");

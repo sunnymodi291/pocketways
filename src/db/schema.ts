@@ -443,4 +443,23 @@ export const pushLog = pgTable("push_log", {
   by: text("by").notNull().default("system"),
   sent: integer("sent").notNull().default(0),
   total: integer("total").notNull().default(0),
+  /** how many times someone tapped it */
+  opened: integer("opened").notNull().default(0),
+});
+
+/** A notification an admin wrote now to send later. Removed once it is sent or cancelled. */
+export const pushScheduled = pgTable("push_scheduled", {
+  id: serial("id").primaryKey(),
+  /** when to send, unix seconds */
+  at: integer("at").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  url: text("url").notNull().default("/"),
+  /** all, admins or user */
+  audience: text("audience").notNull(),
+  userId: text("user_id"),
+  /** who it is for in words, for the list */
+  target: text("target").notNull().default(""),
+  by: text("by").notNull(),
+  created: integer("created").notNull(),
 });

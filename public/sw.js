@@ -4,7 +4,7 @@
  *  - Everything else on this site: stale while revalidate.
  *  - Never cached: /api, sign-in, account, admin and poll pages (private or always fresh).
  */
-const VERSION = "pw-v3";
+const VERSION = "pw-v4";
 // On a developer machine the app files change all the time under the same names, so never serve them from a cache there.
 const DEV = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 const OFFLINE_URL = "/offline.html";
@@ -68,12 +68,15 @@ self.addEventListener("push", (event) => {
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
     tag: d.tag || undefined,
-    data: { url: d.url || "/" },
+    data: { url: d.url || "/", lid: d.lid || 0 },
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const lid = event.notification.data && event.notification.data.lid;
+  // tell the server it was tapped, so the admin history can count it
+  if (lid) event.waitUntil(fetch("/api/push/opened", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: lid }), keepalive: true }).catch(() => {}));
   const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if (c.url === url && "focus" in c) return c.focus();

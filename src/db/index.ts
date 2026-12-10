@@ -30,6 +30,8 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id TEXT, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL, welcomed BOOLEAN NOT NULL DEFAULT FALSE)",
   "CREATE TABLE IF NOT EXISTS push_log (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', user_id TEXT, target TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT 'system', sent INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS push_log_at_idx ON push_log (at)",
+  "CREATE TABLE IF NOT EXISTS push_scheduled (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, url TEXT NOT NULL DEFAULT '/', audience TEXT NOT NULL, user_id TEXT, target TEXT NOT NULL DEFAULT '', by TEXT NOT NULL, created INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS push_scheduled_at_idx ON push_scheduled (at)",
   "CREATE TABLE IF NOT EXISTS fare_tips (user_id TEXT PRIMARY KEY, from_id TEXT NOT NULL, created INTEGER NOT NULL, sent JSONB NOT NULL DEFAULT '{}')",
   "CREATE TABLE IF NOT EXISTS trip_hubs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, data JSONB NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS trip_hubs_owner_idx ON trip_hubs (owner)",
@@ -42,7 +44,7 @@ const DDL = [
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "affiliate_clicks", "error_log", "fare_history", "pack_lists", "error_daily", "funnel_events", "behavior_events", "visit_users", "trip_hubs", "fare_tips", "push_subs", "push_log"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "affiliate_clicks", "error_log", "fare_history", "pack_lists", "error_daily", "funnel_events", "behavior_events", "visit_users", "trip_hubs", "fare_tips", "push_subs", "push_log", "push_scheduled"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.
@@ -77,9 +79,10 @@ const MIGRATE = [
   "CREATE INDEX IF NOT EXISTS funnel_events_at_idx ON funnel_events (at)",
   "CREATE INDEX IF NOT EXISTS affiliate_clicks_at_idx ON affiliate_clicks (at)",
   "ALTER TABLE push_subs ADD COLUMN IF NOT EXISTS ua TEXT",
+  "ALTER TABLE push_log ADD COLUMN IF NOT EXISTS opened INTEGER NOT NULL DEFAULT 0",
   "CREATE INDEX IF NOT EXISTS trip_bookings_user_idx ON trip_bookings (user_id, dest_id)",
 ];
-const MIGRATED_COLUMNS = 18;
+const MIGRATED_COLUMNS = 19;
 /** Changes whenever a table or a migrated column is added, so a server that stays running checks the database again. */
 const SCHEMA_VERSION = TABLE_COUNT * 100 + MIGRATED_COLUMNS;
 
@@ -102,7 +105,7 @@ function init() {
       "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (" +
         TABLE_NAMES.map((t) => `'${t}'`).join(",") +
         "))::int AS n, " +
-        "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes','notified')) OR (table_name = 'votes' AND column_name = 'user_id') OR (table_name IN ('staff_requests','catalog_changes') AND column_name = 'reminded') OR (table_name = 'funnel_events' AND column_name IN ('device','secs','vid')) OR (table_name = 'affiliate_clicks' AND column_name = 'ref') OR (table_name = 'behavior_events' AND column_name IN ('pid','x','y','sel','rx','ry','view')) OR (table_name = 'push_subs' AND column_name = 'ua')))::int AS c",
+        "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'polls' AND column_name IN ('creator','closes','notified')) OR (table_name = 'votes' AND column_name = 'user_id') OR (table_name IN ('staff_requests','catalog_changes') AND column_name = 'reminded') OR (table_name = 'funnel_events' AND column_name IN ('device','secs','vid')) OR (table_name = 'affiliate_clicks' AND column_name = 'ref') OR (table_name = 'behavior_events' AND column_name IN ('pid','x','y','sel','rx','ry','view')) OR (table_name = 'push_subs' AND column_name = 'ua') OR (table_name = 'push_log' AND column_name = 'opened')))::int AS c",
     )) as { n: number; c: number }[];
     if (rows[0]?.n === TABLE_COUNT && rows[0]?.c === MIGRATED_COLUMNS) return;
     await client.transaction([...DDL, ...MIGRATE].map((q) => client.query(q)));

@@ -1,6 +1,7 @@
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { catalogChanges, staffRequests } from "@/db/schema";
+import { adminEmailList } from "./admin-emails";
 import { allAdminEmails } from "./staff-roles";
 import { SITE, layout, sendEmail, type EmailSpec } from "./email";
 import { emailsLeft } from "./email-stats";
@@ -74,6 +75,24 @@ export async function mailAdminGranted(to: string, name?: string) {
     });
     await sendEmail({ to, subject: "You're now an admin on Pocketways", ...m }, "editorNotices");
   } catch (e) { console.error("admin email", e); }
+}
+
+/** Tells the owners (the emails in ADMIN_EMAILS) that someone was made an admin, and by whom. Never throws. */
+export async function mailAdminAdded(who: string, by: string) {
+  try {
+    const to = adminEmailList().filter((e) => e !== who.toLowerCase());
+    if (!to.length) return;
+    const m = layout({
+      preheader: `${who} is now an admin.`,
+      eyebrow: "Admin added",
+      heading: "A new admin was added",
+      intro: [`${by} made ${who} an admin. They can now use every admin tool.`, "If you didn't expect this, remove their access from Admin, Users, and check the audit log."],
+      blocks: [{ type: "summary", rows: [["New admin", who], ["Made by", by]] }],
+      cta: { label: "See team changes", href: `${SITE}/admin/audit-log` },
+      footer: FOOTER,
+    });
+    await Promise.all(to.map((t) => sendEmail({ to: t, subject: `${who} was made an admin on Pocketways`, ...m }, "adminAlerts").catch(() => false)));
+  } catch (e) { console.error("admin added email", e); }
 }
 
 /** Tells someone their admin or editor access was removed. Never throws. */
