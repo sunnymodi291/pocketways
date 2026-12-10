@@ -29,7 +29,7 @@ export const SETTING_DEFS = [
   { key: "email.pollResults", kind: "bool", group: "email", label: "Poll results", blurb: "Sent to the creator and voters when a poll ends. Polls that end while this is off are emailed once it is back on, if they ended recently.", default: true },
   { key: "email.tripComment", kind: "bool", group: "email", label: "Comments on shared trips", blurb: "Tells the owner of a shared trip when someone comments or suggests a change.", default: true },
   { key: "email.adminAlerts", kind: "bool", group: "email", label: "Alerts to admins", blurb: "Editor requests, changes waiting for approval and the daily reminder about what is still waiting.", default: true },
-  { key: "email.editorNotices", kind: "bool", group: "email", label: "Notices to editors", blurb: "Editor access approved or declined, and a change that was not approved.", default: true },
+  { key: "email.editorNotices", kind: "bool", group: "email", label: "Notices to editors", blurb: "Admin or editor access given or removed, a request declined, and a change that was not approved.", default: true },
 
   // features: what visitors can create
   { key: "feature.polls", kind: "bool", group: "features", label: "Group polls", blurb: "Off: nobody can start a new poll. Existing polls still open and take votes.", default: true },

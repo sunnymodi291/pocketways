@@ -131,6 +131,7 @@ const Stat = ({ label, value, tone }: { label: string; value: string; tone?: "go
 );
 
 interface UserInfo {
+  role: "admin" | "editor" | null; owner: boolean; viewerIsOwner: boolean;
   id: string; name: string | null; email: string | null; image: string | null; createdAt: string; providers: string[];
   saved: { id: string; from: string; days: number; savedAt: number | null }[]; savedTotal: number; editedPlans: number; lastSync: number | null;
   reminders: { kind: "trip" | "fare"; destId: string; fromId: string; month: number | null; threshold: number | null; startDate: string | null }[];
@@ -143,8 +144,10 @@ interface UserInfo {
 const PROVIDER: Record<string, string> = { google: "Google" };
 
 /** Everything about one person: how they signed in, and everything they have saved or made. */
-function UserDetail({ id }: { id: string }) {
+function UserDetail({ id, onRole }: { id: string; onRole?: (role: "admin" | "editor" | null) => void }) {
   const [d, setD] = useState<UserInfo | null | "error">(null);
+  const [askRole, setAskRole] = useState<false | "admin" | "editor" | "none">(false);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     fetch(`/api/admin/data?section=users&id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setD("error"));
   }, [id]);
@@ -152,8 +155,50 @@ function UserDetail({ id }: { id: string }) {
   if (d === "error") return <p className="p-4 text-sm text-muted-foreground">Couldn&apos;t load this person.</p>;
   const list = <T,>(items: T[], row: (x: T, i: number) => React.ReactNode, none: string) => (items.length ? <ul className="divide-y divide-line">{items.map((x, i) => <li key={i} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">{row(x, i)}</li>)}</ul> : <Empty>{none}</Empty>);
   const sub = (t: string) => <span className="shrink-0 text-xs text-muted-foreground">{t}</span>;
+
+  // promote to editor or take editor access away; shows at once and goes back if the server refuses
+  const setRole = async (next: "admin" | "editor" | null) => {
+    if (!d.email) return;
+    const before = d.role;
+    setD({ ...d, role: next });
+    onRole?.(next);
+    setSaving(true);
+    try {
+      // demoting an admin to editor = remove, then add as editor; everything else is one call
+      const call = (n: "admin" | "editor" | null) => fetch(n ? "/api/admin/team" : `/api/admin/team?email=${encodeURIComponent(d.email!)}`, n ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: d.email, role: n }) } : { method: "DELETE" });
+      let r = await call(before === "admin" && next === "editor" ? null : next);
+      if (r.ok && before === "admin" && next === "editor") r = await call("editor");
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || "Couldn't change the role");
+      toast(next === "admin" ? `${d.name || d.email} is now an admin` : next ? `${d.name || d.email} is now an editor` : `${d.name || d.email} is a regular user again`);
+    } catch (e) {
+      setD({ ...d, role: before });
+      onRole?.(before);
+      toast(e instanceof Error ? e.message : "Couldn't change the role");
+    } finally { setSaving(false); setAskRole(false); }
+  };
   return (
     <div className="space-y-3 p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+        <span className="min-w-0 flex-1 basis-56">
+          <b className="block text-sm">Role: {d.role === "admin" ? (d.owner ? "Owner" : "Admin") : d.role === "editor" ? "Editor" : "Regular user"}</b>
+          <span className="block text-xs text-muted-foreground">{d.owner ? "Owners are set on the server (ADMIN_EMAILS) and can't be changed here." : d.role === "admin" ? "Can use every admin tool." : d.role === "editor" ? "Can edit destinations, cities and vibes. You approve each change." : "Can plan trips and use the app."}</span>
+        </span>
+        {!d.owner && d.email && (
+          <span className="flex flex-wrap gap-2">
+            {d.role !== "admin" && d.role !== "editor" && <Button type="button" size="sm" disabled={saving} onClick={() => setAskRole("editor")}>Make editor</Button>}
+            {d.role === "editor" && <Button type="button" variant="destructive" size="sm" disabled={saving} onClick={() => setAskRole("none")}>Remove editor access</Button>}
+            {d.viewerIsOwner && d.role !== "admin" && <Button type="button" variant={d.role === "editor" ? "default" : "outline"} size="sm" disabled={saving} onClick={() => setAskRole("admin")}>Make admin</Button>}
+            {d.viewerIsOwner && d.role === "admin" && <Button type="button" size="sm" disabled={saving} onClick={() => setAskRole("editor")}>Make editor instead</Button>}
+            {d.viewerIsOwner && d.role === "admin" && <Button type="button" variant="destructive" size="sm" disabled={saving} onClick={() => setAskRole("none")}>Remove admin access</Button>}
+          </span>
+        )}
+        {!d.owner && d.role === "admin" && !d.viewerIsOwner && <span className="text-xs text-muted-foreground">Only an owner can change an admin.</span>}
+      </div>
+      <ConfirmDialog open={!!askRole} busy={saving} danger={askRole === "none"} confirmLabel={askRole === "admin" ? "Make admin" : askRole === "editor" ? "Make editor" : "Remove access"}
+        title={askRole === "admin" ? "Make this person an admin?" : askRole === "editor" ? "Make this person an editor?" : d.role === "admin" ? "Remove admin access?" : "Remove editor access?"}
+        text={askRole === "admin" ? `${d.name || d.email} will be able to use every admin tool, including seeing users and their data and managing editors. They need to sign in with ${d.email}.` : askRole === "editor" ? `${d.name || d.email} will be able to edit destinations, cities and vibes, and you approve each change.` : `${d.name || d.email} will lose their ${d.role} access and become a regular user. Changes an editor already sent stay in the review list.`}
+        onConfirm={() => setRole(askRole === "admin" ? "admin" : askRole === "editor" ? "editor" : null)} onCancel={() => setAskRole(false)} />
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Joined" value={new Date(d.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} />
         <Stat label="Signed in with" value={d.providers.length ? d.providers.map((p) => PROVIDER[p] ?? p).join(", ") : "Unknown"} />
@@ -645,7 +690,7 @@ export function DataSectionView({ section }: { section: DataSection }) {
                     {busy === r.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
                   </button>
                 </div>
-                {open === r.id && <div className="border-t border-primary/30 bg-background/40"><UserDetail id={r.id} /></div>}
+                {open === r.id && <div className="border-t border-primary/30 bg-background/40"><UserDetail id={r.id} onRole={(role) => setRows((l) => (l ?? []).map((x) => (x.id === r.id ? { ...x, role } : x)))} /></div>}
               </li>
             );
           })}

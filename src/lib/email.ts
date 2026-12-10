@@ -4,6 +4,8 @@ import { emailsLeft, recordEmail } from "./email-stats";
 import { emailOn, type EmailKind } from "./settings";
 
 export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, "");
+/** Where email images load from. A mail app cannot reach localhost, so on a local server the live site serves the logo. */
+const IMG_SITE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(SITE) ? "https://pocketways.vercel.app" : SITE;
 
 export interface Mail { to: string; subject: string; text: string; html: string }
 
@@ -110,7 +112,7 @@ export function layout(s: EmailSpec) {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(s.preheader)}${"&nbsp;&zwnj;".repeat(40)}</div>
 ${tableOpen}<tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border:1px solid ${C.line};border-radius:16px;overflow:hidden">
-<tr><td style="padding:18px 26px;border-top:4px solid ${C.orange};border-bottom:1px solid ${C.line}"><img src="${SITE}/icons/icon-192.png" width="36" height="36" alt="" style="display:inline-block;vertical-align:middle;width:36px;height:36px;border-radius:10px;background:${C.orange};border:0"><span style="font:700 18px ${FONT};color:${C.ink};vertical-align:middle;margin-left:10px;letter-spacing:-.3px">${esc(LEGAL.product)}</span></td></tr>
+<tr><td style="padding:18px 26px;border-top:4px solid ${C.orange};border-bottom:1px solid ${C.line}"><img src="${IMG_SITE}/icons/icon-192.png" width="36" height="36" alt="" style="display:inline-block;vertical-align:middle;width:36px;height:36px;border-radius:10px;background:${C.orange};border:0"><span style="font:700 18px ${FONT};color:${C.ink};vertical-align:middle;margin-left:10px;letter-spacing:-.3px">${esc(LEGAL.product)}</span></td></tr>
 <tr><td style="padding:26px 26px 8px">
 <p style="margin:0 0 6px;font:700 12px ${FONT};letter-spacing:.7px;text-transform:uppercase;color:${C.orange}">${esc(s.eyebrow)}</p>
 <h1 style="margin:0 0 14px;font:700 26px/1.2 ${FONT};letter-spacing:-.4px;color:${C.ink}">${esc(s.heading)}</h1>

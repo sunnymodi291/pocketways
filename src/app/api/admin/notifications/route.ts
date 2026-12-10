@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { authUsers, pushLog, pushSubs } from "@/db/schema";
-import { isAdminEmail } from "@/lib/admin-emails";
+import { roleOfEmail } from "@/lib/staff-roles";
 import { adminId } from "@/lib/admin";
 import { actorEmail, audit } from "@/lib/audit";
 import { describeAgent, guessFromService, serviceOf } from "@/lib/device";
@@ -42,11 +42,12 @@ export async function GET(req: Request) {
           .from(pushSubs).leftJoin(authUsers, eq(authUsers.id, pushSubs.userId)).orderBy(desc(pushSubs.created)).limit(100),
         db.select({ n: sql<number>`count(*)::int` }).from(pushSubs),
       ]);
+      const admins = new Set((await Promise.all([...new Set(all.map((d) => (d.email ?? "").toLowerCase()).filter(Boolean))].map(async (e) => ((await roleOfEmail(e)) === "admin" ? e : null)))).filter((e): e is string => !!e));
       const list = all.map((d) => {
         const a = describeAgent(d.ua);
         return {
           id: createHash("sha1").update(d.endpoint).digest("hex").slice(0, 8),
-          userId: d.userId, name: d.name ?? "", email: d.email ?? "", admin: isAdminEmail(d.email),
+          userId: d.userId, name: d.name ?? "", email: d.email ?? "", admin: d.email ? admins.has(d.email.toLowerCase()) : false,
           device: d.ua ? a.label : guessFromService(serviceOf(d.endpoint)), phone: a.phone, kind: a.kind, service: serviceOf(d.endpoint), created: d.created, welcomed: d.welcomed,
         };
       });
@@ -66,9 +67,10 @@ export async function GET(req: Request) {
       db.select({ runs: sql<number>`count(*)::int`, sent: sql<number>`coalesce(sum(${pushLog.sent}), 0)::int`, total: sql<number>`coalesce(sum(${pushLog.total}), 0)::int` }).from(pushLog).where(gte(pushLog.at, now - 7 * 86400)),
       getSettings(),
     ]);
+    const isAdm = await Promise.all(perPerson.map(async (r) => (await roleOfEmail(r.email)) === "admin"));
     return ok({
       configured: pushConfigured(),
-      devices: { total: c.total, signedIn: c.signed, anonymous: c.total - c.signed, people: c.people, admins: perPerson.filter((r) => isAdminEmail(r.email)).reduce((t, r) => t + r.n, 0) },
+      devices: { total: c.total, signedIn: c.signed, anonymous: c.total - c.signed, people: c.people, admins: perPerson.filter((_, i) => isAdm[i]).reduce((t, r) => t + r.n, 0) },
       week: w,
       settings: Object.fromEntries(Object.entries(s).filter(([k]) => k.startsWith("push."))),
     });

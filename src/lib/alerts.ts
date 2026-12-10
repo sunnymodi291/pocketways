@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { rateLimits } from "@/db/schema";
-import { adminEmailList } from "./admin-emails";
+import { allAdminEmails } from "./staff-roles";
 import { SITE, layout, sendEmail } from "./email";
 import { emailsLeft, mailDay, sentToday } from "./email-stats";
 import { limit } from "./settings";
@@ -12,7 +12,7 @@ import { limit } from "./settings";
  */
 export async function alertAdmins(key: string, subject: string, heading: string, lines: string[], page = "/admin"): Promise<void> {
   try {
-    const to = adminEmailList();
+    const to = await allAdminEmails();
     if (!to.length) return;
     const db = await getDb();
     const rows = await db

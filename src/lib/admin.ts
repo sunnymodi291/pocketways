@@ -1,6 +1,5 @@
 import { auth } from "@/auth";
-import { isAdminEmail } from "./admin-emails";
-import { roleOfEmail, type Role } from "./staff-roles";
+import { isOwnerEmail, roleOfEmail, type Role } from "./staff-roles";
 
 export { forgetEditors, roleOfEmail, type Role } from "./staff-roles";
 
@@ -15,13 +14,19 @@ export async function staffMember(): Promise<{ id: string; role: Role; name: str
 
 /** True when the signed-in user is an admin. For pages and API routes. */
 export async function isAdmin() {
-  return isAdminEmail((await auth())?.user?.email);
+  return (await roleOfEmail((await auth())?.user?.email)) === "admin";
 }
 
 /** The signed-in admin's user id, or null for everyone else. */
 export async function adminId() {
   const s = await auth();
-  return isAdminEmail(s?.user?.email) ? (s?.user?.id ?? null) : null;
+  return (await roleOfEmail(s?.user?.email)) === "admin" ? (s?.user?.id ?? null) : null;
+}
+
+/** The signed-in owner's user id (an email in ADMIN_EMAILS), or null. Only owners can make or remove admins. */
+export async function ownerId() {
+  const s = await auth();
+  return isOwnerEmail(s?.user?.email) ? (s?.user?.id ?? null) : null;
 }
 
 /** The signed-in admin's or editor's user id, or null for everyone else. For the tools both can use. */

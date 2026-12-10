@@ -1,16 +1,17 @@
 import { desc, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
-import { mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
+import { mailAccessRemoved, mailAdminGranted, mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, staff, staffRequests } from "@/db/schema";
-import { adminId, forgetEditors } from "@/lib/admin";
+import { adminId, forgetEditors, ownerId } from "@/lib/admin";
 import { actorEmail, audit } from "@/lib/audit";
 import { isAdminEmail } from "@/lib/admin-emails";
 import { fail, ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 const failDb = (e: unknown) => (e instanceof DbNotConfigured ? fail(503, "database not configured") : (console.error(e), fail(500, "server error")));
+const roleSchema = z.enum(["editor", "admin"]).default("editor");
 const email = z.string().trim().toLowerCase().email().max(200);
 
 /** The editors, with the name and photo of those who have signed in. Admins only. */
@@ -18,7 +19,7 @@ export async function GET() {
   if (!(await adminId())) return fail(404, "not found");
   try {
     const db = await getDb();
-    const rows = await db.select({ email: staff.email, created: staff.created, addedBy: staff.addedBy, name: authUsers.name, image: authUsers.image }).from(staff).leftJoin(authUsers, eq(authUsers.email, staff.email)).orderBy(desc(staff.created));
+    const rows = await db.select({ email: staff.email, role: staff.role, created: staff.created, addedBy: staff.addedBy, name: authUsers.name, image: authUsers.image }).from(staff).leftJoin(authUsers, eq(authUsers.email, staff.email)).orderBy(desc(staff.created));
     const requests = await db.select().from(staffRequests).orderBy(desc(staffRequests.created));
     return ok({ editors: rows, requests: requests.map((r) => ({ email: r.email, name: r.name, note: r.note, created: r.created })) });
   } catch (e) { return failDb(e); }
@@ -32,13 +33,28 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return fail(400, "bad json"); }
   const e = email.safeParse((body as { email?: unknown })?.email);
   if (!e.success) return fail(400, "That doesn't look like an email address");
+  const role = roleSchema.safeParse((body as { role?: unknown })?.role);
+  if (!role.success) return fail(400, "bad role");
   if (isAdminEmail(e.data)) return fail(400, "That person is already an admin");
+  // only owners (ADMIN_EMAILS) can make admins, so an admin account that gets taken over cannot spread
+  if (role.data === "admin" && !(await ownerId())) return fail(403, "Only an owner can make admins");
   try {
     const db = await getDb();
+    if (role.data === "admin") {
+      const [was] = await db.select({ role: staff.role }).from(staff).where(eq(staff.email, e.data)).limit(1);
+      await db.insert(staff).values({ email: e.data, role: "admin", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: staff.email, set: { role: "admin" } });
+      if (was?.role !== "admin") {
+        after(() => mailAdminGranted(e.data));
+        await audit(await actorEmail(), "Admin added", e.data);
+      }
+      forgetEditors();
+      return ok({ added: e.data, role: "admin" });
+    }
+    // making an editor never lowers an admin
     const added = await db.insert(staff).values({ email: e.data, role: "editor", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoNothing().returning({ e: staff.email });
     const [req] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name }); // approving a request
     if (added.length) {
-      after(() => mailEditorApproved(e.data, req?.name)); // tell them, whether they asked or an admin added them
+      after(() => mailEditorApproved(e.data, req?.name, !!req)); // tell them, whether they asked or an admin added them
       await audit(await actorEmail(), "Editor added", e.data);
     }
     forgetEditors();
@@ -60,8 +76,14 @@ export async function DELETE(req: Request) {
       if (gone) { after(() => mailEditorDeclined(e.data, gone.name)); await audit(await actorEmail(), "Editor request declined", e.data); }
       return ok({ declined: e.data });
     }
+    if (isAdminEmail(e.data)) return fail(400, "Owners are set on the server and can't be removed here");
+    const [cur] = await db.select({ role: staff.role }).from(staff).where(eq(staff.email, e.data)).limit(1);
+    if (cur?.role === "admin" && !(await ownerId())) return fail(403, "Only an owner can remove admins");
     const [removed] = await db.delete(staff).where(eq(staff.email, e.data)).returning({ e: staff.email });
-    if (removed) await audit(await actorEmail(), "Editor removed", e.data);
+    if (removed) {
+      after(() => mailAccessRemoved(e.data, cur?.role === "admin" ? "admin" : "editor"));
+      await audit(await actorEmail(), cur?.role === "admin" ? "Admin removed" : "Editor removed", e.data);
+    }
     forgetEditors();
     return ok({ removed: e.data });
   } catch (x) { return failDb(x); }

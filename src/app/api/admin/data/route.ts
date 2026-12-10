@@ -2,7 +2,8 @@ import { desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { DbNotConfigured, getDb } from "@/db";
 import { authAccounts, authUsers, catalogItems, destinations, fareTips, polls, reminders, sharedTrips, splitGroups, staff, tripBookings, tripHubs, userData, votes } from "@/db/schema";
 import { isAdminEmail } from "@/lib/admin-emails";
-import { adminId } from "@/lib/admin";
+import { roleOfEmail } from "@/lib/staff-roles";
+import { adminId, ownerId } from "@/lib/admin";
 import { actorEmail, audit } from "@/lib/audit";
 import { allow } from "@/lib/rate-limit";
 import { fail, ok } from "@/lib/http";
@@ -94,7 +95,8 @@ export async function GET(req: Request) {
         // looking at one person is logged (once per admin and person every 10 minutes) and limited, so it cannot be used to read everyone
         if (!(await allow("adminuser", me, 60))) return fail(429, "too many lookups, try again later");
         if (await allow(`userview:${one}`, me, 1, 600)) await audit(await actorEmail(), "Viewed a user's details", u.email ?? u.id);
-        const [accts, [ud], rem, shares, myPolls, splits, hubs, [tip], [bk]] = await Promise.all([
+        const em = (u.email ?? "").toLowerCase();
+        const [accts, [ud], rem, shares, myPolls, splits, hubs, [tip], [bk], [st]] = await Promise.all([
           db.select({ provider: authAccounts.provider }).from(authAccounts).where(eq(authAccounts.userId, one)),
           db.select({ saved: userData.saved, edits: userData.edits, updated: userData.updated }).from(userData).where(eq(userData.userId, one)).limit(1),
           db.select({ kind: reminders.kind, destId: reminders.destId, fromId: reminders.fromId, month: reminders.month, threshold: reminders.threshold, startDate: reminders.startDate }).from(reminders).where(eq(reminders.userId, one)).orderBy(desc(reminders.created)).limit(20),
@@ -104,9 +106,12 @@ export async function GET(req: Request) {
           db.select({ id: tripHubs.id, title: tripHubs.title, data: tripHubs.data, updated: tripHubs.updated }).from(tripHubs).where(eq(tripHubs.owner, one)).orderBy(desc(tripHubs.updated)).limit(20),
           db.select({ fromId: fareTips.fromId }).from(fareTips).where(eq(fareTips.userId, one)).limit(1),
           db.select({ n: sql<number>`count(*)::int` }).from(tripBookings).where(eq(tripBookings.userId, one)),
+          db.select({ email: staff.email }).from(staff).where(eq(staff.email, em)).limit(1),
         ]);
+        void st;
         return ok({
           id: u.id, name: u.name, email: u.email, image: u.image, createdAt: u.createdAt.toISOString(),
+          role: (await roleOfEmail(em)) ?? (st ? "editor" : null), owner: isAdminEmail(em), viewerIsOwner: !!(await ownerId()),
           providers: [...new Set(accts.map((a) => a.provider))],
           saved: (ud?.saved ?? []).slice(0, 30).map((s) => ({ id: s.id, from: s.from, days: s.days, savedAt: s.savedAt ?? null })), savedTotal: (ud?.saved ?? []).length,
           editedPlans: Object.keys(ud?.edits ?? {}).length, lastSync: ud?.updated ?? null,
@@ -132,16 +137,16 @@ export async function GET(req: Request) {
             (select count(*) from trip_hubs where owner = u.id)::int as hubs,
             (select count(*) from fare_tips where user_id = u.id)::int as tips
           from "user" u where u.id in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`) : Promise.resolve([]),
-        db.select({ email: staff.email }).from(staff),
+        db.select({ email: staff.email, role: staff.role }).from(staff),
       ]);
       const list = (Array.isArray(cnt) ? cnt : ((cnt as unknown as { rows: unknown[] }).rows ?? [])) as { id: string; saved: number; reminders: number; shares: number; polls: number; splits: number; hubs: number; tips: number }[];
       const by = new Map(list.map((x) => [x.id, x]));
-      const editors = new Set(team.map((t) => t.email));
+      const staffRole = new Map(team.map((t) => [t.email, t.role]));
       return ok({
         rows: rows.map((r) => {
           const n = by.get(r.id);
           const email = (r.email ?? "").toLowerCase();
-          return { ...r, createdAt: r.createdAt.toISOString(), role: isAdminEmail(email) ? "admin" : editors.has(email) ? "editor" : null, saved: n?.saved ?? 0, reminders: n?.reminders ?? 0, shares: n?.shares ?? 0, polls: n?.polls ?? 0, splits: n?.splits ?? 0, hubs: n?.hubs ?? 0, tips: n?.tips ?? 0 };
+          return { ...r, createdAt: r.createdAt.toISOString(), role: isAdminEmail(email) || staffRole.get(email) === "admin" ? "admin" : staffRole.has(email) ? "editor" : null, saved: n?.saved ?? 0, reminders: n?.reminders ?? 0, shares: n?.shares ?? 0, polls: n?.polls ?? 0, splits: n?.splits ?? 0, hubs: n?.hubs ?? 0, tips: n?.tips ?? 0 };
         }),
         total: Number(c.n), page: pg.page, size: pg.size,
       });
@@ -288,6 +293,9 @@ export async function DELETE(req: Request) {
     if (section === "users") {
       if (id === me) return fail(400, "you cannot delete your own account here");
       const [gone] = await db.select({ email: authUsers.email }).from(authUsers).where(eq(authUsers.id, id)).limit(1);
+      // owners can never be deleted here, and only an owner can delete an admin
+      if (isAdminEmail(gone?.email)) return fail(403, "Owners can't be deleted from the dashboard");
+      if ((await roleOfEmail(gone?.email)) === "admin" && !(await ownerId())) return fail(403, "Only an owner can delete an admin");
       await audit(await actorEmail(), "Deleted a user", `${gone?.email ?? id} and everything they own`);
       await eraseJourneys(id);
       await db.delete(tripHubs).where(eq(tripHubs.owner, id));

@@ -1,7 +1,7 @@
 import { eq, isNotNull, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { authUsers, pushLog, pushSubs } from "@/db/schema";
-import { isAdminEmail } from "./admin-emails";
+import { roleOfEmail } from "./staff-roles";
 import { pushOn } from "./settings";
 import type { PushKind } from "./settings-defs";
 import { sendPush, type PushPayload, type PushSub } from "./webpush";
@@ -67,7 +67,8 @@ export async function pushToAdmins(payload: PushPayload, kind: PushKind) {
 export async function adminDevices() {
   const db = await getDb();
   const rows = await db.select({ ...cols, email: authUsers.email }).from(pushSubs).innerJoin(authUsers, eq(authUsers.id, pushSubs.userId)).limit(1000);
-  return rows.filter((r) => isAdminEmail(r.email));
+  const admin = await Promise.all(rows.map(async (r) => (await roleOfEmail(r.email)) === "admin"));
+  return rows.filter((_, i) => admin[i]);
 }
 
 export type Audience = "all" | "users" | "admins" | "me" | "user";

@@ -1,7 +1,7 @@
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { catalogChanges, staffRequests } from "@/db/schema";
-import { adminEmailList } from "./admin-emails";
+import { allAdminEmails } from "./staff-roles";
 import { SITE, layout, sendEmail, type EmailSpec } from "./email";
 import { emailsLeft } from "./email-stats";
 import { emailOn } from "./settings";
@@ -11,7 +11,7 @@ const first = (name?: string) => name?.trim().split(/\s+/)[0] || undefined;
 
 async function toAdmins(subject: string, spec: Omit<EmailSpec, "footer">) {
   const m = layout({ ...spec, footer: FOOTER });
-  await Promise.all(adminEmailList().map((to) => sendEmail({ to, subject, ...m }, "adminAlerts").catch(() => false)));
+  await Promise.all((await allAdminEmails()).map((to) => sendEmail({ to, subject, ...m }, "adminAlerts").catch(() => false)));
 }
 
 /** Tells the admins that someone asked to become an editor. Never throws. */
@@ -42,7 +42,7 @@ export async function mailChangeSubmitted(c: { author: string; kind: string; nam
 }
 
 /** Tells someone their editor request was approved. Never throws. */
-export async function mailEditorApproved(to: string, name?: string) {
+export async function mailEditorApproved(to: string, name?: string, requested = true) {
   try {
     const m = layout({
       preheader: "You can now edit destinations, cities and vibes.",
@@ -50,7 +50,7 @@ export async function mailEditorApproved(to: string, name?: string) {
       heading: "You're an editor now",
       name: first(name),
       intro: [
-        "An admin approved your request. You can now edit destinations, home cities and vibes.",
+        requested ? "An admin approved your request. You can now edit destinations, home cities and vibes." : "An admin gave you editor access. You can now edit destinations, home cities and vibes.",
         "Every change you save is sent to an admin first, and shows in the app once it is approved.",
       ],
       cta: { label: "Open the editor dashboard", href: `${SITE}/admin/destinations` },
@@ -58,6 +58,37 @@ export async function mailEditorApproved(to: string, name?: string) {
     });
     await sendEmail({ to, subject: "You're now an editor on Pocketways", ...m }, "editorNotices");
   } catch (e) { console.error("approval email", e); }
+}
+
+/** Tells someone an owner made them an admin. Never throws. */
+export async function mailAdminGranted(to: string, name?: string) {
+  try {
+    const m = layout({
+      preheader: "You can now use every admin tool.",
+      eyebrow: "Admin access",
+      heading: "You're an admin now",
+      name: first(name),
+      intro: ["An owner made you an admin on Pocketways. You can now use every admin tool, including users, settings and the editor team.", "Sign in with this email address to open the dashboard."],
+      cta: { label: "Open the admin dashboard", href: `${SITE}/admin` },
+      footer: FOOTER,
+    });
+    await sendEmail({ to, subject: "You're now an admin on Pocketways", ...m }, "editorNotices");
+  } catch (e) { console.error("admin email", e); }
+}
+
+/** Tells someone their admin or editor access was removed. Never throws. */
+export async function mailAccessRemoved(to: string, role: "admin" | "editor", name?: string) {
+  try {
+    const m = layout({
+      preheader: `Your ${role} access on Pocketways was removed.`,
+      eyebrow: "Access changed",
+      heading: `Your ${role} access was removed`,
+      name: first(name),
+      intro: [`An admin removed your ${role} access, so the dashboard is no longer available to you.`, "You can keep using Pocketways as usual."],
+      footer: FOOTER,
+    });
+    await sendEmail({ to, subject: `Your ${role} access on Pocketways was removed`, ...m }, "editorNotices");
+  } catch (e) { console.error("access removed email", e); }
 }
 
 /** Tells an editor that an admin rejected their change, with the admin's reason if there is one. Never throws. */
