@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog, EmptyState } from "./ui";
 
-type Editor = { email: string; created: number; name: string | null; image: string | null };
+type Editor = { email: string; role?: string; created: number; name: string | null; image: string | null };
 type Req = { email: string; name: string; note: string; created: number };
 
 /** Admin only: who has editor access. Editors can change destinations, cities and vibes, but an admin approves everything. */
@@ -15,11 +15,13 @@ export function TeamSection() {
   const [editors, setEditors] = useState<Editor[] | null>(null);
   const [requests, setRequests] = useState<Req[]>([]);
   const [email, setEmail] = useState("");
+  const [isOwner, setIsOwner] = useState(false);
+  const [role, setRole] = useState<"editor" | "admin">("editor");
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<Editor | null>(null);
 
   const load = useCallback(() => {
-    fetch("/api/admin/team").then((r) => (r.ok ? r.json() : { editors: [] })).then((d) => { setEditors(d.editors ?? []); setRequests(d.requests ?? []); }).catch(() => setEditors([]));
+    fetch("/api/admin/team").then((r) => (r.ok ? r.json() : { editors: [] })).then((d) => { setEditors(d.editors ?? []); setRequests(d.requests ?? []); setIsOwner(!!d.viewerIsOwner); }).catch(() => setEditors([]));
   }, []);
   useEffect(load, [load]);
 
@@ -28,31 +30,39 @@ export function TeamSection() {
     if (!email.trim()) return;
     setBusy(true);
     try {
-      const r = await fetch("/api/admin/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const r = await fetch("/api/admin/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) return void toast(j.error || "Couldn't add them");
-      toast("Added. They can open the editor dashboard after signing in with that Google account.");
+      // on the list at once; the reload below fills in their name and photo
+      const added = email.trim().toLowerCase();
+      setEditors((l) => [{ email: added, role, created: Math.floor(Date.now() / 1000), name: null, image: null }, ...(l ?? []).filter((y) => y.email !== added)]);
+      setRequests((l) => l.filter((y) => y.email !== added));
+      toast(role === "admin" ? "Invited as admin. They get an email, and every admin tool opens once they sign in with that Google account." : "Added. They can open the editor dashboard after signing in with that Google account.");
       setEmail("");
       load();
     } finally { setBusy(false); }
   };
   const answer = async (x: Req, approve: boolean) => {
     setBusy(true);
+    const before = requests;
+    setRequests((l) => l.filter((y) => y.email !== x.email)); // gone from the waiting list at once
     try {
       const r = approve
         ? await fetch("/api/admin/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: x.email }) })
         : await fetch(`/api/admin/team?request=${encodeURIComponent(x.email)}`, { method: "DELETE" });
-      if (!r.ok) return void toast("Couldn't save that");
+      if (!r.ok) { setRequests(before); return void toast("Couldn't save that"); }
       toast(approve ? `${x.name || x.email} is now an editor` : "Request declined");
       load();
     } finally { setBusy(false); }
   };
   const remove = async (x: Editor) => {
     setBusy(true);
+    const before = editors;
+    setEditors((l) => (l ?? []).filter((y) => y.email !== x.email)); // gone at once, back only if the server refuses
+    setAsking(null);
     try {
       const r = await fetch(`/api/admin/team?email=${encodeURIComponent(x.email)}`, { method: "DELETE" });
-      if (!r.ok) return void toast("Couldn't remove them");
-      setEditors((l) => (l ?? []).filter((y) => y.email !== x.email));
+      if (!r.ok) { setEditors(before); return void toast("Couldn't remove them"); }
       toast("Editor access removed");
     } finally { setBusy(false); setAsking(null); }
   };
@@ -69,12 +79,19 @@ export function TeamSection() {
       <div className="rounded-xl border border-line bg-surface p-4">
         <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
           <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold"><UserPlus className="size-4 text-primary" /> Add an editor</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><UserPlus className="size-4 text-primary" /> {isOwner ? "Invite someone" : "Add an editor"}</h3>
             <p className="mt-1 text-xs text-muted-foreground">They sign in with this Google address and the dashboard opens for them. You can remove them at any time.</p>
+            {isOwner && (
+              <div className="mt-3 inline-flex rounded-lg border border-line p-0.5 text-xs" role="group" aria-label="Role">
+                {(["editor", "admin"] as const).map((r) => (
+                  <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)} className={"rounded-md px-3 py-1.5 font-medium " + (role === r ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{r === "admin" ? "Admin" : "Editor"}</button>
+                ))}
+              </div>
+            )}
             <form onSubmit={add} className="mt-3 flex flex-wrap gap-2">
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Google email address" aria-label="Email address" required
                 className="h-10 min-w-[200px] flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none focus:border-primary" />
-              <Button type="submit" disabled={busy || !email.trim()}>{busy ? <Loader2 className="animate-spin" /> : <Plus />} Add editor</Button>
+              <Button type="submit" disabled={busy || !email.trim()}>{busy ? <Loader2 className="animate-spin" /> : <Plus />} {role === "admin" ? "Invite admin" : "Add editor"}</Button>
             </form>
           </div>
           <div className="grid gap-3 text-xs sm:grid-cols-2">
@@ -117,7 +134,7 @@ export function TeamSection() {
                 {x.image ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={x.image} alt="" className="size-full object-cover" referrerPolicy="no-referrer" /> : (x.name || x.email)[0].toUpperCase()}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5"><b className="truncate text-sm font-semibold">{x.name || x.email}</b><span className="rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">Editor</span></span>
+                <span className="flex items-center gap-1.5"><b className="truncate text-sm font-semibold">{x.name || x.email}</b><span className="rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">{x.role === "admin" ? "Admin" : "Editor"}</span></span>
                 {x.name && <span className="block truncate text-xs text-muted-foreground">{x.email}</span>}
                 <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
                   <span className={x.name ? "rounded-full border border-good/40 px-2 py-0.5 text-good" : "rounded-full border border-line px-2 py-0.5 text-muted-foreground"}>{x.name ? "has signed in" : "not signed in yet"}</span>

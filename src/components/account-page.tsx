@@ -149,7 +149,10 @@ export function AccountPage() {
     setCalOpen(false);
   }, "Google Calendar disconnected");
   const connectCalendar = () => run("cal", async () => { await connectGoogleCalendar(); }, "Redirecting to Google…");
-  const exportData = () => {
+  const exportData = async () => {
+    // the full copy from the server (reminders, bookings, shared links too); if that fails the browser's own copy still downloads
+    const r = await fetch("/api/me/export").catch(() => null);
+    if (r?.ok) { download("pocketways-my-data.json", await r.text(), "application/json"); toast("Your data was downloaded"); return; }
     const data = { exportedAt: new Date().toISOString(), account: { name: displayName, email: user?.email }, savedTrips: useTrip.getState().saved, editedItineraries: useEdits.getState().plans };
     download("pocketways-my-data.json", JSON.stringify(data, null, 2), "application/json");
     toast("Your data was downloaded");

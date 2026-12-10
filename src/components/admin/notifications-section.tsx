@@ -4,12 +4,14 @@ import { Bell, BellRing, Globe, Loader2, Monitor, Search, Send, Smartphone, Tabl
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dropdown } from "@/components/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Badge, ConfirmDialog, EmptyState, Segmented } from "./ui";
 
-type Audience = "all" | "admins" | "me" | "user";
+type Segment = "alerts" | "trips" | "nosave" | "new";
+type Audience = "all" | "admins" | "me" | "user" | Segment;
 type Tab = "send" | "history" | "devices" | "settings";
 type Row = { id: string; userId: string | null; name: string; email: string; admin: boolean; device: string; phone: boolean; kind: "phone" | "tablet" | "computer" | "unknown"; service: string; created: number; welcomed: boolean };
 type Person = { id: string; name: string; email: string; devices: number };
@@ -20,7 +22,14 @@ type Data = {
   devices: { total: number; signedIn: number; anonymous: number; admins: number; people: number };
   settings: Record<string, boolean>;
   week: { runs: number; sent: number; total: number };
+  segments?: Record<Segment, number> | null;
 };
+const SEGS: { value: Segment; label: string; hint: string }[] = [
+  { value: "alerts", label: "Fare alert people", hint: "Set a fare alert" },
+  { value: "trips", label: "Trip savers", hint: "Saved at least one trip" },
+  { value: "nosave", label: "No saved trip yet", hint: "Signed in, nothing saved" },
+  { value: "new", label: "New this week", hint: "Joined in the last 7 days" },
+];
 type Pending = Entry & { pending?: boolean };
 
 const KIND: Record<string, string> = { fareAlert: "Fare alert", fareTip: "Price tip", tripReminder: "Trip reminder", install: "Install alert", welcome: "Welcome", manual: "Sent by hand" };
@@ -37,6 +46,13 @@ const WHO: { value: Audience; label: string; hint: string }[] = [
   { value: "admins", label: "Admins", hint: "Everyone who runs the site" },
   { value: "all", label: "Everyone", hint: "All devices with notifications on" },
 ];
+const GROUPS: { value: Audience; label: string; hint: string }[] = [
+  { value: "admins", label: "Admins", hint: "Everyone who runs the site" },
+  { value: "all", label: "Everyone", hint: "All devices with notifications on" },
+  ...SEGS,
+];
+/** The page a notification should open for each audience, filled in until the admin types their own. */
+const PAGE: Record<Audience, string> = { me: "/", user: "/", admins: "/admin", all: "/", alerts: "/account", trips: "/long-weekends", nosave: "/", new: "/guides" };
 const KIND_ICON = { phone: Smartphone, tablet: Tablet, computer: Monitor, unknown: Globe } as const;
 const when = (s: number) => new Date(s * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -54,6 +70,8 @@ export function NotificationsSection() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("/");
+  const [urlEdited, setUrlEdited] = useState(false);
+  const choose = (a: Audience) => { setAudience(a); if (a !== "user") setPerson(null); if (!urlEdited) setUrl(PAGE[a]); };
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
   const [view, setView] = useState<"all" | "signed" | "anon">("all");
@@ -97,7 +115,7 @@ export function NotificationsSection() {
     if (!r?.ok) { setD(before); toast("Couldn't save that"); } else toast(`${SWITCHES.find((x) => x[0] === key)?.[1]}: ${on ? "on" : "off"}`);
   };
 
-  const devices = audience === "all" ? d.devices.total : audience === "admins" ? d.devices.admins : audience === "user" ? (person?.devices ?? 0) : 0;
+  const devices = audience === "all" ? d.devices.total : audience === "admins" ? d.devices.admins : audience in (d.segments ?? {}) ? (d.segments?.[audience as Segment] ?? 0) : audience === "user" ? (person?.devices ?? 0) : 0;
   const solo = audience === "me" || audience === "user";
   const atSec = at ? Math.floor(new Date(at).getTime() / 1000) : 0;
   const tooSoon = when_ === "later" && (!atSec || atSec < Math.floor(Date.now() / 1000) + 120);
@@ -111,7 +129,7 @@ export function NotificationsSection() {
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) return void toast(j.error || "Couldn't schedule it");
       toast(`Scheduled for ${when(atSec)}`);
-      setTitle(""); setBody(""); setUrl("/"); setWhen("now"); setAt("");
+      setTitle(""); setBody(""); { setUrl(PAGE[audience]); setUrlEdited(false); }; setWhen("now"); setAt("");
       void refreshLater();
     } finally { setBusy(false); }
   };
@@ -123,12 +141,12 @@ export function NotificationsSection() {
   };
   const send = async () => {
     // it shows in History at once as "Sending"; the server's answer fills in how many devices got it
-    const tmp: Pending = { id: -Date.now(), at: Math.floor(Date.now() / 1000), kind: "manual", title, body, to: audience === "all" ? "everyone" : audience === "admins" ? "admins" : audience === "me" ? "just me" : (person?.name || person?.email || ""), by: "you", sent: 0, total: devices, opened: 0, pending: true };
+    const tmp: Pending = { id: -Date.now(), at: Math.floor(Date.now() / 1000), kind: "manual", title, body, to: audience === "all" ? "everyone" : audience === "admins" ? "admins" : SEGS.find((x) => x.value === audience)?.label ?? (audience === "me" ? "just me" : (person?.name || person?.email || "")), by: "you", sent: 0, total: devices, opened: 0, pending: true };
     const sentTitle = title, sentBody = body, sentUrl = url;
     setBusy(true);
     setHistory((h) => (h ? [tmp, ...h] : h));
     setAsk(false);
-    if (!solo) { setTitle(""); setBody(""); setUrl("/"); } // ready for the next one
+    if (!solo) { setTitle(""); setBody(""); { setUrl(PAGE[audience]); setUrlEdited(false); }; } // ready for the next one
     try {
       const r = await fetch("/api/admin/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: sentTitle, body: sentBody, url: sentUrl, audience, userId: person?.id }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string; sent?: number; total?: number };
@@ -172,14 +190,15 @@ export function NotificationsSection() {
             <div className="space-y-5">
               <div>
                 <h3 className="mb-2 text-sm font-semibold">1. Who gets it?</h3>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {WHO.map((w) => (
-                    <button key={w.value} type="button" onClick={() => { setAudience(w.value); if (w.value !== "user") setPerson(null); }} aria-pressed={audience === w.value}
-                      className={cn("rounded-xl border p-3 text-left transition-colors", audience === w.value ? "border-primary bg-primary/10" : "border-line hover:border-primary/50")}>
-                      <b className="block text-sm">{w.label}</b><span className="block text-[11px] leading-snug text-muted-foreground">{w.hint}</span>
-                    </button>
-                  ))}
-                </div>
+                <Dropdown label="Who gets it" value={audience} onChange={(v) => choose(v as Audience)} triggerClassName="h-11 rounded-xl bg-surface-2/60 px-3 text-sm"
+                  options={[
+                    { v: "me", label: "Just me (a test to my own devices)" },
+                    { v: "user", label: "One person (I will pick them)" },
+                    { v: "all", label: `Everyone · ${plural(d.devices.total, "device")}` },
+                    { v: "admins", label: `Admins · ${plural(d.devices.admins, "device")}` },
+                    ...(d.segments ? SEGS.map((w) => ({ v: w.value, label: `${w.label} · ${plural(d.segments?.[w.value] ?? 0, "device")}` })) : []),
+                  ]} />
+                <p className="mt-1.5 text-xs text-muted-foreground">{[...WHO, ...GROUPS].find((w) => w.value === audience)?.hint}.</p>
                 {audience === "user" && (
                   <div className="mt-3">
                     {person ? (
@@ -210,28 +229,28 @@ export function NotificationsSection() {
                 <h3 className="text-sm font-semibold">2. Write it</h3>
                 <label className="block"><span className="mb-1.5 flex justify-between text-xs text-muted-foreground"><span>Title</span><span className="tabular-nums">{title.length}/60</span></span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder="Long weekend coming up" className={cn(field, "h-10")} /></label>
                 <label className="block"><span className="mb-1.5 flex justify-between text-xs text-muted-foreground"><span>Message</span><span className="tabular-nums">{body.length}/160</span></span><textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={160} rows={3} placeholder="Plan it with friends in a few taps." className={cn(field, "resize-none py-2")} /></label>
-                <label className="block"><span className="mb-1.5 block text-xs text-muted-foreground">Page it opens (optional)</span><input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={200} placeholder="/long-weekends" className={cn(field, "h-10")} /></label>
+                <label className="block"><span className="mb-1.5 block text-xs text-muted-foreground">Page it opens <span className="text-muted-foreground/70">(filled in for this group, change it if you like)</span></span><input value={url} onChange={(e) => { setUrl(e.target.value); setUrlEdited(true); }} maxLength={200} placeholder="/long-weekends" className={cn(field, "h-10")} /></label>
               </div>
 
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">When?</h3>
-                <Segmented value={when_} onChange={setWhen} label="When" options={[{ value: "now", label: "Send now" }, { value: "later", label: "Schedule for later" }]} />
-                {when_ === "later" && (
-                  <>
-                    <input type="datetime-local" value={at} min={new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 + 3 * 6e4).toISOString().slice(0, 16)} onChange={(e) => setAt(e.target.value)} aria-label="Send at" className={cn(field, "h-10 sm:w-64")} />
-                    <p className="text-xs text-muted-foreground">Goes out once that time passes: within minutes if an outside timer calls the scheduled job, otherwise with the daily job or when an admin opens this page. You can cancel it until then.</p>
-                  </>
-                )}
-              </div>
             </div>
 
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">3. Send</h3>
+            <div className="lg:sticky lg:top-4 lg:self-start">
+              <h3 className="mb-2 text-sm font-semibold">3. Preview and send</h3>
               <div className="rounded-2xl border border-line bg-surface-2/60 p-3.5">
                 <div className="flex items-start gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Bell className="size-4" /></span>
                   <div className="min-w-0 text-sm"><b className="block truncate">{title || "Title"}</b><span className="block break-words text-xs text-muted-foreground">{body || "Your message appears here."}</span><span className="mt-1 block text-[11px] text-muted-foreground">Pocketways · now</span></div>
                 </div>
+              </div>
+              <div className="mt-4 space-y-2">
+                <b className="block text-xs font-semibold tracking-wide text-muted-foreground uppercase">When</b>
+                <Segmented value={when_} onChange={setWhen} label="When" fill options={[{ value: "now", label: "Send now" }, { value: "later", label: "Schedule" }]} />
+                {when_ === "later" && (
+                  <>
+                    <input type="datetime-local" value={at} min={new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 + 3 * 6e4).toISOString().slice(0, 16)} onChange={(e) => setAt(e.target.value)} aria-label="Send at" className={cn(field, "h-10")} />
+                    <p className="text-xs text-muted-foreground">Goes out once that time passes: within minutes if an outside timer calls the scheduled job, otherwise with the daily job or when an admin opens this page. You can cancel it until then.</p>
+                  </>
+                )}
               </div>
               <Button type="button" className="mt-3 w-full" disabled={!valid || busy || !d.configured || !on} onClick={() => (solo ? void (when_ === "later" ? schedule() : send()) : setAsk(true))}>
                 {busy ? <Loader2 className="animate-spin" /> : <Send />} {when_ === "later" ? "Schedule it" : audience === "me" ? "Send test to me" : audience === "user" ? "Send to this person" : "Send now"}
@@ -326,7 +345,7 @@ export function NotificationsSection() {
       )}
 
       <ConfirmDialog open={ask} busy={busy} danger={false} confirmLabel={when_ === "later" ? "Schedule it" : "Send now"} title={when_ === "later" ? `Schedule for ${atSec ? when(atSec) : "later"}?` : `Send to ${plural(devices, "device")}?`}
-        text={`"${title}" goes to ${audience === "all" ? "everyone who has notifications on" : "all admins"}. ${when_ === "later" ? "You can cancel it until then." : "It can't be taken back."} You can send to groups up to 5 times a day.`}
+        text={`"${title}" goes to ${audience === "all" ? "everyone who has notifications on" : audience === "admins" ? "all admins" : SEGS.find((x) => x.value === audience)?.label ?? "this group"}. ${when_ === "later" ? "You can cancel it until then." : "It can't be taken back."} You can send to groups up to 5 times a day.`}
         onConfirm={() => (when_ === "later" ? void schedule() : void send())} onCancel={() => setAsk(false)} />
     </div>
   );

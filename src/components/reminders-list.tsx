@@ -1,13 +1,23 @@
 "use client";
 
-import { BellRing, Plane, Trash2 } from "lucide-react";
+import { BellRing, ChevronDown, Plane, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DeleteAll } from "@/components/delete-all";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FareTipsCard } from "@/components/fare-tips-card";
 import { PushCard } from "@/components/push-card";
-import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
+import { FareHistory } from "@/components/fare-history";
+import { IATA, MONTHS, destOf, fmt, originOf } from "@/lib/engine";
+
+/** The fare key (FROM-TO-YYYY-MM) of an alert: the next time that month comes round. */
+const alertKey = (x: Item) => {
+  const f = IATA[x.from], t = IATA[x.destId];
+  if (!f || !t || !x.month) return null;
+  const now = new Date();
+  const year = now.getFullYear() + (x.month < now.getMonth() + 1 ? 1 : 0);
+  return `${f}-${t}-${year}-${String(x.month).padStart(2, "0")}`;
+};
 
 interface Item { id: string; kind: "trip" | "fare"; destId: string; from: string; startDate: string | null; days: number | null; month: number | null; threshold: number | null }
 
@@ -16,6 +26,7 @@ const when = (s: string) => new Date(s + "T12:00:00").toLocaleDateString("en-IN"
 /** The user's email reminders and fare alerts, with delete. */
 export function RemindersList({ email }: { email: string }) {
   const [list, setList] = useState<Item[] | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const load = useCallback(() => {
     fetch("/api/me/reminders").then((r) => (r.ok ? r.json() : { reminders: [] })).then((d) => setList(d.reminders ?? [])).catch(() => setList([]));
   }, []);
@@ -48,7 +59,8 @@ export function RemindersList({ email }: { email: string }) {
       ) : (
         <ul className="divide-y divide-line">
           {list.map((x) => (
-            <li key={x.id} className="flex items-center justify-between gap-3 px-5 py-3">
+            <li key={x.id} className="px-5 py-3">
+             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-primary">{x.kind === "trip" ? <BellRing className="size-4" /> : <Plane className="size-4" />}</span>
                 <div className="min-w-0">
@@ -59,6 +71,15 @@ export function RemindersList({ email }: { email: string }) {
                 </div>
               </div>
               <button type="button" onClick={() => remove(x.id)} aria-label="Delete reminder" className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-bad"><Trash2 className="size-4" /></button>
+             </div>
+             {x.kind === "fare" && alertKey(x) && (
+               <>
+                 <button type="button" onClick={() => setOpenId(openId === x.id ? null : x.id)} aria-expanded={openId === x.id} className="mt-2 ml-12 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                   Price history <ChevronDown className={"size-3.5 transition-transform " + (openId === x.id ? "rotate-180" : "")} />
+                 </button>
+                 {openId === x.id && <div className="mt-2 ml-12"><FareHistory fareKey={alertKey(x)!} alertAt={x.threshold ?? undefined} /></div>}
+               </>
+             )}
             </li>
           ))}
         </ul>

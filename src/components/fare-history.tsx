@@ -13,7 +13,7 @@ const short = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-I
  * How the cheapest fare for this route and month has moved, so people can tell if now is a good price.
  * `fareKey` is the same key the fare lookup uses (FROM-TO-YYYY-MM). Says so plainly until a second day has been recorded.
  */
-export function FareHistory({ fareKey, price }: { fareKey: string; price: number }) {
+export function FareHistory({ fareKey, price, alertAt }: { fareKey: string; price?: number; /** the price a person set an alert for, shown as a note */ alertAt?: number }) {
   const [pts, setPts] = useState<Point[] | null>(null);
   const [from, to, key] = [fareKey.slice(0, 3), fareKey.slice(4, 7), fareKey.slice(8)];
   useEffect(() => {
@@ -35,8 +35,8 @@ export function FareHistory({ fareKey, price }: { fareKey: string; price: number
   const median = sorted[Math.floor(sorted.length / 2)];
   const low = sorted[0];
   const high = sorted[sorted.length - 1];
-  const diff = (price - median) / median;
-  const verdict = pts.length < 4 ? null : diff <= -0.05 ? "cheap" : diff >= 0.05 ? "dear" : "usual";
+  const diff = price === undefined ? 0 : (price - median) / median;
+  const verdict = price === undefined || pts.length < 4 ? null : diff <= -0.05 ? "cheap" : diff >= 0.05 ? "dear" : "usual";
   return (
     <div className="mb-2.5 rounded-xl border border-line bg-surface-2/40 p-3">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -49,7 +49,7 @@ export function FareHistory({ fareKey, price }: { fareKey: string; price: number
         )}
       </div>
       <TrendChart tone={verdict === "cheap" ? "text-good" : "text-primary"} unit="₹ return" height={96} data={pts.map((p) => ({ label: short(p.day), n: p.price }))} />
-      <p className="mt-1 text-[11px] text-muted-foreground">Lowest seen {inr(low)} · highest {inr(high)} · over {pts.length} days we checked. Fares change often, so treat this as a guide.</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">Lowest seen {inr(low)} · highest {inr(high)} · over {pts.length} days we checked.{alertAt ? ` Your alert is at ${inr(alertAt)}${low <= alertAt ? ", and the fare has been under it" : ", and the fare has not reached it yet"}.` : ""} Fares change often, so treat this as a guide.</p>
     </div>
   );
 }

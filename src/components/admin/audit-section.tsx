@@ -3,6 +3,7 @@
 import { ChevronDown, Eye, Pencil, ScrollText, Search, Settings, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Dropdown } from "@/components/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog, EmptyState, Segmented } from "./ui";
@@ -289,10 +290,7 @@ function TeamFeed() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a person…" aria-label="Search team changes" className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm outline-none focus:border-primary" />
         </label>
         {actors.length > 1 && (
-          <select value={by} onChange={(e) => setBy(e.target.value)} aria-label="Changed by" className="h-10 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-primary">
-            <option value="">Anyone made the change</option>
-            {actors.map((a) => <option key={a} value={a}>{label(a)}</option>)}
-          </select>
+          <div className="w-56"><Dropdown label="Changed by" value={by || "any"} onChange={(v) => setBy(v === "any" ? "" : v)} triggerClassName="h-10 rounded-xl" options={[{ v: "any", label: "Anyone made the change" }, ...actors.map((x) => ({ v: x, label: label(x) }))]} /></div>
         )}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by change">

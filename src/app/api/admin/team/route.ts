@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
-import { mailAccessRemoved, mailAdminAdded, mailAdminGranted, mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
+import { mailAccessRemoved, mailAdminAdded, mailAdminRemoved, mailAdminGranted, mailEditorApproved, mailEditorDeclined } from "@/lib/staff-mail";
 import { DbNotConfigured, getDb } from "@/db";
 import { authUsers, staff, staffRequests } from "@/db/schema";
 import { adminId, forgetEditors, ownerId } from "@/lib/admin";
@@ -21,7 +21,8 @@ export async function GET() {
     const db = await getDb();
     const rows = await db.select({ email: staff.email, role: staff.role, created: staff.created, addedBy: staff.addedBy, name: authUsers.name, image: authUsers.image }).from(staff).leftJoin(authUsers, eq(authUsers.email, staff.email)).orderBy(desc(staff.created));
     const requests = await db.select().from(staffRequests).orderBy(desc(staffRequests.created));
-    return ok({ editors: rows, requests: requests.map((r) => ({ email: r.email, name: r.name, note: r.note, created: r.created })) });
+    const viewerIsOwner = !!(await ownerId());
+    return ok({ viewerIsOwner, editors: rows, requests: requests.map((r) => ({ email: r.email, name: r.name, note: r.note, created: r.created })) });
   } catch (e) { return failDb(e); }
 }
 
@@ -40,14 +41,14 @@ export async function POST(req: Request) {
   if (role.data === "admin" && !(await ownerId())) return fail(403, "Only an owner can make admins");
   try {
     const db = await getDb();
+    const by = await actorEmail(); // read once; the audit lines are written after the answer is sent
     if (role.data === "admin") {
       const [was] = await db.select({ role: staff.role }).from(staff).where(eq(staff.email, e.data)).limit(1);
       await db.insert(staff).values({ email: e.data, role: "admin", addedBy: me, created: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: staff.email, set: { role: "admin" } });
       if (was?.role !== "admin") {
-        const by = await actorEmail();
         after(() => mailAdminGranted(e.data));
         after(() => mailAdminAdded(e.data, by)); // the owners hear about every new admin
-        await audit(by, "Admin added", e.data);
+        after(() => audit(by, "Admin added", e.data));
       }
       forgetEditors();
       return ok({ added: e.data, role: "admin" });
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
     const [req] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name }); // approving a request
     if (added.length) {
       after(() => mailEditorApproved(e.data, req?.name, !!req)); // tell them, whether they asked or an admin added them
-      await audit(await actorEmail(), "Editor added", e.data);
+      after(() => audit(by, "Editor added", e.data));
     }
     forgetEditors();
     return ok({ added: e.data });
@@ -75,7 +76,7 @@ export async function DELETE(req: Request) {
     const db = await getDb();
     if (decline) { // ?request=... declines someone's request
       const [gone] = await db.delete(staffRequests).where(eq(staffRequests.email, e.data)).returning({ name: staffRequests.name });
-      if (gone) { after(() => mailEditorDeclined(e.data, gone.name)); await audit(await actorEmail(), "Editor request declined", e.data); }
+      if (gone) { const by = await actorEmail(); after(() => mailEditorDeclined(e.data, gone.name)); after(() => audit(by, "Editor request declined", e.data)); }
       return ok({ declined: e.data });
     }
     if (isAdminEmail(e.data)) return fail(400, "Owners are set on the server and can't be removed here");
@@ -84,7 +85,9 @@ export async function DELETE(req: Request) {
     const [removed] = await db.delete(staff).where(eq(staff.email, e.data)).returning({ e: staff.email });
     if (removed) {
       after(() => mailAccessRemoved(e.data, cur?.role === "admin" ? "admin" : "editor"));
-      await audit(await actorEmail(), cur?.role === "admin" ? "Admin removed" : "Editor removed", e.data);
+      const by = await actorEmail();
+      if (cur?.role === "admin") after(() => mailAdminRemoved(e.data, by)); // the owners hear about it too
+      after(() => audit(by, cur?.role === "admin" ? "Admin removed" : "Editor removed", e.data));
     }
     forgetEditors();
     return ok({ removed: e.data });

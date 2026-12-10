@@ -1,4 +1,4 @@
-import { eq, isNotNull, inArray, lt } from "drizzle-orm";
+import { eq, isNotNull, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { authUsers, pushLog, pushSubs } from "@/db/schema";
 import { roleOfEmail } from "./staff-roles";
@@ -91,7 +91,32 @@ export async function adminDevices() {
   return rows.filter((_, i) => admin[i]);
 }
 
-export type Audience = "all" | "users" | "admins" | "me" | "user";
+/** Groups of signed-in people, worked out from what they have done in the app. */
+export const SEGMENTS = ["alerts", "trips", "nosave", "new"] as const;
+export type Segment = (typeof SEGMENTS)[number];
+export const SEGMENT_LABEL: Record<Segment, string> = { alerts: "people with a fare alert", trips: "people with a saved trip", nosave: "people with no saved trip", new: "people who joined this week" };
+const HAS_TRIP = sql`select user_id from user_data where jsonb_array_length(saved) > 0`;
+const segmentWhere = (s: Segment): SQL => {
+  if (s === "alerts") return sql`${pushSubs.userId} in (select user_id from reminders where kind = 'fare')`;
+  if (s === "trips") return sql`${pushSubs.userId} in (${HAS_TRIP})`;
+  if (s === "nosave") return sql`${pushSubs.userId} is not null and ${pushSubs.userId} not in (${HAS_TRIP})`;
+  return sql`${pushSubs.userId} in (select id from "user" where "createdAt" >= now() - interval '7 days')`;
+};
+/** How many devices are in each group, for the admin page. */
+export async function segmentCounts(): Promise<Record<Segment, number>> {
+  const db = await getDb();
+  // one query for all four counts instead of four round trips
+  const [r] = await db.select({
+    alerts: sql<number>`(count(*) filter (where ${segmentWhere("alerts")}))::int`,
+    trips: sql<number>`(count(*) filter (where ${segmentWhere("trips")}))::int`,
+    nosave: sql<number>`(count(*) filter (where ${segmentWhere("nosave")}))::int`,
+    new: sql<number>`(count(*) filter (where ${segmentWhere("new")}))::int`,
+  }).from(pushSubs);
+  return { alerts: r?.alerts ?? 0, trips: r?.trips ?? 0, nosave: r?.nosave ?? 0, new: r?.new ?? 0 };
+}
+
+export type Audience = "all" | "users" | "admins" | "me" | "user" | Segment;
+export const isSegment = (a: unknown): a is Segment => (SEGMENTS as readonly unknown[]).includes(a);
 
 /** The devices for one audience of a hand-sent notification. */
 export async function devicesFor(audience: Audience, me: string, userId?: string): Promise<PushSub[]> {
@@ -99,6 +124,7 @@ export async function devicesFor(audience: Audience, me: string, userId?: string
   if (audience === "user") return userId ? db.select(cols).from(pushSubs).where(eq(pushSubs.userId, userId)) : [];
   if (audience === "admins") return adminDevices();
   if (audience === "me") return db.select(cols).from(pushSubs).where(eq(pushSubs.userId, me));
+  if (isSegment(audience)) return db.select(cols).from(pushSubs).where(segmentWhere(audience)).limit(5000);
   if (audience === "users") return db.select(cols).from(pushSubs).where(isNotNull(pushSubs.userId)).limit(5000);
   return db.select(cols).from(pushSubs).limit(5000);
 }

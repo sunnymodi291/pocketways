@@ -95,6 +95,24 @@ export async function mailAdminAdded(who: string, by: string) {
   } catch (e) { console.error("admin added email", e); }
 }
 
+/** Tells the owners that an admin lost access, and by whom. Never throws. */
+export async function mailAdminRemoved(who: string, by: string) {
+  try {
+    const to = adminEmailList().filter((e) => e !== who.toLowerCase());
+    if (!to.length) return;
+    const m = layout({
+      preheader: `${who} is no longer an admin.`,
+      eyebrow: "Admin removed",
+      heading: "An admin was removed",
+      intro: [`${by} removed ${who} as an admin. They can no longer use the admin tools.`, "If this was not expected, check the audit log."],
+      blocks: [{ type: "summary", rows: [["Removed", who], ["Removed by", by]] }],
+      cta: { label: "See team changes", href: `${SITE}/admin/audit-log` },
+      footer: FOOTER,
+    });
+    await Promise.all(to.map((t) => sendEmail({ to: t, subject: `${who} was removed as an admin on Pocketways`, ...m }, "adminAlerts").catch(() => false)));
+  } catch (e) { console.error("admin removed email", e); }
+}
+
 /** Tells someone their admin or editor access was removed. Never throws. */
 export async function mailAccessRemoved(to: string, role: "admin" | "editor", name?: string) {
   try {

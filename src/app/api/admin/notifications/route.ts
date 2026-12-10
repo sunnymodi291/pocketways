@@ -7,7 +7,7 @@ import { adminId } from "@/lib/admin";
 import { actorEmail, audit } from "@/lib/audit";
 import { describeAgent, guessFromService, serviceOf } from "@/lib/device";
 import { fail, handle, ok, readJson } from "@/lib/http";
-import { devicesFor, pushLogged, type Audience } from "@/lib/push-server";
+import { devicesFor, isSegment, pushLogged, SEGMENT_LABEL, segmentCounts, type Audience } from "@/lib/push-server";
 import { cancelScheduled, MAX_AHEAD, MAX_PENDING, MIN_AHEAD, runScheduled } from "@/lib/push-schedule";
 import { allow } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
@@ -69,17 +69,19 @@ export async function GET(req: Request) {
     }
 
     // the page itself: only counts, so it opens fast however many devices there are
-    const [[c], perPerson, [w], s] = await Promise.all([
+    const [[c], perPerson, [w], s, segments] = await Promise.all([
       db.select({ total: sql<number>`count(*)::int`, signed: sql<number>`count(${pushSubs.userId})::int`, people: sql<number>`count(distinct ${pushSubs.userId})::int` }).from(pushSubs),
       db.select({ email: authUsers.email, n: sql<number>`count(*)::int` }).from(pushSubs).innerJoin(authUsers, eq(authUsers.id, pushSubs.userId)).groupBy(authUsers.email).limit(2000),
       db.select({ runs: sql<number>`count(*)::int`, sent: sql<number>`coalesce(sum(${pushLog.sent}), 0)::int`, total: sql<number>`coalesce(sum(${pushLog.total}), 0)::int` }).from(pushLog).where(gte(pushLog.at, now - 7 * 86400)),
       getSettings(),
+      segmentCounts().catch(() => null), // a failure here only hides the group buttons
     ]);
     const isAdm = await Promise.all(perPerson.map(async (r) => (await roleOfEmail(r.email)) === "admin"));
     return ok({
       configured: pushConfigured(),
       devices: { total: c.total, signedIn: c.signed, anonymous: c.total - c.signed, people: c.people, admins: perPerson.filter((_, i) => isAdm[i]).reduce((t, r) => t + r.n, 0) },
       week: w,
+      segments,
       settings: Object.fromEntries(Object.entries(s).filter(([k]) => k.startsWith("push."))),
     });
   } catch (e) { return handle(e); }
@@ -99,7 +101,7 @@ export async function POST(req: Request) {
     if (!title || title.length > 60) return fail(400, "the title is needed, up to 60 characters");
     if (!body || body.length > 160) return fail(400, "the message is needed, up to 160 characters");
     if (!/^\/[^\s/\\]?[^\s\\]*$/.test(url) || url.length > 200) return fail(400, "the link must be a page on this site, like /guides");
-    if (!["all", "users", "admins", "me", "user"].includes(audience)) return fail(400, "pick who gets it");
+    if (!["all", "users", "admins", "me", "user"].includes(audience) && !isSegment(audience)) return fail(400, "pick who gets it");
     if (!(await getSettings())["push.all"]) return fail(409, "notifications are switched off. Turn on \"Send notifications\" first");
 
     let who = "";
@@ -115,7 +117,7 @@ export async function POST(req: Request) {
     if (!(await allow(solo ? "push-test-admin" : "push-broadcast", me, solo ? 30 : 5, solo ? 3600 : 86400))) {
       return fail(429, solo ? "too many sends to single people, try again later" : "you reached today's limit for sending to groups");
     }
-    const label = { all: "everyone", users: "signed-in people", admins: "admins", me: "just me", user: "" }[audience];
+    const label = isSegment(audience) ? SEGMENT_LABEL[audience] : { all: "everyone", users: "signed-in people", admins: "admins", me: "just me", user: "" }[audience];
     // written now, sent later: stored, and the daily job, an outside timer or an admin opening the page sends it once it is due
     if (b.at !== undefined && b.at !== null) {
       const at = Number(b.at), now = Math.floor(Date.now() / 1000);

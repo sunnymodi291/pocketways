@@ -7,6 +7,7 @@ import { runFareTips } from "@/lib/fare-tip-job";
 import { runReminders } from "@/lib/reminder-job";
 import { sendDuePollResults } from "@/lib/poll-mail";
 import { remindAdmins } from "@/lib/staff-mail";
+import { isMondayIST, runAdminSummary, runWeeklyDigest } from "@/lib/weekly-jobs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,8 +23,12 @@ export async function GET(req: Request) {
     const adminReminders = await remindAdmins().catch((e) => (console.error("admin reminder failed", e), 0)); // a failure here must not hide the traveller reminders
     const pollEmails = await sendDuePollResults().catch((e) => (console.error("poll results failed", e), 0)); // polls that ended by their deadline
     const tips = await runFareTips().catch((e) => (console.error("fare tips failed", e), null)); // must not hide the reminders
+    // Mondays only (India time): each is safe to run twice, and a failure must not hide the reminders
+    const weekly = isMondayIST()
+      ? { digest: await runWeeklyDigest().catch((e) => (console.error("weekly digest failed", e), 0)), summary: await runAdminSummary().catch((e) => (console.error("admin summary failed", e), 0)) }
+      : null;
     await watchJourneys(); // never throws: a drop in booking clicks or a repeated-click problem is emailed to the admins
-    return ok({ ...result, adminReminders, pollEmails, tips });
+    return ok({ ...result, adminReminders, pollEmails, tips, weekly });
   } catch (e) {
     console.error("reminder job failed", e);
     await logError("cron", e, "/api/cron/reminders");
