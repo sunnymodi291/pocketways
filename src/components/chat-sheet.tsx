@@ -252,5 +252,7 @@ function Launcher() {
 /** The trip assistant as a whole: the floating button and the chat window. Mounted once for the whole app. */
 export function ChatWidget() {
   useEffect(() => restoreChat(), []);
-  return <><Launcher /><ChatSheet /><ChatSync /></>;
+  // The admin area is for running the site, not planning trips, so the assistant's button and window are not shown there.
+  const admin = (usePathname() ?? "").startsWith("/admin");
+  return <>{!admin && <><Launcher /><ChatSheet /></>}<ChatSync /></>;
 }

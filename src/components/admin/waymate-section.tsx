@@ -299,12 +299,12 @@ export function WaymateSection() {
             <h3 className="text-sm font-semibold">Call log</h3>
             <span className="text-xs text-muted-foreground">Click a call for its full details. Counts only: what people ask and what Waymate answers is not saved.{d.capped ? " Showing the newest 1,000 calls." : ""}</span>
           </div>
-          <Segmented label="Which calls" value={status} onChange={setStatus} options={[{ value: "all", label: "All" }, { value: "ai", label: "AI calls" }, { value: "instant", label: "Instant" }, { value: "failed", label: "Failed" }]} />
+          <div className="w-full sm:w-auto"><Segmented fill label="Which calls" value={status} onChange={setStatus} options={[{ value: "all", label: "All" }, { value: "ai", label: "AI calls" }, { value: "instant", label: "Instant" }, { value: "failed", label: "Failed" }]} /></div>
         </div>
         {shownRows.length ? (
           <div className={cn("transition-opacity", busy && "opacity-60")}>
             <p className="mx-4 mb-3 rounded-lg bg-surface-2/50 px-3 py-2 text-xs text-muted-foreground"><b className="text-foreground">Tokens</b> are the small pieces of text Groq counts and limits (about 4 letters each). <b className="text-foreground">Sent</b> is everything given to the AI: the question, the chat so far and the facts about places. <b className="text-foreground">Written</b> is the answer it wrote back. <b className="text-foreground">Total</b> is the two added up, and it is what uses your allowance. A dash means no AI was used, so it cost nothing.</p>
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="text-[11px] tracking-wide text-muted-foreground uppercase">
                   <tr><th className="w-8 py-2 pl-4" /><th className="px-2 py-2 font-semibold">When</th><th className="px-2 py-2 font-semibold">From</th><th className="px-2 py-2 font-semibold">Model</th><th className="px-2 py-2 text-right font-semibold" title="Tokens sent to the AI: the question, the chat so far, and the facts about places"><span className="block">Sent</span><span className="block text-[10px] font-normal tracking-normal normal-case">tokens in</span></th><th className="px-2 py-2 text-right font-semibold" title="Tokens the AI wrote back as its answer"><span className="block">Written</span><span className="block text-[10px] font-normal tracking-normal normal-case">tokens out</span></th><th className="px-2 py-2 text-right font-semibold" title="Sent plus written. This is what counts against Groq's limit"><span className="block">Total</span><span className="block text-[10px] font-normal tracking-normal normal-case">tokens used</span></th><th className="px-2 py-2 text-right font-semibold" title="How long the AI took to answer"><span className="block">Time</span><span className="block text-[10px] font-normal tracking-normal normal-case">to answer</span></th><th className="px-4 py-2 font-semibold">Result</th></tr>
@@ -329,6 +329,35 @@ export function WaymateSection() {
                 </tbody>
               </table>
             </div>
+            <ul className="divide-y divide-line border-t border-line md:hidden">
+              {pageRows.map((r) => {
+                const isOpen = open === r.id;
+                const instant = r.model === "none";
+                return (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen} className={cn("flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors active:bg-surface-2/50", isOpen && "bg-surface-2/30")}>
+                      <ChevronRight className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90 text-foreground")} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-medium">{SOURCE[r.source] ?? r.source}{r.note && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{r.note}</span>}</span>
+                          {r.ok ? <Badge tone={instant ? "muted" : "good"}>{instant ? "Instant" : r.tried > 1 ? `OK · ${r.tried} models` : "OK"}</Badge> : <Badge tone="bad">Failed</Badge>}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{when(r.at)}{!instant && `  · ${(r.ms / 1000).toFixed(1)}s`}</span>
+                        {instant ? <span className="mt-1 block text-xs text-muted-foreground">No AI used, no tokens</span> : (
+                          <span className="mt-1.5 flex flex-wrap items-baseline gap-x-3 text-xs text-muted-foreground tabular-nums">
+                            <span><b className="text-sm text-foreground">{num(r.prompt + r.completion)}</b> tokens</span>
+                            <span>{num(r.prompt)} sent</span>
+                            <span>{num(r.completion)} written</span>
+                          </span>
+                        )}
+                        {!instant && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.model}</span>}
+                      </span>
+                    </button>
+                    {isOpen && <div className="bg-surface-2/20 pt-1 pb-3"><Detail r={r} /></div>}
+                  </li>
+                );
+              })}
+            </ul>
             <Pagination page={page} size={sz} total={shownRows.length} onPage={setPage} onSize={(n) => setSize(String(n) as "25" | "50" | "100")} sizes={[25, 50, 100]} />
           </div>
         ) : (
