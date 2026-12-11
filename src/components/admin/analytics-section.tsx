@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownRight, ArrowUpRight, Bookmark, Check, Download, ExternalLink, Mail, Minus, MousePointerClick, Sparkles, UserPlus, Users, Wallet } from "lucide-react";
+import { warm } from "./prefetch";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarList, ColumnChart, TrendChart } from "@/components/charts";
@@ -161,6 +162,9 @@ export function AnalyticsSection() {
     fetch(`/api/admin/analytics?days=${period}`).then(async (r) => { if (r.ok) return r.json(); setErr(((await r.json().catch(() => ({}))).error as string) ?? ""); return false; }).then((j) => { if (j) seen.set(period, j); if (live) setD(j); }).catch(() => live && setD(false)).finally(() => live && setBusy(false));
     return () => { live = false; };
   }, [period]);
+
+  // the other periods load quietly in the background, so switching to them is instant
+  useEffect(() => (d ? warm((["7", "30", "90"] as Period[]).filter((p) => p !== period).map((p) => ({ key: p, url: `/api/admin/analytics?days=${p}` })), seen as Map<string, unknown>) : undefined), [d, period]);
 
   const head = (
     <div className="flex flex-wrap items-center justify-between gap-3">

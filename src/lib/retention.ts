@@ -19,6 +19,8 @@ export type Retention = {
   week1: number | null;
   devices: number;
   weekly: { start: string; active: number; fresh: number; returning: number }[];
+  /** how many different days each device visited on: just one, two, or three and more */
+  visitDays: { one: number; two: number; many: number };
   /** do people who do more on their first visit come back more? */
   byFirstVisit: { engaged: { size: number; week1: number | null }; light: { size: number; week1: number | null } };
 };
@@ -36,6 +38,11 @@ export function retention(rows: Row[], now: number, maxWeeks = 12): Retention {
     if (!f || r.at < f.at) firstVid.set(r.pid, { vid: r.vid, at: r.at });
     if (r.k === "c") clicks.set(`${r.pid}:${r.vid}`, (clicks.get(`${r.pid}:${r.vid}`) ?? 0) + 1);
   }
+
+  const days = new Map<string, Set<number>>();
+  for (const r of rows) (days.get(r.pid) ?? days.set(r.pid, new Set()).get(r.pid)!).add(Math.floor((r.at + IST) / DAY));
+  const visitDays = { one: 0, two: 0, many: 0 };
+  for (const set of days.values()) { if (set.size >= 3) visitDays.many++; else if (set.size === 2) visitDays.two++; else visitDays.one++; }
 
   const byCohort = new Map<number, string[]>();
   for (const [pid, at] of first) { const w = weekOf(at); (byCohort.get(w) ?? byCohort.set(w, []).get(w)!).push(pid); }
@@ -72,5 +79,5 @@ export function retention(rows: Row[], now: number, maxWeeks = 12): Retention {
   }
   const rate = (g: { size: number; back: number }) => ({ size: g.size, week1: g.size ? (g.back / g.size) * 100 : null });
 
-  return { cohorts, week1, devices: first.size, weekly, byFirstVisit: { engaged: rate(split.engaged), light: rate(split.light) } };
+  return { cohorts, week1, devices: first.size, weekly, visitDays, byFirstVisit: { engaged: rate(split.engaged), light: rate(split.light) } };
 }

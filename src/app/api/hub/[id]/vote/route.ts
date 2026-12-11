@@ -7,9 +7,10 @@ export const dynamic = "force-dynamic";
 /** A friend's vote: no account needed, only the random id their browser keeps. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!(await allow("hubvote", clientIp(req), 90))) return fail(429, TOO_MANY);
-    const { id } = await params;
-    return ok(await voteHub(id, await readJson(req)));
+    // the rate check runs alongside reading the trip, and must pass before anything is written
+    const gate = allow("hubvote", clientIp(req), 90);
+    const [{ id }, body] = await Promise.all([params, readJson(req)]);
+    try { return ok(await voteHub(id, body, gate)); } catch (e) { if (!(await gate.catch(() => true))) return fail(429, TOO_MANY); throw e; }
   } catch (e) {
     return handle(e);
   }

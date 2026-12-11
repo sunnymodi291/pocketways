@@ -2,7 +2,7 @@
 
 import { Activity, AlertTriangle, Bot, ChevronRight, Gauge, Hourglass, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DonutChart, TrendChart } from "@/components/charts";
+import { DonutChart, NoData, TrendChart } from "@/components/charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Badge, EmptyArt, EmptyState, Pagination, Segmented, StatCard } from "./ui";
@@ -18,6 +18,7 @@ interface Row {
 type Status = "all" | "ai" | "instant" | "failed";
 /** Totals for one day, one feature and one model: the building block every number on the page is added up from. */
 interface Cell { day: string; source: string; model: string; calls: number; failed: number; tokens: number; prompt: number; completion: number; okCalls: number; okMs: number; retried: number; last: number }
+const NONE = { calls: 0, tokens: 0, failed: 0 }; // a reply from before these totals existed has none
 interface Data {
   cells: Cell[];
   allowance: Allow | null;
@@ -27,7 +28,7 @@ interface Data {
   capped: boolean;
 }
 
-const SOURCE: Record<string, string> = { chat: "Waymate chat", assist: "Ask bar", draft: "Admin drafts", other: "Other" };
+const SOURCE: Record<string, string> = { chat: "Waymate chat", assist: "Ask bar", draft: "Admin AI tools", other: "Other" };
 const num = (n: number) => n.toLocaleString("en-IN");
 const compact = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 const when = (s: number) => new Date(s * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", second: "2-digit" });
@@ -58,7 +59,7 @@ function Gauge2({ label, left, limit, note, used }: { label: string; left: numbe
 
 /** Each model has its own allowance on Groq, so a model that is nearly out stands out here. */
 function ModelAllowance({ rows }: { rows: Allow[] }) {
-  const shown = rows.filter((r) => r.model && r.model !== "none" && r.tokLimit);
+  const shown = (rows ?? []).filter((r) => r.model && r.model !== "none" && r.tokLimit);
   if (!shown.length) return null;
   return (
     <div>
@@ -113,7 +114,7 @@ function Table({ title, rows }: { title: string; rows: { name: string; g: Group 
             <p className="mt-0.5 pl-[18px] text-xs text-muted-foreground">{compact(r.g.tokens)} tokens · {num(r.g.calls)} {r.g.calls === 1 ? "call" : "calls"}{r.g.failed ? ` · ${r.g.failed} failed` : ""}</p>
           </li>
         ))} />
-      ) : <p className="text-sm text-muted-foreground">Nothing yet.</p>}
+      ) : <NoData />}
     </section>
   );
 }
@@ -147,13 +148,16 @@ function ModelTable({ rows, total }: { rows: (ModelGroup & { model: string })[];
             </li>
           );
         })} />
-      ) : <p className="text-sm text-muted-foreground">No AI calls yet.</p>}
+      ) : <NoData />}
       {instant && <p className="mt-4 border-t border-line pt-3 text-xs text-muted-foreground">{num(instant.calls)} more answered without the AI (greetings and repeat questions), last {ago(instant.last)}. They cost no tokens.</p>}
     </section>
   );
 }
 
-const NOTE: Record<string, string> = { local: "Instant reply, no AI", cached: "Repeat answer, no AI", weather: "Weather question", fare: "Flight fare question", booking: "Booking question", place: "Question about a place", general: "General question", text: "Text draft" };
+const NOTE: Record<string, string> = { local: "Instant reply, no AI", cached: "Repeat answer, no AI", weather: "Weather question", fare: "Flight fare question", booking: "Booking question", place: "Question about a place", general: "General question", text: "Destination details" };
+/** What a call was for, in plain words. The same note can mean different things for different features. */
+const WHAT: Record<string, Record<string, string>> = { draft: { place: "Find trending places to add", text: "Fill in a destination's details" } };
+const what = (source: string, note: string) => WHAT[source]?.[note] ?? NOTE[note] ?? (note || "AI call");
 const fullTime = (s: number) => new Date(s * 1000).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
 
 /** What happened in one call, grouped so it reads top to bottom: what it was, what it cost, and what Groq has left. */
@@ -172,7 +176,7 @@ function Detail({ r }: { r: Row }) {
 
   return (
     <div className="mx-4 mb-3 rounded-xl border border-line border-l-4 border-l-primary bg-surface p-4">
-      <p className="text-sm"><b>{NOTE[r.note] ?? (r.note || "AI call")}</b>{" "}<span className="text-muted-foreground">· {SOURCE[r.source] ?? r.source} · {fullTime(r.at)}</span></p>
+      <p className="text-sm"><b>{what(r.source, r.note)}</b>{" "}<span className="text-muted-foreground">· {SOURCE[r.source] ?? r.source} · {fullTime(r.at)}</span></p>
 
       {instant ? (
         <p className="mt-3 rounded-lg bg-surface-2/60 p-3 text-sm text-muted-foreground">{r.note === "cached" ? "This question was asked before, so the saved answer was sent back." : "This was answered on the spot, without calling the AI."} No tokens were used and the Groq allowance was not touched.</p>
@@ -219,7 +223,7 @@ export function WaymateSection() {
   // One request for everything. The range, the feature and the log's filter are all applied here, so clicking them is instant.
   useEffect(() => {
     let off = false;
-    fetch("/api/admin/ai").then((r) => (r.ok ? r.json() : Promise.reject())).then((j: Data) => { if (!off) setD(j); }).catch(() => { if (!off) setErr(true); });
+    fetch("/api/admin/ai", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((j: Data) => { if (!off) setD(j); }).catch(() => { if (!off) setErr(true); });
     return () => { off = true; };
   }, []);
   useEffect(() => { setPage(1); setOpen(null); }, [days, source, status, size]);
@@ -257,7 +261,7 @@ export function WaymateSection() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <Segmented label="Time range" value={days} onChange={setDays} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} />
-        <Segmented label="Where from" value={source} onChange={setSource} options={[{ value: "all", label: "All" }, { value: "chat", label: "Waymate" }, { value: "assist", label: "Ask bar" }, { value: "draft", label: "Drafts" }]} />
+        <Segmented label="Where from" value={source} onChange={setSource} options={[{ value: "all", label: "All" }, { value: "chat", label: "Waymate" }, { value: "assist", label: "Ask bar" }, { value: "draft", label: "Admin tools" }]} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -270,7 +274,7 @@ export function WaymateSection() {
       <section className="rounded-xl border border-line bg-surface p-4">
         <h3 className="mb-1 text-sm font-semibold">Tokens per day</h3>
         <p className="mb-3 text-xs text-muted-foreground">Tokens are what Groq counts and limits: the question and facts sent, plus the answer written. Days are in India time.</p>
-        <TrendChart data={series} unit="tokens" height={170} />
+        {series.some((x) => x.n > 0) ? <TrendChart data={series} unit="tokens" height={170} /> : <NoData />}
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-4">
@@ -279,9 +283,9 @@ export function WaymateSection() {
             <div className="space-y-4">
               <p className={cn("rounded-lg px-3 py-2 text-sm", health(d.allowance).cls)}>{health(d.allowance).text}</p>
               <div className="grid gap-6 lg:grid-cols-3 lg:divide-x lg:divide-line">
-                <Gauge2 label="Requests today" left={d.allowance.reqLeft} limit={d.allowance.reqLimit} note="Groq's free plan allows a fixed number of calls a day." used={`Used in the last 24 hours: ${num(d.lastDay.calls)} calls, ${compact(d.lastDay.tokens)} tokens`} />
-                <div className="lg:pl-6"><Gauge2 label="Tokens this minute" left={d.allowance.tokLeft} limit={d.allowance.tokLimit} note="Tokens left in the current minute. This refills quickly." used={`Used in the last minute: ${num(d.lastMin.calls)} calls, ${compact(d.lastMin.tokens)} tokens`} /></div>
-                <div className="lg:pl-6"><ModelAllowance rows={d.perModel} /></div>
+                <Gauge2 label="Requests today" left={d.allowance.reqLeft} limit={d.allowance.reqLimit} note="Groq's free plan allows a fixed number of calls a day." used={`Used in the last 24 hours: ${num((d.lastDay ?? NONE).calls)} calls, ${compact((d.lastDay ?? NONE).tokens)} tokens`} />
+                <div className="lg:pl-6"><Gauge2 label="Tokens this minute" left={d.allowance.tokLeft} limit={d.allowance.tokLimit} note="Tokens left in the current minute. This refills quickly." used={`Used in the last minute: ${num((d.lastMin ?? NONE).calls)} calls, ${compact((d.lastMin ?? NONE).tokens)} tokens`} /></div>
+                <div className="lg:pl-6"><ModelAllowance rows={d.perModel ?? []} /></div>
               </div>
               <p className="text-xs text-muted-foreground">As reported by Groq on the latest call, {ago(d.allowance.at)}{d.allowance.model && d.allowance.model !== "none" ? ` (${d.allowance.model})` : ""}. It only updates when a call is made, so an older number may be out of date.</p>
             </div>
@@ -290,7 +294,7 @@ export function WaymateSection() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ModelTable rows={view.byModel} total={t.tokens} />
-        {source === "all" ? <Table title="By feature" rows={view.bySource.map((x) => ({ name: SOURCE[x.source] ?? x.source, g: x }))} /> : null}
+        <Table title="By feature" rows={view.bySource.map((x) => ({ name: SOURCE[x.source] ?? x.source, g: x }))} />
       </div>
 
       <section className="rounded-xl border border-line bg-surface">
@@ -316,7 +320,7 @@ export function WaymateSection() {
                       <FragmentRow key={r.id} open={isOpen} onToggle={() => setOpen(isOpen ? null : r.id)} detail={<Detail r={r} />}>
                         <td className="py-2 pl-4"><ChevronRight className={cn("size-4 text-muted-foreground transition-transform", isOpen && "rotate-90 text-foreground")} /></td>
                         <td className="px-2 py-2 whitespace-nowrap text-muted-foreground">{when(r.at)}</td>
-                        <td className="px-2 py-2 whitespace-nowrap">{SOURCE[r.source] ?? r.source}{r.note && <span className="ml-1.5 text-xs text-muted-foreground">{r.note}</span>}</td>
+                        <td className="px-2 py-2 whitespace-nowrap">{SOURCE[r.source] ?? r.source}{r.note && <span className="ml-1.5 text-xs text-muted-foreground">{what(r.source, r.note)}</span>}</td>
                         <td className="max-w-[180px] truncate px-2 py-2 text-xs text-muted-foreground" title={r.model}>{r.model && r.model !== "none" ? r.model : "–"}</td>
                         <td className="px-2 py-2 text-right tabular-nums">{r.model === "none" ? <span className="text-muted-foreground">–</span> : num(r.prompt)}</td>
                         <td className="px-2 py-2 text-right tabular-nums">{r.model === "none" ? <span className="text-muted-foreground">–</span> : num(r.completion)}</td>
@@ -339,7 +343,7 @@ export function WaymateSection() {
                       <ChevronRight className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90 text-foreground")} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-medium">{SOURCE[r.source] ?? r.source}{r.note && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{r.note}</span>}</span>
+                          <span className="truncate text-sm font-medium">{SOURCE[r.source] ?? r.source}{r.note && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{what(r.source, r.note)}</span>}</span>
                           {r.ok ? <Badge tone={instant ? "muted" : "good"}>{instant ? "Instant" : r.tried > 1 ? `OK · ${r.tried} models` : "OK"}</Badge> : <Badge tone="bad">Failed</Badge>}
                         </span>
                         <span className="mt-0.5 block text-xs text-muted-foreground">{when(r.at)}{!instant && `  · ${(r.ms / 1000).toFixed(1)}s`}</span>

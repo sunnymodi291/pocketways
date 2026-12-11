@@ -1,7 +1,8 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { packLists, splitGroups, tripHubs } from "@/db/schema";
-import { applyLock, cleanTitle, cleanVote, HUB_ID, HubError, leader, MAX_VOTERS, parseNew, progress, tally, type DateOption, type HubData, type HubVote, type Tally } from "./hub";
+import { destOf } from "./engine";
+import { applyLock, cleanTitle, cleanVote, HUB_ID, HubError, leader, MAX_DEST, MAX_VOTERS, parseNew, progress, tally, type DateOption, type HubData, type HubVote, type Tally } from "./hub";
 import { createPack } from "./pack-server";
 import { ApiError } from "./poll";
 import { createGroup } from "./split-server";
@@ -22,9 +23,9 @@ export interface HubView {
   voters: number;
   mode: "single" | "multi";
   /** everyone who has voted, oldest first, so the group can see who picked what */
-  people: { name: string; dests: string[]; dates: string[]; me: boolean }[];
+  people: { name: string; dests: string[]; dates: string[]; me: boolean; from: string | null; budget: number | null }[];
   mine: boolean;
-  myVote: { name: string; dests: string[]; dates: string[] } | null;
+  myVote: { name: string; dests: string[]; dates: string[]; from: string | null; budget: number | null } | null;
   packId: string | null;
   splitId: string | null;
   progress: ReturnType<typeof progress>;
@@ -41,18 +42,18 @@ function view(r: Row, me: string | null, voter: string | null): HubView {
     id: r.id, title: r.title, from: d.from, dests, dates,
     suggest: { dest: d.locked.dest ? null : leader(dests), date: d.locked.date ? null : leader(dates) },
     locked: d.locked, voters: Object.keys(d.votes).length, mode: d.mode ?? "multi", mine,
-    people: Object.entries(d.votes).sort((a, b) => a[1].at - b[1].at).map(([k, x], i) => ({ name: x.name || `Friend ${i + 1}`, dests: x.dests, dates: x.dates, me: k === voter })),
-    myVote: v ? { name: v.name, dests: v.dests, dates: v.dates } : null,
+    people: Object.entries(d.votes).sort((a, b) => a[1].at - b[1].at).map(([k, x], i) => ({ name: x.name || `Friend ${i + 1}`, dests: x.dests, dates: x.dates, me: k === voter, from: x.from ?? null, budget: x.budget ?? null })),
+    myVote: v ? { name: v.name, dests: v.dests, dates: v.dates, from: v.from ?? null, budget: v.budget ?? null } : null,
     packId: d.packId ?? null, splitId: d.splitId ?? null, progress: progress(d), updated: r.updated,
   };
 }
 
-async function load(id: string): Promise<Row> {
+async function load(id: string, tidy = true): Promise<Row> {
   if (!HUB_ID.test(id)) throw new ApiError(404, "trip not found");
   const db = await getDb();
   const [r] = await db.select().from(tripHubs).where(eq(tripHubs.id, id)).limit(1);
   if (!r) throw new ApiError(404, "trip not found");
-  return dropDeleted(db, r);
+  return tidy ? dropDeleted(db, r) : r;
 }
 
 /** A packing list or cost sheet can be deleted on its own page. Forget the link then, so the hub offers to start a new one. */
@@ -95,16 +96,17 @@ export async function getHub(id: string, me: string | null, voter: string | null
 }
 
 /** One person's vote. Places and dates that are already locked keep their votes as they were. */
-export async function voteHub(id: string, body: unknown): Promise<HubView> {
+export async function voteHub(id: string, body: unknown, gate?: Promise<boolean>): Promise<HubView> {
   try {
-    const r = await load(id);
+    const r = await load(id, false); // a vote needs the votes only, not the pack and split checks
     const d = r.data;
-    const { voter, vote } = cleanVote(d, body);
-    const prev = d.votes[voter];
+    const prev = d.votes[(body as { voter?: string } | null)?.voter ?? ""];
+    const { voter, vote } = cleanVote(d, body, prev);
     if (!prev && Object.keys(d.votes).length >= MAX_VOTERS) throw new ApiError(429, "this trip already has the most people it can hold");
     let next: HubVote | null = vote;
     if (vote) next = { ...vote, dests: d.locked.dest ? (prev?.dests ?? []) : vote.dests, dates: d.locked.date ? (prev?.dates ?? []) : vote.dates };
-    if (next && !next.dests.length && !next.dates.length) next = null;
+    if (next && !next.dests.length && !next.dates.length && !next.from) next = null;
+    if (gate && !(await gate)) throw new ApiError(429, "too many requests, slow down");
     const db = await getDb();
     const path = sql`ARRAY['votes', ${voter}]::text[]`;
     const [row] = await db.update(tripHubs)
@@ -125,6 +127,13 @@ export async function patchHub(id: string, body: unknown, who: Who, ip: string):
     let data = r.data, title = r.title;
     if (b.lock) data = { ...data, locked: applyLock(data, b.lock).locked };
     if (typeof b.title === "string") { title = cleanTitle(b.title); if (!title) throw new HubError("give the trip a name"); }
+    if (typeof b.addDest === "string") {
+      if (!destOf(b.addDest)) throw new HubError("that place is not on the list");
+      if (data.dests.includes(b.addDest)) throw new HubError("that place is already an option");
+      if (data.dests.length >= MAX_DEST) throw new HubError(`a trip can have up to ${MAX_DEST} places to choose from`);
+      if (data.locked.dest) throw new HubError("the place is already locked in");
+      data = { ...data, dests: [...data.dests, b.addDest] };
+    }
     if (b.createPack) {
       if (data.packId) throw new ApiError(409, "there is already a packing list");
       const dest = data.locked.dest, date = data.dates.find((x) => x.id === data.locked.date);

@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff, Flame, MousePointerClick } from "lucide-react";
+import { warm } from "./prefetch";
 import { useEffect, useRef, useState } from "react";
 import { Dropdown } from "@/components/kit";
 import { ClearData } from "./clear-data";
@@ -41,6 +42,9 @@ export function HeatmapsSection() {
       .catch(() => live && setD(false));
     return () => { live = false; };
   }, [key, path, device, period, nonce]);
+
+  // the other screens and periods load quietly, so switching to them is instant
+  useEffect(() => (d ? warm((["desktop", "tablet", "mobile"] as const).flatMap((dev) => (["7", "30"] as const).map((p) => ({ key: `${p}:${dev}:${path}`, url: `/api/admin/heatmap?path=${encodeURIComponent(path)}&device=${dev}&days=${p}` }))), cache as Map<string, unknown>) : undefined), [d, path]);
 
   // keep the picked page in the list even when it has no clicks yet
   const seen = new Map((d ? d.pages : []).map((p) => [p.path, p.n]));

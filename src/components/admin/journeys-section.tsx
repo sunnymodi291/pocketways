@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowRight, ChevronDown, Eye, Lightbulb, MousePointerClick, ThumbsUp, Trash2, UserRound, X } from "lucide-react";
+import { warm } from "./prefetch";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Journey } from "@/lib/journey";
@@ -81,6 +82,9 @@ export function JourneysSection() {
       .catch(() => live && setD(false));
     return () => { live = false; };
   }, [key, period, device, user, nonce]);
+
+  // the other screens and periods load quietly, so switching to them is instant
+  useEffect(() => (d ? warm([...["", "mobile", "tablet", "desktop"].map((dev) => ({ dev, p: period as string })), ...(["7", "30"] as const).filter((p) => p !== period).map((p) => ({ dev: device as string, p: p as string }))].map(({ dev, p }) => ({ key: `${p}:${dev}:${user}`, url: `/api/admin/journeys?days=${p}&device=${dev}&user=${encodeURIComponent(user)}` })), cache as Map<string, unknown>) : undefined), [d, period, device, user]);
 
   const clear = async () => {
     setBusy(true);

@@ -72,6 +72,7 @@ const CONFIG: Record<DataSection, { empty: string; noun: string; cols: { h: stri
       { h: "Place", cell: (r) => (r.place ? dest(r.place) : `${r.options} to vote on`) },
       { h: "Dates", cell: (r) => (r.start ? `${day(Date.parse(String(r.start)) / 1000)} to ${day(Date.parse(String(r.end)) / 1000)}` : "Not locked") },
       { h: "Voters", cell: (r) => String(r.voters) },
+      { h: "Added city", cell: (r) => (Number(r.voters) ? `${r.withCity} of ${r.voters}` : "None") },
       { h: "Created", cell: (r) => day(Number(r.created)) },
     ],
     text: (r) => `${r.title} ${r.email}`, link: (r) => `/hub/${r.id}`,
@@ -235,7 +236,7 @@ interface HubInfo {
   locked: { dest?: string; date?: string }; packId: string | null; splitId: string | null;
   dests: { id: string; n: number; names: string[] }[];
   dates: { id: string; n: number; names: string[]; start: string; end: string }[];
-  people: { name: string; dests: string[]; dates: string[]; at: number }[];
+  people: { name: string; dests: string[]; dates: string[]; from: string | null; budget: number | null; at: number }[];
 }
 const span = (a: string, b: string) => { const f = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }); return a === b ? f(a) : `${f(a)} to ${f(b)} ${b.slice(0, 4)}`; };
 
@@ -256,7 +257,7 @@ function HubDetail({ id }: { id: string }) {
         <Stat label="Organiser" value={d.organiser} />
         <Stat label="Starting from" value={city(d.from)} />
         <Stat label="Voting" value={d.mode === "single" ? "One choice each" : "Pick several"} />
-        <Stat label="People voted" value={String(d.people.length)} />
+        <Stat label="People voted" value={`${d.people.length} (${d.people.filter((p) => p.from).length} added a city)`} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Place" value={d.locked.dest ? dest(d.locked.dest) : "Not locked"} tone={d.locked.dest ? "good" : undefined} />
@@ -285,6 +286,7 @@ function HubDetail({ id }: { id: string }) {
               <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{initials(p.name)}</span>
                 <b className="font-medium">{p.name}</b>
+                {p.from && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px]">{city(p.from)}{p.budget ? ` · ${fmt(p.budget)}` : ""}</span>}
                 <span className="min-w-0 flex-1 text-xs text-muted-foreground">{[...p.dests.map(dest), ...p.dates.map((id) => { const t = d.dates.find((x) => x.id === id); return t ? span(t.start, t.end) : id; })].join(", ") || "No picks"}</span>
                 <span className="text-xs text-muted-foreground">{day(p.at)}</span>
               </li>
@@ -507,6 +509,7 @@ function SplitDetail({ id }: { id: string }) {
 }
 
 /** A list of what people have created (users, polls, share links, reminders, split sheets), with search and delete. */
+const pages = new Map<string, { rows?: Row[]; total?: number }>(); // pages already fetched, by section, page, size and search
 export function DataSectionView({ section }: { section: DataSection }) {
   const cfg = CONFIG[section];
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -538,11 +541,18 @@ export function DataSectionView({ section }: { section: DataSection }) {
   const seq = useRef(0);
   useEffect(() => {
     const mine = ++seq.current;
-    setFetching(true);
-    fetch(`/api/admin/data?section=${section}&page=${page}&size=${size}&q=${encodeURIComponent(dq)}`)
+    const url = (p: number) => `/api/admin/data?section=${section}&page=${p}&size=${size}&q=${encodeURIComponent(dq)}`;
+    const at = (p: number) => `${nonce}|${url(p)}`;
+    const hit = pages.get(at(page));
+    if (hit) { setRows(hit.rows ?? []); setTotal(Number(hit.total ?? 0)); } // seen before: show it at once, then refresh below
+    setFetching(!hit);
+    fetch(url(page))
       .then((r) => (r.ok ? r.json() : { rows: [], total: 0 }))
       .then((d) => {
         if (mine !== seq.current) return; // an older answer arriving late
+        pages.set(at(page), d);
+        // the next page loads quietly, so paging forward is instant
+        if (page < Math.ceil(Number(d.total ?? 0) / size) && !pages.has(at(page + 1))) fetch(url(page + 1)).then((r) => (r.ok ? r.json() : null)).then((n) => { if (n) pages.set(at(page + 1), n); }).catch(() => {});
         const t = Number(d.total ?? 0);
         const last = Math.max(1, Math.ceil(t / size));
         if (page > last) return void setPage(last); // the page no longer exists (rows were deleted): go to the last one

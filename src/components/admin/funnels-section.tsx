@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Clock, Filter, MousePointerClick, Plus, Save, Trash2, X } from "lucide-react";
+import { warm } from "./prefetch";
 import { useEffect, useMemo, useState } from "react";
 import { ColumnChart, TrendChart } from "@/components/charts";
 import { Dropdown } from "@/components/kit";
@@ -74,6 +75,12 @@ export function FunnelsSection() {
     return () => { live = false; clearTimeout(t); };
   }, [key, period, steps, win, source, device, splitting]);
   useEffect(() => { if (d && !d.source && d.sources.length) setKnown(d.sources); }, [d]);
+  // the other screens and periods load quietly, so switching to them is instant
+  useEffect(() => {
+    if (!d) return;
+    const job = (p: string, dev: string) => ({ key: `${p}|${steps}|${win}|${source}|${dev}|${splitting}`, url: `/api/admin/funnel?days=${p}&steps=${steps.join(",")}&window=${win}&source=${encodeURIComponent(source)}&device=${dev}&by=${splitting}` });
+    return warm([...["", "mobile", "tablet", "desktop"].map((dev) => job(period, dev)), ...["7", "30", "90"].map((p) => job(p, device))], cache as Map<string, unknown>);
+  }, [d, period, steps, win, source, device, splitting]);
   useEffect(() => { setDropAt((i) => Math.min(Math.max(1, i), steps.length - 1)); }, [steps.length]);
 
   const free = useMemo(() => EVENTS.filter((e) => !steps.includes(e)), [steps]);

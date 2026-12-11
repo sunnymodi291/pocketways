@@ -190,7 +190,7 @@ export async function GET(req: Request) {
           locked: d.locked, packId: d.packId ?? null, splitId: d.splitId ?? null,
           dests: tally(d, "dests"),
           dates: tally(d, "dates").map((t) => ({ ...t, ...d.dates.find((x) => x.id === t.id)! })),
-          people: Object.values(d.votes).sort((a, b) => a.at - b.at).map((v) => ({ name: v.name || "No name", dests: v.dests, dates: v.dates, at: v.at })),
+          people: Object.values(d.votes).sort((a, b) => a.at - b.at).map((v) => ({ name: v.name || "No name", dests: v.dests, dates: v.dates, from: v.from ?? null, budget: v.budget ?? null, at: v.at })),
         });
       }
       const where = found(pg.like, tripHubs.title, tripHubs.id, authUsers.email, authUsers.name);
@@ -203,7 +203,7 @@ export async function GET(req: Request) {
         rows: rows.map((r) => {
           const d = r.data;
           const date = d.dates.find((x) => x.id === d.locked.date);
-          return { id: r.id, title: r.title, email: r.email ?? "Deleted user", from: d.from, mode: d.mode ?? "multi", options: d.dests.length, dateOptions: d.dates.length, place: d.locked.dest ?? null, start: date?.start ?? null, end: date?.end ?? null, voters: Object.keys(d.votes).length, pack: !!d.packId, split: !!d.splitId, created: r.created, updated: r.updated };
+          return { id: r.id, title: r.title, email: r.email ?? "Deleted user", from: d.from, mode: d.mode ?? "multi", options: d.dests.length, dateOptions: d.dates.length, place: d.locked.dest ?? null, start: date?.start ?? null, end: date?.end ?? null, voters: Object.keys(d.votes).length, withCity: Object.values(d.votes).filter((v) => v.from).length, pack: !!d.packId, split: !!d.splitId, created: r.created, updated: r.updated };
         }),
       });
     }

@@ -12,7 +12,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const SLUG = /^[a-z0-9-]{1,32}$/;
 
 export interface DateOption { id: string; start: string; end: string }
-export interface HubVote { name: string; dests: string[]; dates: string[]; at: number }
+export interface HubVote { name: string; dests: string[]; dates: string[]; at: number; /** where this person starts from, and what they can spend, so each place shows their own cost */ from?: string; budget?: number }
 export type VoteMode = "single" | "multi";
 export interface HubData {
   from: string;
@@ -65,15 +65,19 @@ export function parseNew(raw: unknown): { title: string; data: HubData } {
 export class HubError extends Error {}
 
 /** One person's vote, kept to the options that exist. An empty vote on both withdraws it. */
-export function cleanVote(hub: HubData, raw: unknown): { voter: string; vote: HubVote | null } {
+export function cleanVote(hub: HubData, raw: unknown, prev?: HubVote): { voter: string; vote: HubVote | null } {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const voter = typeof b.voter === "string" && HUB_VOTER.test(b.voter) ? b.voter : "";
   if (!voter) throw new HubError("bad voter");
   const pick = (v: unknown, valid: string[]) => [...new Set((Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string" && valid.includes(x)))];
   const one = hub.mode === "single";
   const dests = pick(b.dests, hub.dests).slice(0, one ? 1 : undefined), dates = pick(b.dates, hub.dates.map((d) => d.id)).slice(0, one ? 1 : undefined);
-  if (!dests.length && !dates.length) return { voter, vote: null };
-  return { voter, vote: { name: cleanName(b.name), dests, dates, at: Math.floor(Date.now() / 1000) } };
+  // a city and budget the request leaves out stay as they were; sending an empty city or 0 clears them
+  const from = "from" in b ? (typeof b.from === "string" && SLUG.test(b.from) ? b.from : undefined) : prev?.from;
+  const n = Math.round(Number(b.budget));
+  const budget = "budget" in b ? (n >= 1000 && n <= 1_000_000 ? n : undefined) : prev?.budget;
+  if (!dests.length && !dates.length && !from) return { voter, vote: null };
+  return { voter, vote: { name: cleanName(b.name), dests, dates, at: Math.floor(Date.now() / 1000), ...(from ? { from } : {}), ...(from && budget ? { budget } : {}) } };
 }
 
 export interface Tally { id: string; n: number; names: string[] }

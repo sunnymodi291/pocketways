@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartNoAxesColumn } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,20 @@ import { cn } from "@/lib/utils";
  */
 
 export interface Point { label: string; n: number }
+
+/** Charts glide to new numbers when a filter changes, unless the device asks for less motion. */
+export const anim = () => ({ isAnimationActive: typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 450, animationEasing: "ease-out" as const });
+
+/** What every chart shows when there is nothing to draw for the chosen range or filter. */
+export function NoData({ text = "Try a longer time range or another filter.", height, className }: { text?: string; height?: number; className?: string }) {
+  return (
+    <div className={cn("grid w-full place-items-center content-center gap-1 text-center", className)} style={height ? { minHeight: height } : undefined} role="img" aria-label="No data found">
+      <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-muted-foreground"><ChartNoAxesColumn className="size-5" /></span>
+      <b className="text-sm font-semibold text-foreground">No data found</b>
+      <p className="max-w-xs text-xs text-muted-foreground">{text}</p>
+    </div>
+  );
+}
 
 const TICK = { fontSize: 10, fill: "var(--muted-foreground)" };
 
@@ -35,13 +50,14 @@ const describe = (data: Point[], unit?: string) => {
 export function ColumnChart({ data, tone = "text-primary", unit, height = 128, fills, mark, outline, bare, className }: { /** no day labels under the columns, for a small chart inside a card */ bare?: boolean; data: Point[]; tone?: string; unit?: string; height?: number; /** columns that stand out at full strength; the rest are softened */ mark?: number[]; /** one column to ring */ outline?: number; /** a fill class per column (like "fill-good"), to colour some columns differently */ fills?: string[]; className?: string }) {
   const max = Math.max(0, ...data.map((d) => d.n));
   const [hot, setHot] = useState<number | null>(null); // the column under the pointer
+  if (!bare && max <= 0) return <NoData height={height} className={className} />;
   return (
     <div className={cn("w-full", tone, className)} style={{ height }} role="img" aria-label={describe(data, unit)}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="3%">
           <XAxis dataKey="label" hide={bare} tickLine={false} axisLine={false} tick={TICK} interval="preserveStartEnd" minTickGap={18} height={bare ? 0 : 20} />
           <Tooltip cursor={false} content={<Tip unit={unit} />} />
-          <Bar dataKey="n" radius={[3, 3, 0, 0]} isAnimationActive={false} minPointSize={max ? 2 : 0} onMouseEnter={(_, i) => setHot(i)} onMouseLeave={() => setHot(null)}>
+          <Bar dataKey="n" radius={[3, 3, 0, 0]} {...anim()} minPointSize={max ? 2 : 0} onMouseEnter={(_, i) => setHot(i)} onMouseLeave={() => setHot(null)}>
             {data.map((d, i) => <Cell key={i} className={fills?.[i]} fill={fills?.[i] ? undefined : "currentColor"} fillOpacity={hot === null ? (mark && !mark.includes(i) ? 0.45 : d.n ? 1 : 0.2) : hot === i ? 1 : 0.35} stroke={outline === i ? "var(--foreground)" : "none"} strokeWidth={outline === i ? 2 : 0} style={{ transition: "fill-opacity 120ms" }} />)}
           </Bar>
         </BarChart>
@@ -54,6 +70,7 @@ export function ColumnChart({ data, tone = "text-primary", unit, height = 128, f
 export function TrendChart({ data, tone = "text-primary", unit, height = 128, className }: { data: Point[]; tone?: string; unit?: string; height?: number; className?: string }) {
   // every chart needs its own gradient id, or all charts on the page paint with the first one's colour
   const fillId = `trend-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  if (!data.some((d) => d.n > 0)) return <NoData height={height} className={className} />;
   return (
     <div className={cn("w-full", tone, className)} style={{ height }} role="img" aria-label={describe(data, unit)}>
       <ResponsiveContainer width="100%" height="100%">
@@ -66,7 +83,7 @@ export function TrendChart({ data, tone = "text-primary", unit, height = 128, cl
           </defs>
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={TICK} interval="preserveStartEnd" minTickGap={28} height={20} />
           <Tooltip cursor={{ stroke: "currentColor", strokeOpacity: 0.3 }} content={<Tip unit={unit} />} />
-          <Area type="monotone" dataKey="n" stroke="currentColor" strokeWidth={2} fill={`url(#${fillId})`} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+          <Area type="monotone" dataKey="n" stroke="currentColor" strokeWidth={2} fill={`url(#${fillId})`} dot={false} activeDot={{ r: 4 }} {...anim()} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -85,11 +102,12 @@ function DonutTip({ active, payload, format }: { active?: boolean; payload?: { n
 
 /** A ring split into parts. Each part brings its own fill class (like "fill-primary") so it matches the rest of the page. */
 export function DonutChart({ parts, label, format = (n) => n.toLocaleString("en-IN"), className }: { parts: { name: string; value: number; fill: string }[]; label: string; format?: (n: number) => string; className?: string }) {
+  if (!parts.some((p) => p.value > 0)) return <div className={cn("grid size-44 shrink-0 place-items-center rounded-full border-[10px] border-surface-2 text-center text-xs text-muted-foreground", className)} role="img" aria-label="No data found">No data</div>;
   return (
     <div className={cn("size-44 shrink-0", className)} role="img" aria-label={label}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Pie data={parts} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={2} stroke="none" isAnimationActive={false}>
+          <Pie data={parts} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={2} stroke="none" {...anim()}>
             {parts.map((p) => <Cell key={p.name} className={p.fill} />)}
           </Pie>
           <Tooltip content={<DonutTip format={format} />} />
@@ -122,6 +140,7 @@ export function BarList({ rows, tone = "text-primary", unit, fills, note, classN
     return () => ro.disconnect();
   }, []);
   const label = rows.map((r) => `${r.name}: ${r.value}`).join(", ");
+  if (!rows.some((r) => r.value > 0)) return <NoData className={className} text="Nothing to rank in this period." />;
   return (
     <div ref={box} className={cn("w-full", tone, className)} style={{ height: rows.length * (narrow ? 32 : 36) + 6 }} role="img" aria-label={label || "No data"}>
       <ResponsiveContainer width="100%" height="100%">
@@ -129,7 +148,7 @@ export function BarList({ rows, tone = "text-primary", unit, fills, note, classN
           <XAxis type="number" hide domain={[0, "dataMax"]} />
           <YAxis type="category" dataKey="name" width={narrow ? 82 : 112} tickLine={false} axisLine={false} tick={{ fontSize: narrow ? 11 : 12, fill: "var(--foreground)" }} tickFormatter={(t: string) => (narrow && t.length > 12 ? t.slice(0, 11) + "…" : cut(t))} interval={0} />
           <Tooltip cursor={false} content={<Tip unit={unit} />} />
-          <Bar dataKey="value" radius={[0, 4, 4, 0]} isAnimationActive={false} minPointSize={2} onMouseEnter={(_, i) => setHot(i)} onMouseLeave={() => setHot(null)}>
+          <Bar dataKey="value" radius={[0, 4, 4, 0]} {...anim()} minPointSize={2} onMouseEnter={(_, i) => setHot(i)} onMouseLeave={() => setHot(null)}>
             {rows.map((r, i) => <Cell key={r.name} className={fills?.[i]} fill={fills ? undefined : "currentColor"} fillOpacity={hot === null || hot === i ? 1 : 0.4} stroke="none" style={{ transition: "fill-opacity 120ms" }} />)}
             <LabelList dataKey="value" position="right" style={{ fontSize: 12, fontWeight: 600, fill: "var(--foreground)" }} formatter={(v: unknown) => String(v)} content={note ? (props) => {
               const { x = 0, y = 0, width = 0, height = 0, index = 0 } = props as { x?: number; y?: number; width?: number; height?: number; index?: number };

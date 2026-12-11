@@ -1,15 +1,19 @@
 "use client";
 
-import { MousePointerClick, Repeat, Users } from "lucide-react";
+import { Info, MousePointerClick, Repeat, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Retention } from "@/lib/retention";
 import { cn } from "@/lib/utils";
+import { LEGAL } from "@/lib/legal-config";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { anim, ColumnChart, DonutChart, NoData } from "@/components/charts";
 import { ClearData } from "./clear-data";
 import { EmptyState } from "./ui";
 
 type Resp = Retention & { capped: boolean };
 const pct = (v: number) => (v === 0 ? "0%" : v >= 10 ? `${Math.round(v)}%` : `${v.toFixed(1)}%`);
+const plus = (d: string, days: number) => new Date(Date.parse(d + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
 const short = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 let cache: Resp | null = null;
 
@@ -35,27 +39,54 @@ export function RetentionSection() {
   if (!d.devices) return <div className="rounded-xl border border-line bg-surface"><EmptyState icon={Users} title="No returning-visitor data yet" text="Retention follows devices that pressed Allow on the notice, because only those get a random device id. It fills in as people allow it and come back over the next weeks." /></div>;
 
   const cols = Math.max(2, ...d.cohorts.map((c) => c.retained.filter((x) => x !== null).length));
+  const vd = d.visitDays ?? { one: 0, two: 0, many: 0 }; // a reply cached before this chart existed has no counts
   const maxWeekly = Math.max(1, ...d.weekly.map((w) => w.active));
   const { engaged, light } = d.byFirstVisit;
-
+  const last = d.weekly[d.weekly.length - 1];
+  const oldest = d.cohorts[0];
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><ClearData onCleared={() => { cache = null; setD(null); setNonce((n) => n + 1); }} /></div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="Only browsers that pressed Allow on the notice are followed, so these numbers are lower than real traffic. Weeks start on Monday. Only the last 30 days are kept.">
+          <Info className="size-3.5" /> Counts browsers that pressed Allow · last {LEGAL.visitRetentionDays} days
+        </p>
+        <ClearData onCleared={() => { cache = null; setD(null); setNonce((n) => n + 1); }} />
+      </div>
+
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Tile label="Devices followed" value={String(d.devices)} sub="people who pressed Allow" />
-        <Tile label="Back the next week" value={d.week1 === null ? "-" : pct(d.week1)} sub={d.week1 === null ? "needs a cohort a week old" : "of new devices return"} good={d.week1 !== null && d.week1 >= 20} />
-        <Tile label="Active this week" value={String(d.weekly[d.weekly.length - 1]?.active ?? 0)} sub={`${d.weekly[d.weekly.length - 1]?.returning ?? 0} returning, ${d.weekly[d.weekly.length - 1]?.fresh ?? 0} new`} />
+        <Tile label="Devices followed" value={String(d.devices)} sub={`since ${short(oldest.start)}`} />
+        <Tile label="Back next week" value={d.week1 === null ? "-" : pct(d.week1)} sub={d.week1 === null ? `first result ${short(plus(oldest.start, 7))}` : "of new devices"} good={d.week1 !== null && d.week1 >= 20} />
+        <Tile label="Active this week" value={String(last?.active ?? 0)} sub={`${last?.fresh ?? 0} new · ${last?.returning ?? 0} returning`} />
       </section>
 
+      {d.visitDays && <section className="rounded-xl border border-line bg-surface p-4">
+        <b className="text-sm">How often does each device visit?</b>
+        <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <div className="relative size-40 shrink-0">
+            <DonutChart className="size-40" label="Devices by number of days visited" format={(n) => `${n} ${n === 1 ? "device" : "devices"}`} parts={[
+              { name: "Visited 1 day only", value: vd.one, fill: "fill-muted-foreground" },
+              { name: "Visited 2 days", value: vd.two, fill: "fill-primary/60" },
+              { name: "Visited 3+ days", value: vd.many, fill: "fill-good" },
+            ].filter((p) => p.value > 0)} />
+            <span className="pointer-events-none absolute inset-0 grid place-items-center text-center"><span><b className="block text-2xl leading-none tabular-nums">{d.devices}</b><span className="text-[11px] text-muted-foreground">devices</span></span></span>
+          </div>
+          <ul className="min-w-0 flex-1 space-y-2 text-sm">
+            {[["Visited 1 day only", vd.one, "bg-muted-foreground"], ["Visited 2 days", vd.two, "bg-primary/60"], ["Visited 3+ days", vd.many, "bg-good"]].map(([l, n, c]) => (
+              <li key={String(l)} className="flex items-center gap-2.5"><i className={cn("size-2.5 rounded-sm", String(c))} /><span className="flex-1">{l}</span><b className="tabular-nums">{n}</b><span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{pct((Number(n) / Math.max(1, d.devices)) * 100)}</span></li>
+            ))}
+          </ul>
+        </div>
+      </section>}
+
       <section className="rounded-xl border border-line bg-surface">
-        <header className="border-b border-line px-4 py-3"><b className="text-sm">Cohorts</b><span className="ml-2 text-xs text-muted-foreground">each row: devices first seen that week, and the share back in each later week</span></header>
+        <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3"><b className="text-sm">Each week's new visitors</b><span className="text-xs text-muted-foreground">% who came back</span></header>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full min-w-[480px] text-sm">
             <thead>
               <tr className="border-b border-line text-[11px] tracking-wide text-muted-foreground uppercase">
-                <th className="px-4 py-2 text-left font-semibold">First seen</th>
-                <th className="px-2 py-2 text-right font-semibold">Devices</th>
-                {Array.from({ length: cols }, (_, i) => <th key={i} className="px-1 py-2 text-center font-semibold">{i === 0 ? "Week 0" : `+${i}`}</th>)}
+                <th className="px-4 py-2 text-left font-semibold">Week of</th>
+                <th className="px-2 py-2 text-right font-semibold">New</th>
+                {Array.from({ length: cols }, (_, i) => <th key={i} className="px-1 py-2 text-center font-semibold">{i === 0 ? "Week 1" : `Week ${i + 1}`}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -68,7 +99,7 @@ export function RetentionSection() {
                     return (
                       <td key={i} className="px-1 py-1.5 text-center">
                         {v === null || v === undefined ? <span className="text-muted-foreground/40">·</span> : (
-                          <span className={cn("inline-block min-w-12 rounded-md px-1.5 py-1 text-xs font-semibold tabular-nums", v >= 50 ? "text-white" : "text-foreground")} style={{ background: `color-mix(in oklab, var(--primary) ${Math.round(Math.max(6, v) * 0.9)}%, transparent)` }} title={`${c.counts[i]} of ${c.size} devices`}>{pct(v)}</span>
+                          <span className={cn("inline-block min-w-12 rounded-md px-1.5 py-1 text-xs font-semibold tabular-nums", v >= 50 ? "text-white" : "text-foreground")} style={{ background: `color-mix(in oklab, var(--primary) ${Math.round(Math.max(6, v) * 0.9)}%, transparent)` }} title={`${c.counts[i]} of ${c.size} devices`}>{pct(v)}<span className="block text-[10px] font-normal opacity-80">{c.counts[i]}/{c.size}</span></span>
                         )}
                       </td>
                     );
@@ -78,33 +109,46 @@ export function RetentionSection() {
             </tbody>
           </table>
         </div>
-        <p className="border-t border-line px-4 py-2.5 text-xs text-muted-foreground">Week 0 is the week a device was first seen (always 100%). The current week is still in progress, so its number is lower than it will end up.</p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-line bg-surface p-4">
-          <b className="text-sm">New and returning devices per week</b>
-          <div className="mt-3 flex h-36 items-end gap-1.5" role="img" aria-label="Active devices per week, split into new and returning">
-            {d.weekly.map((w) => (
-              <div key={w.start} className="group flex h-full flex-1 flex-col justify-end" title={`${short(w.start)}: ${w.fresh} new, ${w.returning} returning`}>
-                <div className="rounded-t-sm bg-good" style={{ height: `${(w.returning / maxWeekly) * 100}%`, minHeight: w.returning ? 2 : 0 }} />
-                <div className={cn("bg-primary", !w.returning && "rounded-t-sm")} style={{ height: `${(w.fresh / maxWeekly) * 100}%`, minHeight: w.fresh ? 2 : 0 }} />
-              </div>
-            ))}
-          </div>
-          <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" /> New</span><span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-good" /> Returning</span><span className="ml-auto">{short(d.weekly[0].start)} to now</span></div>
+          <b className="text-sm">Devices per week</b>
+          {d.weekly.every((w) => !w.active) ? <NoData className="mt-3 h-44" /> : <div className="mt-3 h-44 w-full" role="img" aria-label="New and returning devices per week">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={d.weekly.map((w) => ({ label: short(w.start), New: w.fresh, Returning: w.returning }))} margin={{ top: 4, right: 4, left: -22, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+                <Tooltip cursor={false} content={<WeekTip />} />
+                <Bar dataKey="Returning" stackId="a" fill="var(--good)" {...anim()} />
+                <Bar dataKey="New" stackId="a" fill="var(--primary)" radius={[3, 3, 0, 0]} {...anim()} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>}
+          <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" /> New</span><span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-good" /> Returning</span></div>
         </section>
 
         <section className="rounded-xl border border-line bg-surface p-4">
-          <b className="flex items-center gap-2 text-sm"><MousePointerClick className="size-4 text-primary" /> Does doing more on the first visit bring people back?</b>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Compare label="Clicked 3+ things" size={engaged.size} week1={engaged.week1} />
-            <Compare label="Clicked fewer" size={light.size} week1={light.week1} />
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">Share of each group that came back the week after their first visit. If the first group is much higher, getting people to try things early is what to work on.</p>
+          <b className="flex items-center gap-2 text-sm"><MousePointerClick className="size-4 text-primary" /> First visit: did they click around?</b>
+          <ColumnChart className="mt-3" height={170} unit="% came back" fills={["fill-primary", "fill-muted-foreground"]} data={[{ label: `3+ clicks (${engaged.size})`, n: Math.round(engaged.week1 ?? 0) }, { label: `Fewer (${light.size})`, n: Math.round(light.week1 ?? 0) }]} />
+          <p className="mt-2 text-xs text-muted-foreground">% who came back the next week. Numbers in brackets are devices.</p>
         </section>
       </div>
       {d.capped && <p className="px-1 text-xs text-muted-foreground">Showing the most recent part of a very busy period.</p>}
+    </div>
+  );
+}
+
+/** Hover card for a week; nothing at all for a week with no devices. */
+function WeekTip({ active, payload }: { active?: boolean; payload?: { payload?: { label: string; New: number; Returning: number } }[] }) {
+  const p = payload?.[0]?.payload;
+  if (!active || !p || !(p.New + p.Returning)) return null;
+  return (
+    <div className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-md">
+      <span className="block text-muted-foreground">Week of {p.label}</span>
+      <span className="block"><i className="mr-1.5 inline-block size-2 rounded-sm bg-primary" />{p.New} new</span>
+      <span className="block"><i className="mr-1.5 inline-block size-2 rounded-sm bg-good" />{p.Returning} returning</span>
     </div>
   );
 }
@@ -119,12 +163,3 @@ function Tile({ label, value, sub, good }: { label: string; value: string; sub: 
   );
 }
 
-function Compare({ label, size, week1 }: { label: string; size: number; week1: number | null }) {
-  return (
-    <div className="rounded-lg bg-surface-2/60 p-3">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <b className="mt-1 block text-2xl leading-none font-semibold tabular-nums">{week1 === null ? "-" : pct(week1)}</b>
-      <span className="mt-1.5 block text-xs text-muted-foreground tabular-nums">{size} {size === 1 ? "device" : "devices"}</span>
-    </div>
-  );
-}

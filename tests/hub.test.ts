@@ -71,4 +71,14 @@ describe("locking and progress", () => {
     expect(progress({ ...h, dates: [], locked: { dest: "goa" }, packId: undefined, splitId: undefined })).toMatchObject({ done: 1, of: 3 });
   });
   it("writes an invite", () => expect(inviteText("Goa gang", "https://x/hub/ab12cd34")).toContain("https://x/hub/ab12cd34"));
+
+  it("keeps a friend's own city and budget, and leaves them alone when a later vote does not mention them", () => {
+    const hub: HubData = { from: "delhi", dests: ["goa"], dates: [], votes: {}, locked: {} };
+    const first = cleanVote(hub, { voter: "abcdef12", dests: ["goa"], from: "mumbai", budget: 12000 }).vote!;
+    expect(first).toMatchObject({ from: "mumbai", budget: 12000 });
+    expect(cleanVote(hub, { voter: "abcdef12", dests: [] }, first).vote).toMatchObject({ from: "mumbai", budget: 12000 });
+    expect(cleanVote(hub, { voter: "abcdef12", dests: ["goa"], from: "" }, first).vote).not.toHaveProperty("from");
+    expect(cleanVote(hub, { voter: "abcdef12", dests: ["goa"], from: "mumbai", budget: 5 }).vote).not.toHaveProperty("budget");
+    expect(cleanVote(hub, { voter: "abcdef12", from: "mumbai" }).vote).not.toBeNull();
+  });
 });
