@@ -220,9 +220,9 @@ export function HubView({ id }: { id: string }) {
         <ol className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={`${p.done} of ${p.of} steps done`}>
           {steps.map(([l, done], n) => (
             <li key={l}>
-              <div className={cn("h-1.5 rounded-full", done ? "bg-good" : n === firstOpen ? "bg-primary" : "bg-surface-2")} />
-              <p className={cn("mt-1.5 flex items-center gap-1.5 text-xs font-medium", done ? "text-good" : n === firstOpen ? "text-foreground" : "text-muted-foreground")}>
-                {done ? <Check className="size-3.5" /> : <span className="grid size-4 place-items-center rounded-full border border-current text-[10px]">{n + 1}</span>}{l}
+              <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className={cn("h-full rounded-full transition-[width,background-color] duration-500 ease-out", done ? "w-full bg-good" : n === firstOpen ? "w-full bg-primary" : "w-0 bg-primary")} /></div>
+              <p className={cn("mt-1.5 flex items-center gap-1.5 text-xs font-medium transition-colors duration-500", done ? "text-good" : n === firstOpen ? "text-foreground" : "text-muted-foreground")}>
+                {done ? <Check key="c" className="size-3.5 animate-in zoom-in-50 duration-300" /> : <span key="n" className="grid size-4 place-items-center rounded-full border border-current text-[10px]">{n + 1}</span>}{l}
               </p>
             </li>
           ))}
