@@ -10,9 +10,10 @@ import { setConsent, useConsent } from "@/lib/consent";
 export function ConsentBanner() {
   const choice = useConsent();
   const path = usePathname();
+  const [ready, setReady] = useState(false); // the saved choice lives in the browser, so nothing is shown until it has been read (the server cannot know it)
   const [framed, setFramed] = useState(false); // the admin heatmap shows the page in a frame, where no notice belongs
-  useEffect(() => { try { setFramed(window.self !== window.top); } catch { setFramed(true); } }, []);
-  if (framed || choice !== null || path.startsWith("/admin") || path.startsWith("/privacy")) return null;
+  useEffect(() => { try { setFramed(window.self !== window.top); } catch { setFramed(true); } setReady(true); }, []);
+  if (!ready || framed || choice !== null || path.startsWith("/admin") || path.startsWith("/privacy")) return null;
   return (
     <div role="dialog" aria-label="Help improve Pocketways" className="fixed inset-x-3 bottom-3 z-40 max-w-sm rounded-2xl border border-line bg-surface p-4 shadow-xl sm:inset-x-auto sm:left-4">
       <b className="block text-sm">Help us improve Pocketways?</b>

@@ -120,7 +120,7 @@ export function applyLock(hub: HubData, raw: unknown): HubData {
 export function progress(hub: HubData): { place: boolean; dates: boolean; packing: boolean; costs: boolean; done: number; of: number } {
   const place = !!hub.locked.dest;
   const dates = hub.dates.length === 0 ? false : !!hub.locked.date;
-  const packing = !!hub.packId, costs = !!hub.splitId;
+  const packing = !!hub.packId && place && dates, costs = !!hub.splitId;
   const steps = [place, ...(hub.dates.length ? [dates] : []), packing, costs];
   return { place, dates, packing, costs, done: steps.filter(Boolean).length, of: steps.length };
 }

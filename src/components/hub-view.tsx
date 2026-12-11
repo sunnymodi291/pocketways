@@ -148,18 +148,19 @@ export function HubView({ id }: { id: string }) {
       if ("dest" in lock) { if (lock.dest) locked.dest = lock.dest; else delete locked.dest; }
       if ("date" in lock) { if (lock.date) locked.date = lock.date; else delete locked.date; }
       const place = !!locked.dest, dts = hub.dates.length > 0 && !!locked.date;
-      const steps = [place, ...(hub.dates.length ? [dts] : []), hub.progress.packing, hub.progress.costs];
-      setHub({ ...hub, locked, suggest: { dest: locked.dest ? null : hub.suggest.dest, date: locked.date ? null : hub.suggest.date }, progress: { ...hub.progress, place, dates: dts, done: steps.filter(Boolean).length } });
+      const packing = !!hub.packId && place && dts;
+      const steps = [place, ...(hub.dates.length ? [dts] : []), packing, hub.progress.costs];
+      setHub({ ...hub, locked, suggest: { dest: locked.dest ? null : hub.suggest.dest, date: locked.date ? null : hub.suggest.date }, progress: { ...hub.progress, place, dates: dts, packing, done: steps.filter(Boolean).length } });
       if (done) toast(done);
     }
-    setBusy(true);
+    if (!lock) setBusy(true); // a lock or reopen is already on screen, so nothing waits or is disabled while it saves
     try {
       const r = await fetch(`/api/hub/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error);
-      setHub((await r.json()) as Hub);
+      if (!lock) setHub((await r.json()) as Hub); // the screen already shows a lock; a late reply must not undo a newer tap
       if (done && !lock) toast(done);
     } catch (e) { if (lock && before) setHub(before); toast(e instanceof Error && e.message ? e.message : "Couldn't do that. Try again"); }
-    setBusy(false);
+    if (!lock) setBusy(false);
   };
   const remove = async () => {
     setAskDelete(false);
@@ -183,13 +184,16 @@ export function HubView({ id }: { id: string }) {
 
   const top = (m: Map<string, { n: number }>) => { let b: string | null = null, n = 0; for (const [k, v] of m) if (v.n > n) { b = k; n = v.n; } return b; };
   const topD = top(cD), topT = top(cT);
+  // "Leading" is worked out here from the same live counts as the order, so it moves with the tap instead of waiting for the server
+  const clear = (m: Map<string, { n: number }>) => { const n = Math.max(0, ...[...m.values()].map((v) => v.n)); return n > 0 && [...m.values()].filter((v) => v.n === n).length === 1 ? top(m) : null; };
+  const leadD = clear(cD), leadT = clear(cT);
   // most voted first; ties keep a fixed order so zero-vote rows never swap
   const byVotes = <T extends { id: string }>(l: T[], c: Map<string, { n: number }>) => {
     for (const x of l) if (!firstSeen.current.has(x.id)) firstSeen.current.set(x.id, firstSeen.current.size);
     return [...l].sort((a, b) => (c.get(b.id)?.n ?? 0) - (c.get(a.id)?.n ?? 0) || firstSeen.current.get(a.id)! - firstSeen.current.get(b.id)!);
   };
   const lockBtn = (label: string | null, on: () => void) => hub.mine ? (
-    <button type="button" disabled={busy || !label} onClick={on} title={label ? "" : "Locks the most voted option once someone votes"} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold transition-colors enabled:hover:border-primary/60 enabled:hover:text-primary disabled:opacity-50"><Lock className="size-3.5" /> {label ? `Lock ${label}` : "Lock top pick"}</button>
+    <button type="button" disabled={busy || !label} onClick={on} title={label ? "" : "Locks the most voted option once someone votes"} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line px-4 text-sm font-semibold transition-colors enabled:border-primary enabled:bg-primary enabled:text-primary-foreground enabled:shadow-sm enabled:hover:opacity-90 disabled:bg-surface-2/50 disabled:text-muted-foreground disabled:opacity-70"><Lock className="size-4" /> {label ? `Lock ${label}` : "Lock top pick"}</button>
   ) : undefined;
   const steps: [string, boolean][] = [["Place", p.place], ...(hub.dates.length ? [["Dates", p.dates] as [string, boolean]] : []), ["Packing", p.packing], ["Costs", p.costs]];
   const firstOpen = steps.findIndex((x) => !x[1]);
@@ -208,9 +212,9 @@ export function HubView({ id }: { id: string }) {
               <span className="inline-flex items-center gap-1"><Users className="size-3.5" /> {folks.length} {folks.length === 1 ? "person has" : "people have"} voted</span>
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <a href={share} onClick={() => trackStep("hubinvite")} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#25D366] px-5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"><WhatsAppIcon className="size-[18px]" /> Invite on WhatsApp</a>
-            <button type="button" onClick={copy} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium transition-colors hover:border-primary/60 hover:text-primary"><Copy className="size-4" /> Copy link</button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <a href={share} onClick={() => trackStep("hubinvite")} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 sm:px-5 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition-opacity hover:opacity-90 sm:flex-none"><WhatsAppIcon className="size-[18px]" /> Invite on WhatsApp</a>
+            <button type="button" onClick={copy} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 sm:px-4 text-sm font-medium whitespace-nowrap transition-colors hover:border-primary/60 hover:text-primary sm:flex-none"><Copy className="size-4" /> Copy link</button>
           </div>
         </div>
         <ol className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={`${p.done} of ${p.of} steps done`}>
@@ -231,7 +235,7 @@ export function HubView({ id }: { id: string }) {
           <Card icon={Wallet} title="Your details" done={!!myFrom} hint="Pick your starting city and budget. Costs below update at once.">
             <MyDetails myFrom={myFrom} myBudget={myBudget} onMine={mine}>
               {!acct && (
-                <div className="block"><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Your name</span>
+                <div className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold tracking-wide text-muted-foreground uppercase">Your name</span>
                   <input value={typed} onChange={(e) => setName(e.target.value)} onBlur={() => { if (hub.myVote && typed.trim() !== hub.myVote.name) void vote(dests, dates, typed); else try { localStorage.setItem(NAME_KEY, typed.trim()); } catch { /* blocked */ } }} maxLength={24} placeholder="Optional" aria-label="Your name" className="h-11 w-full rounded-xl border border-line bg-surface-2/50 px-3 text-sm outline-none focus:border-primary/60" /></div>
               )}
             </MyDetails>
@@ -240,11 +244,10 @@ export function HubView({ id }: { id: string }) {
 
           <Card icon={MapPin} title="Where to go" done={p.place} hint={lockedDest ? undefined : voteHint} action={lockedDest ? undefined : lockBtn(topD && destOf(topD)?.name || null, () => topD && patch({ lock: { dest: topD } }, `${destOf(topD)?.name} locked in`))}>
             {lockedDest ? (
-              <div className="flex items-center gap-3 rounded-lg border border-good/40 bg-good/10 p-3">
-                <span className="grid size-10 place-items-center rounded-lg bg-surface"><DestIcon d={lockedDest} className="size-5" /></span>
-                <b className="flex-1 text-base">{lockedDest.name}</b>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-good"><Lock className="size-3.5" /> Locked in</span>
-                {hub.mine && hub.dests.length > 1 && <button type="button" disabled={busy} onClick={() => patch({ lock: { dest: null } })} className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary"><LockOpen className="size-3.5" /> Reopen</button>}
+              <div className="flex items-center gap-3 rounded-xl border border-good/40 bg-good/10 p-3.5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-good/20 text-good"><Check className="size-5" /></span>
+                <span className="min-w-0 flex-1"><span className="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-good uppercase"><Lock className="size-3" /> Locked in</span><b className="flex items-center gap-2 text-base"><DestIcon d={lockedDest} className="size-4 shrink-0" /><span className="truncate">{lockedDest.name}</span></b></span>
+                {hub.mine && hub.dests.length > 1 && <button type="button" disabled={busy} onClick={() => patch({ lock: { dest: null } })} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-muted-foreground transition-colors enabled:hover:border-primary/60 enabled:hover:text-primary"><LockOpen className="size-3.5" /> Reopen</button>}
               </div>
             ) : (
               <ul className="relative space-y-2">
@@ -261,7 +264,7 @@ export function HubView({ id }: { id: string }) {
                           <span className={cn("grid size-5 shrink-0 place-items-center rounded-md border", on ? "border-primary bg-primary text-primary-foreground" : "border-line")}>{on && <Check className="size-3.5" />}</span>
                           <DestIcon d={d} className="size-5" />
                           <span className="min-w-0 flex-1"><b className="block truncate text-sm">{d.name}</b>{c.names.length > 0 && <span className="block truncate text-xs text-muted-foreground">{c.names.join(", ")}</span>}</span>
-                          {hub.suggest.dest === t.id && <span className="rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-semibold text-good">Leading</span>}
+                          {leadD === t.id && <span className="rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-semibold text-good">Leading</span>}
                           <b className="tabular-nums">{c.n}</b>
                         </span>
                       </button>
@@ -273,12 +276,12 @@ export function HubView({ id }: { id: string }) {
           </Card>
 
           {hub.dates.length > 0 && (
-            <Card icon={CalendarDays} title="When to go" done={p.dates} hint={lockedDate ? undefined : voteHint} action={lockedDate ? undefined : lockBtn(topT ? (() => { const d = hub.dates.find((x) => x.id === topT); return d ? range(d.start, d.end) : null; })() : null, () => topT && patch({ lock: { date: topT } }, "Dates locked in"))}>
+            <Card icon={CalendarDays} title="When to go" done={p.dates} hint={lockedDate ? undefined : voteHint} action={lockedDate ? undefined : lockBtn(topT ? "top dates" : null, () => topT && patch({ lock: { date: topT } }, "Dates locked in"))}>
               {lockedDate ? (
-                <div className="flex items-center gap-3 rounded-lg border border-good/40 bg-good/10 p-3">
-                  <span className="min-w-0 flex-1"><b className="block text-base">{range(lockedDate.start, lockedDate.end)}</b><span className="block text-xs text-muted-foreground">{stay(lockedDate.start, lockedDate.end)}</span></span>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-good"><Lock className="size-3.5" /> Locked in</span>
-                  {hub.mine && <button type="button" disabled={busy} onClick={() => patch({ lock: { date: null } })} className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary"><LockOpen className="size-3.5" /> Reopen</button>}
+                <div className="flex items-center gap-3 rounded-xl border border-good/40 bg-good/10 p-3.5">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-good/20 text-good"><Check className="size-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-good uppercase"><Lock className="size-3" /> Locked in</span><b className="block text-base">{range(lockedDate.start, lockedDate.end)}</b><span className="block text-xs text-muted-foreground">{stay(lockedDate.start, lockedDate.end)}</span></span>
+                  {hub.mine && <button type="button" disabled={busy} onClick={() => patch({ lock: { date: null } })} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-muted-foreground transition-colors enabled:hover:border-primary/60 enabled:hover:text-primary"><LockOpen className="size-3.5" /> Reopen</button>}
                 </div>
               ) : (
                 <ul className="relative space-y-2">
@@ -291,8 +294,8 @@ export function HubView({ id }: { id: string }) {
                           <span aria-hidden className="absolute inset-y-0 left-0 bg-primary/10 transition-[width] duration-500" style={{ width: `${(c.n / maxT) * 100}%` }} />
                           <span className="relative flex items-center gap-3">
                             <span className={cn("grid size-5 shrink-0 place-items-center rounded-md border", on ? "border-primary bg-primary text-primary-foreground" : "border-line")}>{on && <Check className="size-3.5" />}</span>
-                            <span className="min-w-0 flex-1"><b className="block truncate text-sm">{range(t.start, t.end)} <span className="font-normal text-muted-foreground">· {stay(t.start, t.end)}</span></b>{c.names.length > 0 && <span className="block truncate text-xs text-muted-foreground">{c.names.join(", ")}</span>}</span>
-                            {hub.suggest.date === t.id && <span className="rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-semibold text-good">Leading</span>}
+                            <span className="min-w-0 flex-1"><b className="block text-sm">{range(t.start, t.end)}</b><span className="block text-xs text-muted-foreground">{stay(t.start, t.end)}</span>{c.names.length > 0 && <span className="block truncate text-xs text-muted-foreground">{c.names.join(", ")}</span>}</span>
+                            {leadT === t.id && <span className="rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-semibold text-good">Leading</span>}
                             <b className="tabular-nums">{c.n}</b>
                           </span>
                         </button>
@@ -330,9 +333,12 @@ export function HubView({ id }: { id: string }) {
 
           <Card icon={Backpack} title="Packing list" done={p.packing}>
             {hub.packId ? (
-              <button type="button" onClick={() => setPackOpen(true)} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Open the packing list</button>
+              <>
+                <button type="button" disabled={!p.place || !p.dates} onClick={() => setPackOpen(true)} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-surface-2 disabled:text-muted-foreground">Open the packing list</button>
+                {(!p.place || !p.dates) && <p className="mt-2 rounded-lg bg-primary/10 px-3 py-2 text-xs font-medium text-foreground">{!p.place && !p.dates ? "The place and dates were reopened" : !p.place ? "The place was reopened" : "The dates were reopened"}. Lock {!p.place && !p.dates ? "them" : "it"} again and the list updates to match. Your ticks are kept.</p>}
+              </>
             ) : hub.mine ? (
-              <><button type="button" disabled={busy || !p.place || !p.dates} onClick={() => patch({ createPack: true }, "Packing list started").then(() => setPackOpen(true))} className="h-10 rounded-lg border border-line px-4 text-sm font-medium transition-colors hover:border-primary/60 hover:text-primary disabled:opacity-50">Start a shared list</button>{(!p.place || !p.dates) && <p className="mt-2 text-xs text-muted-foreground">Lock the place and dates first, so the list fits the trip.</p>}</>
+              <><button type="button" disabled={busy || !p.place || !p.dates} onClick={() => patch({ createPack: true }, "Packing list started").then(() => setPackOpen(true))} className="h-10 rounded-lg border border-line px-4 text-sm font-medium transition-colors hover:border-primary/60 hover:text-primary disabled:opacity-50">Start a shared list</button>{(!p.place || !p.dates) && <p className="mt-2 rounded-lg bg-primary/10 px-3 py-2 text-xs font-medium text-foreground">{!p.place && !p.dates ? "Lock the place and the dates first" : !p.dates ? (hub.dates.length ? "Place is locked. Now lock the dates" : "This trip has no dates, and the list needs them") : "Dates are locked. Now lock the place"}, so the list fits the trip.</p>}</>
             ) : <p className="text-sm text-muted-foreground">The organiser hasn&apos;t started one yet.</p>}
             <p className="mt-2 text-xs text-muted-foreground">Everyone ticks the same list. Friends sign in with Google to open it.</p>
           </Card>
@@ -356,7 +362,7 @@ export function HubView({ id }: { id: string }) {
 
       <ConfirmDialog open={askDelete} title="Delete this group trip?" text="Votes and links are lost for everyone. This can't be undone." confirmLabel="Delete trip" onConfirm={remove} onCancel={() => setAskDelete(false)} />
       {hub.splitId && <SplitDrawer id={hub.splitId} open={splitOpen} onOpenChange={setSplitOpen} />}
-      {hub.packId && <PackDrawer id={hub.packId} open={packOpen} onOpenChange={setPackOpen} />}
+      {hub.packId && <PackDrawer key={`${hub.packId}:${hub.locked.dest}:${hub.locked.date}`} id={hub.packId} open={packOpen} onOpenChange={setPackOpen} />}
     </Shell>
   );
 }
@@ -377,10 +383,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Card({ icon: Icon, title, done, hint, action, children }: { icon: typeof MapPin; title: string; done: boolean; hint?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      <div className="mb-3.5 flex items-center gap-2.5">
+      <div className="mb-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-2.5">
         <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", done ? "bg-good/15 text-good" : "bg-primary/10 text-primary")}>{done ? <Check className="size-4" /> : <Icon className="size-4" />}</span>
-        <div className="min-w-0"><h2 className="text-[15px] leading-tight font-semibold">{title}</h2>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
-        {action && <div className="ml-auto">{action}</div>}
+        <div className="min-w-0 flex-1"><h2 className="text-[15px] leading-tight font-semibold">{title}</h2>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
+        {action && <div className="w-full sm:ml-auto sm:w-auto [&>button]:w-full sm:[&>button]:w-auto">{action}</div>}
       </div>
       {children}
     </section>

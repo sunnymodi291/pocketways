@@ -120,7 +120,8 @@ interface Who { id: string; name: string | null }
 /** The organiser's changes: lock or unlock the place and dates, rename, and start the packing list or cost sheet. */
 export async function patchHub(id: string, body: unknown, who: Who, ip: string): Promise<HubView> {
   try {
-    const r = await load(id);
+    const only = body && typeof body === "object" ? Object.keys(body) : [];
+    const r = await load(id, !(only.length > 0 && only.every((k) => k === "lock"))); // locking or reopening needs no pack and split check
     if (r.owner !== who.id) throw new ApiError(403, "only the person who started the trip can change it");
     const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
     const db = await getDb();
@@ -147,7 +148,12 @@ export async function patchHub(id: string, body: unknown, who: Who, ip: string):
       const made = (await createGroup({ title }, ip, who)) as { id: string };
       data = { ...data, splitId: made.id };
     }
-    const [row] = await db.update(tripHubs).set({ data, title, updated: now() }).where(eq(tripHubs.id, id)).returning();
+    // the packing list follows the locked place and dates: lock a different one and the list is rebuilt for it (ticks are kept)
+    const lockedDate = data.dates.find((x) => x.id === data.locked.date);
+    const syncPack = b.lock && data.packId && data.locked.dest && lockedDate
+      ? db.update(packLists).set({ destId: data.locked.dest, month: Number(lockedDate.start.slice(5, 7)), days: Math.min(60, Math.max(1, Math.round((Date.parse(lockedDate.end) - Date.parse(lockedDate.start)) / 864e5) + 1)), updated: now() }).where(eq(packLists.id, data.packId))
+      : null;
+    const [[row]] = await Promise.all([db.update(tripHubs).set({ data, title, updated: now() }).where(eq(tripHubs.id, id)).returning(), syncPack]);
     return view(row, who.id, null);
   } catch (e) { return asApi(e); }
 }

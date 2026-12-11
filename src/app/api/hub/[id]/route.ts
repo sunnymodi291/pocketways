@@ -22,9 +22,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     const u = (await auth())?.user;
     if (!u?.id) return fail(401, "sign in to change the trip");
-    if (!(await allow("hubedit", u.id, 120))) return fail(429, TOO_MANY);
-    const { id } = await params;
-    return ok(await patchHub(id, await readJson(req), { id: u.id, name: u.name ?? null }, clientIp(req)));
+    const [ok_, { id }, body] = await Promise.all([allow("hubedit", u.id, 120), params, readJson(req)]);
+    if (!ok_) return fail(429, TOO_MANY);
+    return ok(await patchHub(id, body, { id: u.id, name: u.name ?? null }, clientIp(req)));
   } catch (e) {
     return handle(e);
   }
