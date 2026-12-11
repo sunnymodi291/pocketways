@@ -171,10 +171,16 @@ describe("talking to the AI", () => {
     expect(chatCalls(f).map((c) => Boolean(c.response_format))).toEqual([true, false]);
   });
 
-  it("says why for a bad key or a rate limit, without trying other models", async () => {
+  it("says why for a bad key, without trying other models", async () => {
     const f = fake(["a-70b", "b-8b"], () => fail(401));
     expect(await groqCall("s", "u")).toEqual({ error: expect.stringMatching(/rejected the API key/) });
     expect(chatCalls(f)).toHaveLength(1);
+  });
+
+  it("moves to the next model when one has hit its rate limit, and says so when all have", async () => {
+    const out = fake(["a-70b", "b-8b"], (model) => (model === "a-70b" ? fail(429) : chat({ ok: true })));
+    expect(await groqCall("s", "u")).toEqual({ data: { ok: true } });
+    expect(chatCalls(out).map((c) => c.model)).toEqual(["a-70b", "b-8b"]);
     fake(["a-70b"], () => fail(429));
     expect(await groqCall("s", "u")).toEqual({ error: expect.stringMatching(/rate limit/) });
   });

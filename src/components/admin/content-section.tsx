@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Building2, ChevronLeft, ChevronRight, LayoutGrid, MapPin, Plus, Rows3, Search, Sparkles, Star, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, LayoutGrid, MapPin, Plus, Rows3, Search, Sparkles, Star, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DestIcon, Dropdown, VibeIcon } from "@/components/kit";
@@ -12,7 +12,7 @@ import { ItemEditor, labelOf } from "./item-editor";
 import type { Prefill } from "./trending";
 import { FixDishes } from "./fix-dishes";
 import { regionOf } from "./region";
-import { Badge, ConfirmDialog, EmptyState, MonthStrip, Segmented } from "./ui";
+import { Badge, ConfirmDialog, EmptyState, MonthStrip, Pagination, Segmented } from "./ui";
 
 const NAMES: Record<Kind, { one: string; many: string; add: string; icon: typeof MapPin }> = {
   destination: { one: "destination", many: "destinations", add: "Add destination", icon: MapPin },
@@ -318,17 +318,7 @@ export function ContentSection({ kind, items, destinations, onChange, initialFil
           </ul>
           </>
         )}
-        <nav aria-label="Pages" className={cn("flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-xs text-muted-foreground", cards ? "mt-2" : "border-t border-line")}>
-          <span className="tabular-nums">{rows.length ? `Showing ${(cur - 1) * size + 1}–${Math.min(cur * size, rows.length)} of ${rows.length}` : "Nothing to show"}{rows.length !== items.length ? ` (${items.length} ${n.many} in all)` : ""}</span>
-          <span className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5">Per page
-              <span className="w-[4.5rem]"><Dropdown label="Per page" value={String(size)} onChange={(v) => setSize(Number(v))} options={[12, 24, 48, 100].map((v) => ({ v: String(v), label: String(v) }))} /></span>
-            </span>
-            <Button type="button" variant="outline" size="sm" disabled={cur <= 1} onClick={() => setPage(cur - 1)} aria-label="Previous page"><ChevronLeft /></Button>
-            <span className="min-w-16 text-center tabular-nums">Page {cur} of {last}</span>
-            <Button type="button" variant="outline" size="sm" disabled={cur >= last} onClick={() => setPage(cur + 1)} aria-label="Next page"><ChevronRight /></Button>
-          </span>
-        </nav>
+        <Pagination page={cur} size={size} total={rows.length} sizes={[12, 24, 48, 100]} label="Per page" onPage={setPage} onSize={setSize} className={cards ? "mt-2 border-t-0" : ""} summary={rows.length ? `Showing ${(cur - 1) * size + 1}–${Math.min(cur * size, rows.length)} of ${rows.length}` + (rows.length !== items.length ? ` (${items.length} ${n.many} in all)` : "") : "Nothing to show"} />
       </div>
 
       <Sheet open={!!editing} onOpenChange={(o) => { if (!o) requestClose(); }}>

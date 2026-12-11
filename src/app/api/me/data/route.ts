@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { DbNotConfigured, getDb } from "@/db";
-import { userData } from "@/db/schema";
+import { chatThreads, userData } from "@/db/schema";
 import { fail, ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,7 @@ export async function DELETE() {
   try {
     const db = await getDb();
     await db.delete(userData).where(eq(userData.userId, userId));
+    await db.delete(chatThreads).where(eq(chatThreads.userId, userId));
     return ok({ ok: true });
   } catch (e) { return unavailable(e); }
 }

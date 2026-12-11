@@ -1,0 +1,256 @@
+"use client";
+
+import { ArrowUp, ExternalLink, MessageCircle, Plane, Search, Trash2, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { describe } from "@/lib/assist";
+import { ORIGINS, VIBES } from "@/lib/catalog-store";
+import { BOT_NAME } from "@/lib/chat";
+import { ChatSync } from "./chat-sync";
+import { restoreChat, useChat, type Bubble } from "@/lib/chat-store";
+import { destOf } from "@/lib/engine";
+import { logClick } from "@/lib/track";
+import { useTrip } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+const STARTERS = ["Where can I go for 3 days under ₹10k?", "Is Goa good in July?", "Plan 4 days in Manali", "Best places for a couple in December"];
+const time = (t: number) => new Date(t).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+
+/**
+ * Brings an answer in letter by letter, each letter fading in softly. The whole answer is laid out from the start,
+ * so lines never re-wrap or jump while it appears and the bubble keeps its size. Timed by the clock, so it stays
+ * even on any screen. Shows it whole at once for people who prefer less motion.
+ */
+function Typed({ id, text, onTick }: { id: number; text: string; onTick: () => void }) {
+  const settle = useChat((s) => s.settle);
+  const [shown, setShown] = useState(() => (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? text.length : 0));
+  const done = shown >= text.length;
+  useEffect(() => {
+    if (done) { settle(id); return; }
+    const perSec = Math.min(190, Math.max(80, text.length / 1.6)); // long answers speed up a little, so none drags on
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const n = Math.min(text.length, Math.floor(((now - t0) / 1000) * perSec));
+      setShown((v) => (n > v ? n : v));
+      if (n < text.length) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [text, id, settle, done]);
+  useEffect(() => { onTick(); }, [shown, onTick]);
+  return (
+    <span aria-label={text}>
+      {Array.from(text).map((ch, i) => <span key={i} aria-hidden className="transition-opacity duration-300 ease-out" style={{ opacity: i < shown ? 1 : 0 }}>{ch}</span>)}
+    </span>
+  );
+}
+
+export type Mood = "online" | "typing" | "offline" | "trouble";
+const EYE = { fill: "var(--orb-eye, var(--primary-2))" };
+const INK = { stroke: "var(--orb-eye, var(--primary-2))" };
+
+/** Waymate's mark: a friendly little robot head. Its face follows how the assistant is doing: smiling when ready, dots while writing, closed eyes when offline, a worried mouth when something went wrong. */
+export function Orb({ className, mood = "online" }: { className?: string; mood?: Mood }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={className}>
+      <g opacity={mood === "offline" ? 0.55 : 1}>
+        <path d="M12 5.6V3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="12" cy="2.5" r="1.4" fill="currentColor" className={mood === "typing" ? "animate-pulse" : undefined} />
+        <rect x="1.4" y="10.6" width="2.2" height="4.6" rx="1.1" fill="currentColor" />
+        <rect x="20.4" y="10.6" width="2.2" height="4.6" rx="1.1" fill="currentColor" />
+        <rect x="4.2" y="5.6" width="15.6" height="14" rx="5" fill="currentColor" />
+        {mood === "offline" ? (<>
+          <path d="M7.6 12.2h2.8M13.6 12.2h2.8" style={INK} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M10.4 16.6h3.2" style={INK} strokeWidth="1.5" strokeLinecap="round" />
+        </>) : (<>
+          <rect x="7.6" y="9.6" width="2.8" height={mood === "trouble" ? 3 : 3.8} rx="1.4" style={EYE} />
+          <rect x="13.6" y="9.6" width="2.8" height={mood === "trouble" ? 3 : 3.8} rx="1.4" style={EYE} />
+          {mood === "typing" ? (
+            <g style={EYE}>{[9.4, 12, 14.6].map((x, i) => <circle key={x} cx={x} cy="16.4" r="1" className="animate-bounce" style={{ animationDelay: `${i * 0.15}s`, transformBox: "fill-box", transformOrigin: "center" }} />)}</g>
+          ) : mood === "trouble" ? (
+            <path d="M9.4 17.3c.8-.7 1.6-1 2.6-1s1.8.3 2.6 1" style={INK} strokeWidth="1.5" strokeLinecap="round" />
+          ) : (
+            <path d="M9.4 16.4c.8.6 1.6.9 2.6.9s1.8-.3 2.6-.9" style={INK} strokeWidth="1.5" strokeLinecap="round" />
+          )}
+        </>)}
+      </g>
+    </svg>
+  );
+}
+
+/** The round face of the assistant. */
+function Avatar({ className, mood }: { className?: string; mood?: Mood }) {
+  return <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary-2 text-primary-foreground shadow-sm", className)}><Orb mood={mood} className="size-5" /></span>;
+}
+
+/** Three bouncing dots while an answer is on its way. */
+function Dots() {
+  return (
+    <span className="flex items-center gap-1 py-1" role="status" aria-label={`${BOT_NAME} is typing`}>
+      {[0, 1, 2].map((i) => <i key={i} className="size-1.5 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: `${i * 0.15}s` }} />)}
+    </span>
+  );
+}
+
+/** What the assistant is doing right now, for the little status dot and line. Depends on the connection, whether an answer is being written, and whether the last try failed. */
+export function useChatStatus() {
+  const busy = useChat((s) => s.busy);
+  const last = useChat((s) => s.messages[s.messages.length - 1]);
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
+  }, []);
+  if (!online) return { dot: "bg-muted-foreground", text: "Offline · check your connection", mood: "offline" as Mood };
+  if (busy || last?.typing) return { dot: "bg-good animate-pulse", text: "typing…", mood: "typing" as Mood };
+  if (last?.error) return { dot: "bg-warn", text: "Having trouble · try again in a bit", mood: "trouble" as Mood };
+  return { dot: "bg-good", text: "Online · your trip buddy", mood: "online" as Mood };
+}
+
+/** The trip assistant: a floating chat window that answers from Pocketways' own data and can turn an answer into a search. */
+export function ChatSheet() {
+  const { open, setOpen, messages, busy, push, setBusy, clear } = useChat();
+  const router = useRouter();
+  const path = usePathname();
+  const [q, setQ] = useState("");
+  const status = useChatStatus();
+  const end = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const toEnd = useCallback(() => { end.current?.scrollIntoView({ block: "end" }); }, []);
+  useEffect(() => { toEnd(); }, [messages, busy, open, toEnd]); // a block body: an effect must not return anything but a cleanup function
+  useEffect(() => {
+    if (!open) return;
+    input.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open, setOpen]);
+
+  const ask = async (text: string) => {
+    const t = text.trim();
+    if (t.length < 2 || busy) return;
+    setQ("");
+    const history = [...useChat.getState().messages.filter((m) => !m.error), { role: "user" as const, text: t }].slice(-8).map((m) => ({ role: m.role, text: m.text }));
+    push({ role: "user", text: t });
+    setBusy(true);
+    try {
+      const S = useTrip.getState().S;
+      const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history, trip: { from: S.from, days: S.days, month: S.month, budget: S.budgetMode === "pp" ? S.budget : undefined, travelers: S.travelers } }) });
+      const j = (await r.json().catch(() => ({}))) as { reply?: string; places?: string[]; filters?: Record<string, unknown>; links?: Bubble["links"]; error?: string };
+      if (!r.ok || !j.reply) push({ role: "assistant", text: j.error || "Couldn't get an answer. Please try again.", error: true });
+      else push({ role: "assistant", text: j.reply, places: j.places, filters: j.filters, links: (j.links ?? []).filter((l) => /^https:\/\//.test(l.href)), typing: true });
+    } catch { push({ role: "assistant", text: "Couldn't reach the assistant. Check your connection and try again.", error: true }); }
+    finally { setBusy(false); input.current?.focus(); }
+  };
+
+  const goHome = () => { if (path !== "/") router.push("/"); };
+  const openPlace = (id: string) => { const st = useTrip.getState(); st.start(); st.select(id); setOpen(false); goHome(); };
+  const search = (f: NonNullable<Bubble["filters"]>) => {
+    const st = useTrip.getState();
+    st.set(f); st.start(); setOpen(false); goHome();
+    toast(`Searching: ${describe(f, { origins: ORIGINS, vibes: VIBES }).join(" · ")}`);
+  };
+
+  if (!open) return null;
+  return (
+    <div role="dialog" aria-label={`Chat with ${BOT_NAME}`} className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-surface animate-in fade-in-0 slide-in-from-bottom-4 duration-200 sm:inset-auto sm:right-4 sm:bottom-4 sm:h-[min(680px,calc(100dvh-32px))] sm:w-[400px] sm:rounded-2xl sm:border sm:border-line sm:shadow-2xl min-[1101px]:[body:has([data-view=results])_&]:top-[76px]! min-[1101px]:[body:has([data-view=results])_&]:right-3! min-[1101px]:[body:has([data-view=results])_&]:bottom-3! min-[1101px]:[body:has([data-view=results])_&]:h-auto! min-[1101px]:[body:has([data-view=results])_&]:w-[420px]! min-[1400px]:[body:has([data-view=results])_&]:right-[444px]! min-[1400px]:[body:has([data-view=results])_&]:w-[400px]! print:hidden">
+      <header className="flex items-center gap-3 border-b border-line bg-surface-2/60 px-4 py-3">
+        <span className="relative"><Avatar mood={status.mood} className="size-10" /><i className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-surface transition-colors ${status.dot}`} aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <b className="block text-[15px] leading-tight font-semibold">{BOT_NAME}</b>
+          <span className="block truncate text-xs text-muted-foreground" aria-live="polite">{status.text}</span>
+        </div>
+        {messages.length > 0 && <button type="button" onClick={clear} title="Erase this conversation" className="flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:text-primary"><Trash2 className="size-4" />Clear chat</button>}
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" title="Close" className="grid size-9 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-200 hover:bg-surface-2 hover:text-foreground active:scale-90"><X className="size-5" /></button>
+      </header>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
+        <div className="flex items-start gap-2">
+          <Avatar />
+          <div className="max-w-[82%] rounded-2xl rounded-tl-md bg-surface-2 px-3.5 py-2.5 text-sm leading-relaxed">
+            Hi, I&apos;m {BOT_NAME}! I can help you pick a place, the best month and roughly what it costs. Where are you thinking of going?
+          </div>
+        </div>
+        {!messages.length && (
+          <div className="flex flex-wrap justify-end gap-2 pl-10">
+            {STARTERS.map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="rounded-full border border-primary/40 px-3 py-1.5 text-left text-[13px] text-primary transition-colors hover:bg-primary hover:text-primary-foreground">{s}</button>)}
+          </div>
+        )}
+        {messages.map((m) => m.role === "user" ? (
+          <div key={m.id} className="flex flex-col items-end gap-1">
+            <div className="max-w-[82%] rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-sm leading-relaxed text-primary-foreground"><p className="whitespace-pre-wrap">{m.text}</p></div>
+            <span className="px-1 text-[10px] text-muted-foreground">{time(m.at)}</span>
+          </div>
+        ) : (
+          <div key={m.id} className="flex items-start gap-2">
+            <Avatar />
+            <div className="min-w-0 max-w-[82%]">
+              <div className={cn("rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-relaxed", m.error ? "border border-bad/40 bg-bad/10 text-bad" : "bg-surface-2")}>
+                <p className="whitespace-pre-wrap">{m.typing ? <Typed id={m.id} text={m.text} onTick={toEnd} /> : m.text}</p>
+                {!m.typing && !!m.places?.length && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {m.places.map((id) => <button key={id} type="button" onClick={() => openPlace(id)} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary hover:text-primary">{destOf(id)?.name ?? id}</button>)}
+                  </div>
+                )}
+                {!m.typing && m.filters && Object.keys(m.filters).length > 0 && (
+                  <button type="button" onClick={() => search(m.filters!)} className="mt-2 flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"><Search className="size-3.5" /> Show these trips</button>
+                )}
+              </div>
+              {!m.typing && !!m.links?.length && (
+                <div className="mt-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {m.links.map((l) => l.sponsored ? (
+                      <a key={l.href} href={l.href} target="_blank" rel="noopener sponsored" onClick={() => logClick({ kind: "flight", dest: l.dest ?? "", from: l.from ?? "", month: l.month, price: l.price })} className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"><Plane className="size-3.5" />{l.label}<ExternalLink className="size-3 opacity-70" /></a>
+                    ) : (
+                      <a key={l.href} href={l.href} target="_blank" rel="noopener" className="flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary hover:text-primary">{l.label}<ExternalLink className="size-3 opacity-60" /></a>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 px-1 text-[10px] text-muted-foreground">{m.links.some((l) => l.sponsored) ? "The orange fare link is an affiliate link: we may earn a commission at no extra cost to you. " : ""}Prices change, so check them on the site. <a href="/disclosure" className="underline">Affiliate disclosure</a></p>
+                </div>
+              )}
+              {!m.typing && <span className="mt-1 block px-1 text-[10px] text-muted-foreground">{BOT_NAME} · {time(m.at)}</span>}
+            </div>
+          </div>
+        ))}
+        {busy && (
+          <div className="flex items-start gap-2"><Avatar /><div className="rounded-2xl rounded-tl-md bg-surface-2 px-3.5 py-2.5"><Dots /></div></div>
+        )}
+        <div ref={end} />
+      </div>
+
+      <div className="border-t border-line bg-surface px-3 pt-3 pb-2">
+        <form onSubmit={(e) => { e.preventDefault(); void ask(q); }} className="flex items-center gap-2 rounded-full border border-line bg-surface-2/60 py-1 pr-1 pl-4 transition-colors focus-within:border-primary">
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} maxLength={400} placeholder={`Message ${BOT_NAME}…`} aria-label={`Message ${BOT_NAME}`} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+          <button type="submit" disabled={busy || q.trim().length < 2} aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-40"><ArrowUp className="size-4" /></button>
+        </form>
+        <p className="mt-2 text-center text-[10px] text-muted-foreground">{BOT_NAME} is an AI and can make mistakes. Costs are estimates, so check prices before you book.</p>
+      </div>
+    </div>
+  );
+}
+
+/** The round button floating in the corner that opens the chat. Hidden while the chat is open. */
+function Launcher() {
+  const { open, setOpen } = useChat();
+  const status = useChatStatus();
+  if (open) return null;
+  return (
+    <button type="button" onClick={() => setOpen(true)}
+      aria-label={`Chat with ${BOT_NAME}, the trip assistant`}
+      className={cn("group/chat fixed top-[84px] right-4 z-50 grid size-12 place-items-center rounded-full border border-white/20 bg-gradient-to-br from-primary to-primary-2 text-primary-foreground shadow-[0_0_0_4px_rgb(255_255_255/0.05),0_8px_28px_-4px_rgb(217_81_29/0.55)] transition-all duration-300 ease-[var(--ease)] hover:scale-110 hover:shadow-[0_0_0_6px_rgb(255_255_255/0.07),0_10px_34px_-4px_rgb(217_81_29/0.75)] active:scale-95 max-[1100px]:[body:has([data-bottombar])_&]:hidden sm:top-auto sm:right-5 sm:bottom-5 sm:size-14 min-[1101px]:[body:has([data-view=results])_&]:right-[444px] print:hidden")}>
+      <Orb mood={status.mood} className="size-7 sm:size-8" />
+      <i aria-hidden title={status.text} className={cn("absolute top-0.5 right-0.5 size-3 rounded-full border-2 border-primary-2 transition-colors", status.dot)} />
+    </button>
+  );
+}
+
+/** The trip assistant as a whole: the floating button and the chat window. Mounted once for the whole app. */
+export function ChatWidget() {
+  useEffect(() => restoreChat(), []);
+  return <><Launcher /><ChatSheet /><ChatSync /></>;
+}

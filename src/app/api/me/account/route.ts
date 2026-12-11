@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { DbNotConfigured, getDb } from "@/db";
-import { authUsers, pushSubs, reminders, sharedTrips, fareTips, tripBookings, tripHubs, userData } from "@/db/schema";
+import { authUsers, chatThreads, pushSubs, reminders, sharedTrips, fareTips, tripBookings, tripHubs, userData } from "@/db/schema";
 import { clearGoogleTokens, googleAccess } from "@/lib/google-token";
 import { fail, ok } from "@/lib/http";
 import { eraseJourneys } from "@/lib/journey-store";
@@ -29,6 +29,7 @@ export async function DELETE() {
     const db = await getDb();
     await eraseJourneys(id); // pages and clicks recorded while they were signed in
     await db.delete(userData).where(eq(userData.userId, id));
+    await db.delete(chatThreads).where(eq(chatThreads.userId, id));
     await db.delete(sharedTrips).where(eq(sharedTrips.userId, id));
     await db.delete(reminders).where(eq(reminders.userId, id));
     await db.delete(tripBookings).where(eq(tripBookings.userId, id));

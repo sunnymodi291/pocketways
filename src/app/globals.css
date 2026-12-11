@@ -203,3 +203,13 @@
 /* tab content glides in from the side you are moving towards */
 @keyframes tw-slide { from { opacity: 0; transform: translateX(var(--dx, 16px)); } to { opacity: 1; transform: none; } }
 .tw-slide { animation: tw-slide 0.3s var(--ease) both; }
+
+/* Recharts makes its drawing focusable, so a click drew a white box around the chart. The charts have nothing to operate, so no ring is needed. */
+.recharts-wrapper,
+.recharts-wrapper:focus,
+.recharts-surface,
+.recharts-surface:focus,
+.recharts-wrapper *:focus {
+  outline: none !important;
+}
+

@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Dropdown } from "@/components/kit";
 import { ColumnChart } from "@/components/charts";
 import { useGlide } from "@/lib/use-glide";
 import { Button } from "@/components/ui/button";
@@ -108,5 +109,55 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
         );
       })}
     </div>
+  );
+}
+/**
+ * The page controls under every admin list: what is shown, how many rows a page, and previous / next. One component so
+ * every list looks and works the same.
+ */
+export function Pagination({ page, size, total, sizes = [10, 25, 50, 100], onPage, onSize, busy, summary, label = "Rows", className }: {
+  page: number; size: number; total: number; sizes?: number[]; onPage: (p: number) => void; onSize: (n: number) => void; busy?: boolean; summary?: React.ReactNode; label?: string; className?: string;
+}) {
+  const last = Math.max(1, Math.ceil(total / size));
+  const cur = Math.min(page, last);
+  return (
+    <nav aria-label="Pages" className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-line px-3 py-2.5 text-xs text-muted-foreground", className)}>
+      <span className="tabular-nums">{summary ?? (total ? `Showing ${(cur - 1) * size + 1}–${Math.min(cur * size, total)} of ${total.toLocaleString("en-IN")}` : "Nothing to show")}</span>
+      <span className="flex items-center gap-2">
+        <span className="flex items-center gap-1.5">{label}
+          <span className="w-[4.5rem]"><Dropdown label={`${label} per page`} value={String(size)} onChange={(v) => onSize(Number(v))} options={sizes.map((n) => ({ v: String(n), label: String(n) }))} triggerClassName="h-8 bg-surface-2 px-2.5 text-xs" /></span>
+        </span>
+        <Button type="button" variant="outline" size="sm" disabled={cur <= 1 || busy} onClick={() => onPage(cur - 1)} aria-label="Previous page"><ChevronLeft /></Button>
+        <span className="min-w-16 text-center tabular-nums">Page {cur} of {last}</span>
+        <Button type="button" variant="outline" size="sm" disabled={cur >= last || busy} onClick={() => onPage(cur + 1)} aria-label="Next page"><ChevronRight /></Button>
+      </span>
+    </nav>
+  );
+}
+
+/**
+ * The picture for an empty list, the usual dashboard way.
+ * "data": an open, empty box, for when there is nothing yet. "results": a page with a magnifier, for when a search or filter found nothing.
+ */
+export function EmptyArt({ kind = "data", className }: { kind?: "data" | "results"; className?: string }) {
+  return (
+    <svg viewBox="0 0 200 160" role="img" aria-label={kind === "data" ? "No data" : "No results found"} className={cn("h-32 w-40", className)} fill="none">
+      <ellipse cx="100" cy="140" rx="62" ry="9" className="fill-surface-2" />
+      {kind === "data" ? (
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path d="M44 84 62 50h76l18 34z" className="fill-surface-2 stroke-line" strokeWidth="3" />
+          <path d="M44 84h34l6 12h32l6-12h34v40a8 8 0 0 1-8 8H52a8 8 0 0 1-8-8z" className="fill-surface stroke-line" strokeWidth="3" />
+          <path d="M100 18v22M82 24l-6 14M118 24l6 14" className="stroke-primary" strokeWidth="4" />
+        </g>
+      ) : (
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <rect x="52" y="22" width="84" height="104" rx="10" className="fill-surface stroke-line" strokeWidth="3" />
+          <path d="M68 46h40M68 62h52M68 78h30" className="stroke-surface-2" strokeWidth="8" />
+          <circle cx="132" cy="98" r="22" className="fill-surface stroke-primary" strokeWidth="5" />
+          <path d="M148 114l18 18" className="stroke-primary" strokeWidth="7" />
+          <path d="M123 98h18" className="stroke-primary" strokeWidth="4" />
+        </g>
+      )}
+    </svg>
   );
 }

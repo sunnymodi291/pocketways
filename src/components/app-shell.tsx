@@ -1,6 +1,8 @@
 "use client";
 
 import { Globe, Luggage, SlidersHorizontal } from "lucide-react";
+import { Orb, useChatStatus } from "./chat-sheet";
+import { useChat } from "@/lib/chat-store";
 import { useGlide } from "@/lib/use-glide";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -210,6 +212,7 @@ export function AppShell() {
   const setTab = useTrip((s) => s.setTab);
   const TAB_IDS = ["filters", "trips", "map"] as const;
   const nav = useGlide<HTMLElement>(TAB_IDS.indexOf(tab as (typeof TAB_IDS)[number]), TAB_IDS.length);
+  const chatStatus = useChatStatus();
   const tabBtn = (id: (typeof TAB_IDS)[number], icon: React.ReactNode, label: React.ReactNode) => (
     <button
       ref={nav.item(TAB_IDS.indexOf(id))}
@@ -238,7 +241,7 @@ export function AppShell() {
         onSelect={(id) => (started ? select(id) : openFromHome(id))}
         onLanded={() => { setLanded(true); setAnimateKey((k) => k + 1); }}
       />}
-      <Header onHome={goHome} transparent={phase === "intro"} />
+      <Header onHome={goHome} onFind={find} transparent={phase === "intro"} />
 
       {phase === "intro" && (
         <>
@@ -271,12 +274,16 @@ export function AppShell() {
             {selectedId ? <TripDetail onShareCard={(id) => setCardInput({ kind: "trip", trip: { id, from: S.from, days: S.days, travelers: S.travelers, stay: S.stay }, month: S.month })} /> : <ResultsList onSurprise={surprise} />}
           </aside>
 
-          <nav ref={nav.box} className="fixed inset-x-0 bottom-0 z-40 flex h-[60px] border-t border-line bg-surface min-[1101px]:hidden" aria-label="Sections">
+          <nav ref={nav.box} data-bottombar className="fixed inset-x-0 bottom-0 z-40 flex h-[60px] border-t border-line bg-surface min-[1101px]:hidden" aria-label="Sections">
             {/* one bar that glides along the top edge to the open section */}
             {nav.marker && <span aria-hidden className={cn("pointer-events-none absolute top-0 left-0 h-0.5 rounded-full bg-primary", nav.glide && "transition-[transform,width] duration-300 ease-[var(--ease)]")} style={{ width: Math.max(0, nav.marker.width - 32), transform: `translateX(${nav.marker.left + 16}px)` }} />}
             {tabBtn("filters", <SlidersHorizontal className="size-5" />, "Filters")}
             {tabBtn("trips", <Luggage className="size-5" />, <>Trips{results.length ? ` (${results.length})` : ""}</>)}
             {tabBtn("map", <Globe className="size-5" />, "Map")}
+            <button type="button" onClick={() => useChat.getState().setOpen(true)} aria-label="Chat with Waymate, the trip assistant" className="group/ask flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-primary transition-transform duration-200 active:scale-95">
+              <span className="relative -mt-3 grid size-9 place-items-center rounded-full border border-white/20 bg-gradient-to-br from-primary to-primary-2 text-primary-foreground shadow-[0_4px_14px_-2px_rgb(217_81_29/0.6)] transition-transform group-active/ask:scale-90"><Orb mood={chatStatus.mood} className="size-[22px]" /><i aria-hidden className={cn("absolute top-0 right-0 size-2.5 rounded-full border-2 border-surface transition-colors", chatStatus.dot)} /></span>
+              Ask
+            </button>
           </nav>
         </>
       )}

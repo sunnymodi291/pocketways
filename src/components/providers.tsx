@@ -9,6 +9,7 @@ import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AccountSync } from "./account-sync";
 import { AnimatedFavicon } from "./animated-favicon";
+import { ChatWidget } from "./chat-sheet";
 import { InstallChip } from "./install";
 import { NotifyAsk } from "./notify-ask";
 import { PushNudge } from "./push-nudge";
@@ -31,6 +32,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AccountSync />
         <NotifyAsk />
         <PushNudge />
+        <ChatWidget />
       </SessionProvider>
       <RouteProgress />
       <OfflineSupport />

@@ -5,10 +5,20 @@
  * Groq retires models from time to time, so instead of trusting a fixed name the models this key can use are listed
  * and the best chat models are tried in order.
  */
+import { logAi } from "./ai-log";
+
 export const aiConfigured = () => !!process.env.GROQ_API_KEY;
 
 export type AiResult = { data: unknown } | { error: string };
-type Opts = { timeoutMs?: number; maxTokens?: number };
+type Opts = {
+  timeoutMs?: number; maxTokens?: number;
+  /** where the call comes from and what kind it is, for the admin log. Labels only, never the text. */
+  source?: string; note?: string;
+  /** for live chat: think less before answering (the reasoning models spend most of their time thinking) */
+  fast?: boolean;
+};
+type Usage = { prompt: number; completion: number };
+type Limits = { reqLeft?: number; reqLimit?: number; tokLeft?: number; tokLimit?: number };
 
 const API = "https://api.groq.com/openai/v1";
 const FALLBACK = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
@@ -43,7 +53,9 @@ const parse = (text: string): unknown | null => {
   return null;
 };
 
-type Once = AiResult & { next?: boolean; plain?: boolean };
+type Once = AiResult & { next?: boolean; plain?: boolean; usage?: Usage; limits?: Limits };
+const int = (h: Headers | undefined, k: string) => { const v = Number.parseInt(h?.get?.(k) ?? "", 10); return Number.isFinite(v) ? v : undefined; };
+const limitsOf = (h: Headers | undefined): Limits => ({ reqLeft: int(h, "x-ratelimit-remaining-requests"), reqLimit: int(h, "x-ratelimit-limit-requests"), tokLeft: int(h, "x-ratelimit-remaining-tokens"), tokLimit: int(h, "x-ratelimit-limit-tokens") });
 async function once(key: string, model: string, system: string, user: string, opts: Opts, jsonMode: boolean): Promise<Once> {
   let r: Response;
   try {
@@ -53,6 +65,7 @@ async function once(key: string, model: string, system: string, user: string, op
       body: JSON.stringify({
         model, temperature: 0.4, max_tokens: opts.maxTokens ?? 2500,
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+        ...(opts.fast && /gpt-oss/i.test(model) ? { reasoning_effort: "low" } : {}),
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 25_000),
@@ -63,33 +76,44 @@ async function once(key: string, model: string, system: string, user: string, op
   if (!r.ok) {
     const body = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
     const msg = (body?.error?.message ?? "").slice(0, 200);
-    if (r.status === 401 || r.status === 403) return { error: "Groq rejected the API key. Check GROQ_API_KEY." };
-    if (r.status === 429) return { error: "Groq's rate limit was reached. Try again in a minute." };
+    const limits = limitsOf(r.headers);
+    if (r.status === 401 || r.status === 403) return { error: "Groq rejected the API key. Check GROQ_API_KEY.", limits };
+    // Groq counts its limits for each model separately, so when one model is out of allowance the next one may still have some.
+    if (r.status === 429) return { error: "Groq's rate limit was reached. Try again in a minute.", limits, next: true };
     const noJson = r.status === 400 && /json|response_format/i.test(msg);
-    return { error: `Groq returned ${r.status}${msg ? `: ${msg}` : ""} (model ${model}).`, next: r.status === 400 || r.status === 404, plain: noJson };
+    return { error: `Groq returned ${r.status}${msg ? `: ${msg}` : ""} (model ${model}).`, next: r.status === 400 || r.status === 404, plain: noJson, limits };
   }
-  const j = (await r.json().catch(() => null)) as { choices?: { message?: { content?: string } }[] } | null;
+  const j = (await r.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
+  const usage: Usage = { prompt: j?.usage?.prompt_tokens ?? 0, completion: j?.usage?.completion_tokens ?? 0 };
+  const limits = limitsOf(r.headers);
   const text = j?.choices?.[0]?.message?.content;
-  if (!text) return { error: "Groq sent an empty answer.", next: true };
+  if (!text) return { error: "Groq sent an empty answer.", next: true, usage, limits };
   const data = parse(text);
-  return data === null ? { error: "The AI answered in an unexpected format. Try again.", next: true } : { data };
+  return data === null ? { error: "The AI answered in an unexpected format. Try again.", next: true, usage, limits } : { data, usage, limits };
 }
 
 export async function groqCall(system: string, user: string, opts: Opts = {}): Promise<AiResult> {
   const key = process.env.GROQ_API_KEY;
   if (!key) return { error: "AI is not set up. Add GROQ_API_KEY." };
+  const t0 = Date.now();
   const tried: string[] = [];
+  const used: Usage = { prompt: 0, completion: 0 };
+  let limits: Limits = {};
+  const take = (r: Once) => { if (r.usage) { used.prompt += r.usage.prompt; used.completion += r.usage.completion; } if (r.limits) limits = { ...limits, ...Object.fromEntries(Object.entries(r.limits).filter(([, v]) => v !== undefined)) }; };
+  const record = (ok: boolean, error?: string) => void logAi({ source: opts.source ?? "other", note: opts.note, model: tried[tried.length - 1] ?? "", ok, error, promptTokens: used.prompt, completionTokens: used.completion, ms: Date.now() - t0, tried: tried.length, ...limits });
   let last: Once = { error: "The AI did not answer." };
   for (const model of await candidates(key)) {
     tried.push(model);
     let res = await once(key, model, system, user, opts, true);
-    if ("error" in res && res.plain) res = await once(key, model, system, user, opts, false); // this model has no JSON mode
-    if ("data" in res) return { data: res.data };
+    take(res);
+    if ("error" in res && res.plain) { res = await once(key, model, system, user, opts, false); take(res); } // this model has no JSON mode
+    if ("data" in res) { record(true); return { data: res.data }; }
     last = res;
     if (!res.next) break; // a bad key or a rate limit will not get better with another model
   }
   console.error("groq:", (last as { error: string }).error, "tried:", tried.join(", "));
   const error = (last as { error: string }).error;
+  record(false, error);
   return { error: tried.length > 1 ? `${error} Models tried: ${tried.join(", ")}. If none are available to your Groq account, set GROQ_MODEL in your settings to one from console.groq.com.` : error };
 }
 

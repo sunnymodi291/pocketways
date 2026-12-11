@@ -61,6 +61,13 @@ export const userData = pgTable("user_data", {
   updated: integer("updated").notNull(),
 });
 
+/** One signed-in person's conversation with the trip assistant, so it follows them across devices. */
+export const chatThreads = pgTable("chat_threads", {
+  userId: text("user_id").primaryKey(),
+  messages: jsonb("messages").$type<{ role: "user" | "assistant"; text: string; at: number; places?: string[]; filters?: Record<string, unknown>; error?: boolean; links?: unknown[] }[]>().notNull().default([]),
+  updated: integer("updated").notNull(),
+});
+
 /* ---------- Auth.js tables (names and columns follow the Drizzle adapter) ---------- */
 export const authUsers = pgTable("user", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
@@ -275,6 +282,26 @@ export const auditLog = pgTable("audit_log", {
   actor: text("actor").notNull(),
   action: text("action").notNull(),
   detail: text("detail").notNull().default(""),
+});
+
+/** One row per call to Groq: counts and labels only, never what was asked or answered. Shown on the admin Waymate page. */
+export const aiLog = pgTable("ai_log", {
+  id: serial("id").primaryKey(),
+  at: integer("at").notNull(),
+  /** where the call came from: chat (Waymate), assist (the Ask bar), draft (admin drafts) */
+  source: text("source").notNull(),
+  /** a short label such as "weather" or "fare" for the kind of question */
+  note: text("note").notNull().default(""),
+  model: text("model").notNull().default(""),
+  ok: boolean("ok").notNull(),
+  error: text("error").notNull().default(""),
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  ms: integer("ms").notNull().default(0),
+  /** how many models were tried before one answered */
+  tried: integer("tried").notNull().default(1),
+  /** what Groq said was left of the allowance after this call */
+  reqLeft: integer("req_left"), reqLimit: integer("req_limit"), tokLeft: integer("tok_left"), tokLimit: integer("tok_limit"),
 });
 
 /**

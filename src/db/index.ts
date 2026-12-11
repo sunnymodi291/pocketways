@@ -14,6 +14,9 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS shared_trips (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, days INTEGER NOT NULL, travelers INTEGER NOT NULL DEFAULT 2, stay TEXT NOT NULL DEFAULT 'budget', month INTEGER NOT NULL, plan JSONB, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS destinations (id TEXT PRIMARY KEY, position INTEGER NOT NULL DEFAULT 0, data JSONB NOT NULL, updated INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS catalog_items (kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, data JSONB NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (kind, id))",
+  "CREATE TABLE IF NOT EXISTS chat_threads (user_id TEXT PRIMARY KEY, messages JSONB NOT NULL DEFAULT '[]', updated INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS ai_log (id SERIAL PRIMARY KEY, at INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', ok BOOLEAN NOT NULL, error TEXT NOT NULL DEFAULT '', prompt_tokens INTEGER NOT NULL DEFAULT 0, completion_tokens INTEGER NOT NULL DEFAULT 0, ms INTEGER NOT NULL DEFAULT 0, tried INTEGER NOT NULL DEFAULT 1, req_left INTEGER, req_limit INTEGER, tok_left INTEGER, tok_limit INTEGER)",
+  "CREATE INDEX IF NOT EXISTS ai_log_at_idx ON ai_log (at)",
   "CREATE TABLE IF NOT EXISTS google_calendars (user_id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, dest_id TEXT NOT NULL, from_id TEXT NOT NULL, start_date TEXT, days INTEGER, month INTEGER, threshold INTEGER, created INTEGER NOT NULL, sent JSONB NOT NULL DEFAULT '{}')",
   "CREATE TABLE IF NOT EXISTS split_groups (id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, data JSONB NOT NULL DEFAULT '{}', created INTEGER NOT NULL, updated INTEGER NOT NULL)",
@@ -44,7 +47,7 @@ const DDL = [
 ];
 
 /** Every table created above. Keep in step with DDL. */
-const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "affiliate_clicks", "error_log", "fare_history", "pack_lists", "error_daily", "funnel_events", "behavior_events", "visit_users", "trip_hubs", "fare_tips", "push_subs", "push_log", "push_scheduled"];
+const TABLE_NAMES = ["polls", "votes", "rate_limits", "user", "account", "session", "verificationToken", "user_data", "chat_threads", "shared_trips", "reminders", "destinations", "catalog_items", "split_groups", "trip_comments", "trip_reactions", "staff", "staff_requests", "catalog_changes", "google_calendars", "site_settings", "trip_bookings", "audit_log", "ai_log", "affiliate_clicks", "error_log", "fare_history", "pack_lists", "error_daily", "funnel_events", "behavior_events", "visit_users", "trip_hubs", "fare_tips", "push_subs", "push_log", "push_scheduled"];
 const TABLE_COUNT = TABLE_NAMES.length;
 
 // Columns added after the first release. Safe to run on any database: they only add what is missing.

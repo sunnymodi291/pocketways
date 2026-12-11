@@ -38,6 +38,7 @@ export const SETTING_DEFS = [
   { key: "feature.share", kind: "bool", group: "features", label: "Share trip links", blurb: "Off: nobody can create a new public trip link. Existing links still open.", default: true },
   { key: "feature.comments", kind: "bool", group: "features", label: "Comments and reactions on shared trips", blurb: "Off: nobody can add comments, suggestions or reactions. What is already there stays visible.", default: true },
   { key: "feature.reminders", kind: "bool", group: "features", label: "Reminders and fare alerts", blurb: "Off: nobody can set a new reminder or fare alert. Ones already set keep working (turn the matching email off to pause them).", default: true },
+  { key: "feature.chat", kind: "bool", group: "features", label: "Trip chat", blurb: "Off: the AI trip assistant stops answering. The search bar and the planner keep working.", default: true },
   { key: "feature.editorRequests", kind: "bool", group: "features", label: "Editor requests", blurb: "Off: the \"become an editor\" request stops accepting new requests.", default: true },
 
   // limits: how much one person or address can do. Lowering a limit never removes what already exists.

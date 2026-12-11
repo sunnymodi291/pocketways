@@ -43,6 +43,7 @@ export default function Page() {
             ["Sessions", "A session token and its expiry so you stay signed in.", "Only if you sign in"],
             ["Google Calendar access", "An access token and refresh token, and the permission granted, so we can add events when you ask.", "Only if you allow calendar access"],
             ["Your plans", "Saved trips and itineraries you edited (as you changed them).", "Stored on your device; synced to your account if you sign in"],
+            ["Trip assistant chat", "Your messages to Waymate and its answers. Kept on your device; if you sign in, also saved to your account so the chat follows you to other devices. Messages older than 7 days are dropped. Clear chat erases them; signing out wipes this device's copy; deleting your account removes it.", "Stored on your device; synced to your account if you sign in"],
             ["Price-drop tips", "Only if you turn them on: the city you fly from, the places in your saved trips, and which tips we already emailed, plus your account email. Turn off or delete any time; every email has a stop link.", "Only if you turn them on"],
             ["Notifications", "Only if you turn them on, per device: your browser's push address, linked to your account if you are signed in, so alerts can reach that device. Turn off in Account or in your browser settings; deleting your account removes it."],
             ["Reminders", "Trip reminders and fare alerts you ask for: the destination, trip dates or fare limit, and your account email so we can send them.", "Only if you ask for one"],

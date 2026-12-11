@@ -82,7 +82,7 @@ export async function draftDestination(input: DraftInput, ctx: { vibeIds: string
   const system = SYSTEM.replace("{VIBES}", ctx.vibeIds.join(", ")).replace("{VISA}", input.intl ? ", visaEasy" : "").replace("{VISAKEYS}", input.intl ? ", visaEasy, visa (one line about visa for Indian passport holders)" : "");
   const place = [input.name, input.state, input.country].filter(Boolean).join(", ");
   const user = `Write the data for: ${place}${input.lat != null ? ` (latitude ${input.lat}, longitude ${input.lng})` : ""}.${ctx.example ? `\nHere is an existing entry, to match its style and level of detail (do not copy it):\n${example(ctx.example)}` : ""}`;
-  const res = await groqCall(system, user);
+  const res = await groqCall(system, user, { source: "draft", note: "text" });
   if ("error" in res) return res;
   return sanitizeDraft(res.data, { vibeIds: ctx.vibeIds, intl: input.intl });
 }
@@ -127,7 +127,7 @@ export async function suggestTrending(existing: { id: string; name: string }[], 
 Only real leisure destinations that suit trips of 3 to 7 days. Mix famous places with rising or offbeat ones. Include about 14 in India and 10 abroad.
 Never include any place, or any town or area close to one, from the exclusion list: those are already covered.`;
   const user = `It is ${month}. Which 24 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already covered): ${existing.map((e) => e.name).join("; ")}`;
-  const res = await groqCall(system, user, { maxTokens: 6000, timeoutMs: 40_000 });
+  const res = await groqCall(system, user, { maxTokens: 6000, timeoutMs: 40_000, source: "draft", note: "place" });
   if ("error" in res) return res;
   const raw = (res.data as { destinations?: unknown })?.destinations;
   return { trends: parseTrending(res.data, existing), suggested: Array.isArray(raw) ? raw.length : 0 };

@@ -10,6 +10,7 @@ import {
   Repeat,
   MousePointerClick,
   BellRing,
+  Bot,
   Bug,
   Building2,
   ClipboardCheck,
@@ -46,6 +47,7 @@ import { JourneysSection } from "./journeys-section";
 import { RetentionSection } from "./retention-section";
 import { ChangesSection, useChanges } from "./changes-section";
 import { ErrorsSection } from "./errors-section";
+import { WaymateSection } from "./waymate-section";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
@@ -199,6 +201,12 @@ const NAV: {
         label: "Errors",
         blurb: "Errors from the server, the daily job and visitors' browsers, grouped, with how often each happened.",
         icon: Bug,
+      },
+      {
+        key: "waymate",
+        label: "Waymate & AI",
+        blurb: "How the trip assistant and the other AI features are doing: tokens used, how often they worked, what is left of the Groq allowance, and the latest calls.",
+        icon: Bot,
       },
       {
         key: "notifications",
@@ -531,6 +539,7 @@ const groupOf = (k: Key) => GROUPS.find((g) => g.items.some((i) => i.key === k))
             {key === "notifications" && admin && <NotificationsSection />}
             {key === "audit" && admin && <AuditSection />}
             {key === "errors" && admin && <ErrorsSection onChange={loadErrors} />}
+            {key === "waymate" && admin && <WaymateSection />}
           {key === "activity" && admin && <ActivitySection />}
             {key === "overview" && admin && (
               <OverviewSection

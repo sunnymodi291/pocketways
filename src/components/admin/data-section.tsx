@@ -1,13 +1,13 @@
 "use client";
 
-import { BedDouble, BellRing, Car, ChevronDown, ChevronLeft, ChevronRight, Download, ShoppingBag, Ticket, Utensils, type LucideIcon, ExternalLink, Link2, Loader2, Receipt, Search, Trash2, TrendingDown, Users, Vote } from "lucide-react";
+import { BedDouble, BellRing, Car, ChevronDown, Download, ShoppingBag, Ticket, Utensils, type LucideIcon, ExternalLink, Link2, Loader2, Receipt, Search, Trash2, TrendingDown, Users, Vote } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dropdown } from "@/components/kit";
 import { downloadXlsx } from "@/lib/xlsx";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ConfirmDialog, EmptyState } from "./ui";
+import { ConfirmDialog, EmptyState, Pagination } from "./ui";
 import { MONTHS, destOf, fmt, originOf } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 
@@ -779,19 +779,7 @@ export function DataSectionView({ section }: { section: DataSection }) {
         </ul>
         </>
       )}
-      {total > 0 && (
-        <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-3 py-2.5 text-xs text-muted-foreground">
-          <span className="tabular-nums">Showing {(page - 1) * size + 1}–{Math.min(page * size, total)} of {total}</span>
-          <span className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5">Rows
-              <span className="w-[4.5rem]"><Dropdown label="Rows per page" value={String(size)} onChange={(v) => { setSize(Number(v)); setPage(1); }} options={[10, 25, 50, 100].map((n) => ({ v: String(n), label: String(n) }))} triggerClassName="h-8 bg-surface-2 px-2.5 text-xs" /></span>
-            </span>
-            <Button type="button" variant="outline" size="sm" disabled={page <= 1 || fetching} onClick={() => setPage((x) => x - 1)} aria-label="Previous page"><ChevronLeft /></Button>
-            <span className="min-w-16 text-center tabular-nums">Page {page} of {Math.max(1, Math.ceil(total / size))}</span>
-            <Button type="button" variant="outline" size="sm" disabled={page >= Math.ceil(total / size) || fetching} onClick={() => setPage((x) => x + 1)} aria-label="Next page"><ChevronRight /></Button>
-          </span>
-        </nav>
-      )}
+      {total > 0 && <Pagination page={page} size={size} total={total} busy={fetching} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} />}
       <ConfirmDialog open={!!asking} busy={!!busy} title={`Delete this ${cfg.noun}?`} text={asking ? cfg.confirm(asking) : ""} onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)} />
     </div>
   );

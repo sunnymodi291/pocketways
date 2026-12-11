@@ -3,8 +3,10 @@
 import { useAccount } from "@/lib/use-account";
 import { SignInButton } from "./sign-in";
 import { UserMenu } from "./user-menu";
-import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, PlaneTakeoff, Receipt, Route, Sun, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarRange, Heart, MapPin, Menu, Moon, PlaneTakeoff, Receipt, Route, Sparkles, Sun, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { AskBarInline, AskBarPanel } from "./ask-bar";
 import { useTheme } from "@/lib/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ORIGINS } from "@/lib/catalog-store";
@@ -73,7 +75,7 @@ function Tagline() {
     </>
   );
   const cls =
-    "group/tl hidden min-w-0 max-w-[340px] items-center gap-2 rounded-full bg-surface-2/60 px-3 py-1.5 text-muted-foreground transition-colors duration-300 hover:bg-surface-2 hover:text-foreground min-[1100px]:flex";
+    "group/tl hidden h-9 max-w-[300px] min-w-0 items-center gap-2 rounded-lg bg-surface-2/70 px-3 text-muted-foreground transition-colors duration-300 hover:bg-surface-2 hover:text-foreground min-[1500px]:flex";
   const hover = {
     onMouseEnter: () => (paused.current = true),
     onMouseLeave: () => (paused.current = false),
@@ -101,7 +103,16 @@ export function Logo({ className, icon = "size-[18px]" }: { className?: string; 
   );
 }
 
-export function Header({ onHome, transparent }: { onHome?: () => void; transparent?: boolean }) {
+export function Header({ onHome, onFind, transparent }: { onHome?: () => void; /** starts the planner on the home page; elsewhere the bar sends people home to it */ onFind?: () => void; transparent?: boolean }) {
+  const router = useRouter();
+  const path = usePathname();
+  const [askOpen, setAskOpen] = useState(false);
+  const found = () => {
+    setAskOpen(false);
+    if (onFind && path === "/") return onFind();
+    useTrip.getState().start();
+    router.push("/");
+  };
   const { isLoaded, isSignedIn } = useAccount();
   const saved = useTrip((s) => s.saved);
   const openSaved = useTrip((s) => s.openSaved);
@@ -124,6 +135,8 @@ export function Header({ onHome, transparent }: { onHome?: () => void; transpare
     <header
       className={cn(
         "fixed inset-x-3 top-3 z-40 flex h-14 print:hidden items-center justify-between gap-3 rounded-2xl border pr-2 pl-4 transition-colors duration-300",
+        // wide screens: three fixed zones, so the search box stays put whatever the rotating tip says
+        "min-[1100px]:grid min-[1100px]:grid-cols-[minmax(max-content,1fr)_minmax(240px,440px)_auto]",
         transparent ? "border-transparent bg-transparent" : "border-line bg-surface",
       )}
     >
@@ -139,7 +152,11 @@ export function Header({ onHome, transparent }: { onHome?: () => void; transpare
         </Link>
         <Tagline />
       </div>
+      <AskBarInline onFind={found} className="hidden w-full min-[1100px]:flex" />
       <nav className="flex items-center gap-1">
+        <button type="button" className={cn(btn, "w-9 justify-center px-0 min-[1100px]:hidden")} aria-label={askOpen ? "Close trip search" : "Describe your trip"} aria-expanded={askOpen} onClick={() => setAskOpen((v) => !v)}>
+          {askOpen ? <X className="size-4" /> : <Sparkles className="size-4 text-primary" />}
+        </button>
         {!(isLoaded && isSignedIn) && (
           <>
         <button type="button" className={cn(btn, "max-sm:hidden")} onClick={() => openSaved()} aria-label="My trips">
@@ -238,6 +255,11 @@ export function Header({ onHome, transparent }: { onHome?: () => void; transpare
         </Sheet>
       </nav>
     </header>
+    {askOpen && (
+      <div className="fixed inset-x-3 top-[72px] z-40 rounded-2xl border border-line bg-surface p-3 shadow-lg min-[1100px]:hidden print:hidden">
+        <AskBarPanel onFind={found} />
+      </div>
+    )}
     </>
   );
 }
