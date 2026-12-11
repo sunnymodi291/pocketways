@@ -63,7 +63,7 @@ function PlaceRow({ row, people, month, best, rank }: { row: MeetRow; people: Pe
         {row.season === "peak" && <span className="rounded-full bg-good/15 px-2 py-0.5 text-good">Best in {MONTHS[month - 1]}</span>}
         {row.season === "off" && <span className="rounded-full bg-bad/15 px-2 py-0.5 text-bad">Off-season</span>}
       </div>
-      <ul className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-y-2">
         {row.costs.map((c) => {
           const p = by.get(c.id);
           if (!p) return null;
@@ -122,7 +122,7 @@ export function GroupCosts({ dests, dates, lockedDate, lockedDest, people, canAd
       {more.length > 0 && (
         <div>
           <p className="mb-2 text-sm font-semibold">Other places that suit everyone</p>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {more.map((r) => { const d = destOf(r.id); return d ? (
               <li key={r.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-line p-2.5">
                 <span className="grid size-9 place-items-center rounded-lg bg-primary/10"><DestIcon d={d} className="size-4" /></span>
