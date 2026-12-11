@@ -124,10 +124,10 @@ export async function suggestTrending(existing: { id: string; name: string }[], 
   const month = when.toLocaleString("en-IN", { month: "long", year: "numeric" });
   const system = `You are a travel analyst for Pocketways, a budget trip planner for Indian travellers. Reply with one JSON object only: {"destinations":[{"name","region","countryCode","why","season","monthly","yearlyVisitors"}]}.
 "name" is the well-known place name on its own (one place, not a bundle), "region" the state or region, "countryCode" the two-letter country code, "why" one short sentence on why Indian travellers are heading there around now (at most 120 characters), "season" the best months to go, like "Nov-Feb". "monthly" is an array of exactly 12 numbers: your best estimate of the percentage of the year's visitors who come in each month, January first, adding up to about 100. "yearlyVisitors" is your rough estimate of the number of tourist visits in a year, as a plain integer.
-Only real leisure destinations that suit trips of 3 to 7 days. Mix famous places with rising or offbeat ones. Include about 14 in India and 10 abroad.
+Only real leisure destinations that suit trips of 3 to 7 days. Mix famous places with rising or offbeat ones. Include about 10 in India and 6 abroad.
 Never include any place, or any town or area close to one, from the exclusion list: those are already covered.`;
-  const user = `It is ${month}. Which 24 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already covered): ${existing.map((e) => e.name).join("; ")}`;
-  const res = await groqCall(system, user, { maxTokens: 6000, timeoutMs: 40_000, source: "draft", note: "place" });
+  const user = `It is ${month}. Which 16 destinations are trending with Indian travellers right now or are about to be in the next 2 to 3 months?\nExclusion list (already covered): ${existing.map((e) => e.name).join("; ")}`;
+  const res = await groqCall(system, user, { maxTokens: 4000, timeoutMs: 40_000, fast: true, source: "draft", note: "place" });
   if ("error" in res) return res;
   const raw = (res.data as { destinations?: unknown })?.destinations;
   return { trends: parseTrending(res.data, existing), suggested: Array.isArray(raw) ? raw.length : 0 };

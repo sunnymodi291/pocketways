@@ -26,6 +26,16 @@ export function NoData({ text = "Try a longer time range or another filter.", he
   );
 }
 
+/**
+ * Hands back the same array while its contents are unchanged. A parent that rebuilds the data on every render would
+ * otherwise make the chart play its animation again each time, which looks like it loading several times.
+ */
+function useSame<T>(value: T): T {
+  const last = useRef(value);
+  if (last.current !== value && JSON.stringify(last.current) !== JSON.stringify(value)) last.current = value;
+  return last.current;
+}
+
 const TICK = { fontSize: 10, fill: "var(--muted-foreground)" };
 
 /** The small card that follows the pointer. */
@@ -47,7 +57,8 @@ const describe = (data: Point[], unit?: string) => {
 };
 
 /** Columns, one per point. Used for counts per day, per week or per weekday. */
-export function ColumnChart({ data, tone = "text-primary", unit, height = 128, fills, mark, outline, bare, className }: { /** no day labels under the columns, for a small chart inside a card */ bare?: boolean; data: Point[]; tone?: string; unit?: string; height?: number; /** columns that stand out at full strength; the rest are softened */ mark?: number[]; /** one column to ring */ outline?: number; /** a fill class per column (like "fill-good"), to colour some columns differently */ fills?: string[]; className?: string }) {
+export function ColumnChart({ data: raw, tone = "text-primary", unit, height = 128, fills, mark, outline, bare, className }: { /** no day labels under the columns, for a small chart inside a card */ bare?: boolean; data: Point[]; tone?: string; unit?: string; height?: number; /** columns that stand out at full strength; the rest are softened */ mark?: number[]; /** one column to ring */ outline?: number; /** a fill class per column (like "fill-good"), to colour some columns differently */ fills?: string[]; className?: string }) {
+  const data = useSame(raw);
   const max = Math.max(0, ...data.map((d) => d.n));
   const [hot, setHot] = useState<number | null>(null); // the column under the pointer
   if (!bare && max <= 0) return <NoData height={height} className={className} />;
@@ -67,8 +78,9 @@ export function ColumnChart({ data, tone = "text-primary", unit, height = 128, f
 }
 
 /** A line over time with a soft shade under it, in the chart's own colour, and a dot that follows the pointer. Reads better than columns when there are many days. */
-export function TrendChart({ data, tone = "text-primary", unit, height = 128, className }: { data: Point[]; tone?: string; unit?: string; height?: number; className?: string }) {
+export function TrendChart({ data: raw, tone = "text-primary", unit, height = 128, className }: { data: Point[]; tone?: string; unit?: string; height?: number; className?: string }) {
   // every chart needs its own gradient id, or all charts on the page paint with the first one's colour
+  const data = useSame(raw);
   const fillId = `trend-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (!data.some((d) => d.n > 0)) return <NoData height={height} className={className} />;
   return (
@@ -101,7 +113,8 @@ function DonutTip({ active, payload, format }: { active?: boolean; payload?: { n
 }
 
 /** A ring split into parts. Each part brings its own fill class (like "fill-primary") so it matches the rest of the page. */
-export function DonutChart({ parts, label, format = (n) => n.toLocaleString("en-IN"), className }: { parts: { name: string; value: number; fill: string }[]; label: string; format?: (n: number) => string; className?: string }) {
+export function DonutChart({ parts: raw, label, format = (n) => n.toLocaleString("en-IN"), className }: { parts: { name: string; value: number; fill: string }[]; label: string; format?: (n: number) => string; className?: string }) {
+  const parts = useSame(raw);
   if (!parts.some((p) => p.value > 0)) return <div className={cn("grid size-44 shrink-0 place-items-center rounded-full border-[10px] border-surface-2 text-center text-xs text-muted-foreground", className)} role="img" aria-label="No data found">No data</div>;
   return (
     <div className={cn("size-44 shrink-0", className)} role="img" aria-label={label}>
@@ -123,9 +136,10 @@ const cut = (t: string) => (t.length > 17 ? t.slice(0, 16) + "…" : t);
  * Horizontal bars with a name on the left and a value on the right: rankings, steps of a funnel, kinds of things made.
  * `fills` can give each bar its own class (like "fill-primary"); `note` can swap the number at the end for text.
  */
-export function BarList({ rows, tone = "text-primary", unit, fills, note, className }: {
+export function BarList({ rows: raw, tone = "text-primary", unit, fills, note, className }: {
   rows: { name: string; value: number }[]; tone?: string; unit?: string; fills?: string[]; note?: (row: { name: string; value: number }, i: number) => string; className?: string;
 }) {
+  const rows = useSame(raw);
   const [hot, setHot] = useState<number | null>(null);
   // on a phone the name column and the value text are made narrower so the bars still get room
   const box = useRef<HTMLDivElement>(null);

@@ -13,6 +13,7 @@ import { Badge, EmptyState, MonthStrip, Segmented } from "./ui";
 
 export type Prefill = { name: string; countryCode?: string };
 const DISMISSED = "tw-admin-dismissed-trends";
+const madeAgo = (sec: number) => { const x = Math.max(0, Date.now() / 1000 - sec); return x < 60 ? "just now" : x < 3600 ? `${Math.floor(x / 60)} min ago` : x < 86400 ? `${Math.floor(x / 3600)} h ago` : `${Math.floor(x / 86400)} d ago`; };
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
 const countryName = (code: string) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { return code; } };
 
@@ -21,6 +22,7 @@ export function useTrending(existingNames: string[]) {
   const [trends, setTrends] = useState<Trend[] | null>(null);
   const [suggested, setSuggested] = useState(0);
   const [configured, setConfigured] = useState(true);
+  const [at, setAt] = useState<number | null>(null); // when the saved ideas were made; null when none were made yet
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
@@ -32,8 +34,8 @@ export function useTrending(existingNames: string[]) {
     setLoading(true);
     setError("");
     fetch(`/api/admin/trending${refresh ? "?refresh=1" : ""}`)
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't load trending places"); return j as { configured: boolean; trends: Trend[]; suggested?: number }; })
-      .then((j) => { setConfigured(j.configured); setTrends(j.trends); setSuggested(j.suggested ?? j.trends.length); })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't load trending places"); return j as { configured: boolean; trends: Trend[]; suggested?: number; at?: number | null }; })
+      .then((j) => { setConfigured(j.configured); setTrends(j.trends); setSuggested(j.suggested ?? j.trends.length); setAt(j.at ?? null); })
       .catch((e: Error) => { setError(e.message); setTrends((t) => t ?? []); })
       .finally(() => setLoading(false));
   }, []);
@@ -50,7 +52,7 @@ export function useTrending(existingNames: string[]) {
   const restoreAll = () => save(dismissed.filter((x) => !hidden.some((t) => norm(t.name) === x)));
   // ideas the AI gave that are not in the list: places you already cover, and repeats
   const covered = Math.max(0, suggested - open.length);
-  return { visible, hidden, loaded: trends !== null, configured, error, loading, refresh: () => load(true), dismiss, restore, restoreAll, suggested, covered };
+  return { visible, hidden, loaded: trends !== null, configured, error, loading, refresh: () => load(true), at, dismiss, restore, restoreAll, suggested, covered };
 }
 export type Trending = ReturnType<typeof useTrending>;
 
@@ -83,28 +85,37 @@ function VisitorBars({ monthly, yearly, best }: { monthly: number[]; yearly?: nu
   );
 }
 
-/** Three overview charts for the ideas on screen: who draws the crowds, when they all peak, and India against abroad. */
-function TrendCharts({ list }: { list: Trend[] }) {
-  const byYear = [...list].filter((t) => t.yearly).sort((a, b) => (b.yearly ?? 0) - (a.yearly ?? 0)).slice(0, 6);
-  const withMonths = list.filter((t) => t.monthly);
-  const season = MONTH.map((m, i) => ({ label: m, n: withMonths.length ? Math.round((withMonths.reduce((a, t) => a + (t.monthly?.[i] ?? 0), 0) / withMonths.length) * 10) / 10 : 0 }));
-  const abroad = list.filter((t) => t.countryCode && t.countryCode !== "IN").length;
-  const india = list.length - abroad;
-  const Panel = ({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) => (
+/** A titled box around one chart. Kept outside TrendCharts: a component made inside another is a new component on every render, which remounts its charts and replays their animation. */
+function Panel({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) {
+  return (
     <section className="min-w-0 rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3"><b className="text-sm">{title}</b>{aside && <span className="text-xs text-muted-foreground">{aside}</span>}</div>
       {children}
     </section>
   );
+}
+
+/** Three overview charts for the ideas on screen: who draws the crowds, when they all peak, and India against abroad. */
+function TrendCharts({ list, order }: { list: Trend[]; order: "visitors" | "now" | "found" }) {
+  const now = new Date().getMonth();
+  // the charts follow the sort: they show the first few places of the list as it is ordered on screen
+  const top = list.slice(0, 6);
+  const byNow = order === "now";
+  const bars = byNow ? top.map((t) => ({ name: t.name, value: t.monthly?.[now] ?? 0 })) : top.filter((t) => t.yearly).map((t) => ({ name: t.name, value: t.yearly ?? 0 }));
+  const withMonths = top.filter((t) => t.monthly);
+  const season = MONTH.map((m, i) => ({ label: m, n: withMonths.length ? Math.round((withMonths.reduce((a, t) => a + (t.monthly?.[i] ?? 0), 0) / withMonths.length) * 10) / 10 : 0 }));
+  const abroad = top.filter((t) => t.countryCode && t.countryCode !== "IN").length;
+  const india = top.length - abroad;
+  const of = list.length > top.length ? `top ${top.length} of ${list.length}` : `${list.length} ideas`;
   return (
     <div className="mb-4 grid gap-4 lg:grid-cols-3">
-      <Panel title="Most visitors a year" aside="AI estimate">
-        {byYear.length ? <BarList unit="visitors" rows={byYear.map((t) => ({ name: t.name, value: t.yearly ?? 0 }))} note={(r) => lakhs(r.value)} /> : <p className="py-6 text-center text-sm text-muted-foreground">No visitor estimates yet.</p>}
+      <Panel title={byNow ? `Busiest in ${MONTH_FULL[now]}` : order === "found" ? "Visitors a year, as suggested" : "Most visitors a year"} aside={byNow ? "% of the year's visitors" : "AI estimate"}>
+        {bars.length ? <BarList unit={byNow ? "% of the year" : "visitors"} rows={bars} note={byNow ? (r) => `${r.value}%` : (r) => lakhs(r.value)} /> : <p className="py-6 text-center text-sm text-muted-foreground">No visitor estimates yet.</p>}
       </Panel>
-      <Panel title="When these places peak" aside="average share of the year">
+      <Panel title="When these places peak" aside={`average share of the year · ${of}`}>
         {withMonths.length ? <ColumnChart unit="% of the year" height={140} data={season} /> : <p className="py-6 text-center text-sm text-muted-foreground">No monthly estimates yet.</p>}
       </Panel>
-      <Panel title="India or abroad" aside={`${list.length} ideas`}>
+      <Panel title="India or abroad" aside={of}>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <DonutChart label="Ideas in India and abroad" parts={[{ name: "In India", value: india, fill: "fill-primary" }, { name: "Abroad", value: abroad, fill: "fill-blue" }].filter((p) => p.value > 0)} format={(n) => `${n} ideas`} className="size-36" />
           <ul className="space-y-1.5 text-sm">
@@ -183,8 +194,8 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Why tr={tr} />
-        <Button type="button" variant="outline" size="sm" onClick={tr.refresh} disabled={tr.loading}>{tr.loading ? <Loader2 className="animate-spin" /> : <RefreshCw />} Find new ideas</Button>
+        <div className="min-w-0"><Why tr={tr} />{tr.at && <p className="text-xs text-muted-foreground">Last asked {madeAgo(tr.at)}. Saved, so reopening costs nothing.</p>}</div>
+        <Button type="button" variant="outline" size="sm" onClick={tr.refresh} disabled={tr.loading}>{tr.loading ? <Loader2 className="animate-spin" /> : <RefreshCw />} {tr.at ? "Find new ideas" : "Find trending places"}</Button>
       </div>
       {tr.configured && tr.visible.length > 0 && (
         <div className="mb-4 grid gap-3 sm:flex sm:flex-wrap sm:items-end sm:justify-between">
@@ -237,6 +248,8 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
         <EmptyState icon={TrendingUp} title="Turn on AI to see trending places" text="Add GROQ_API_KEY (a free key from console.groq.com) to your settings, then reload this page." />
       ) : !tr.loaded ? (
         <div className="space-y-2"><Skeleton className="h-36 w-full" /><Skeleton className="h-36 w-full" /><Skeleton className="h-36 w-full" /></div>
+      ) : !tr.at && !tr.error ? (
+        <EmptyState icon={TrendingUp} title="No ideas yet" text="Ask the AI which places Indian travellers are heading to that you do not cover. It takes about 20 seconds and uses roughly 5,000 tokens, so it only runs when you ask." action={<Button type="button" onClick={tr.refresh} disabled={tr.loading}>{tr.loading ? <Loader2 className="animate-spin" /> : <TrendingUp />} Find trending places</Button>} />
       ) : tr.error && !tr.visible.length ? (
         <EmptyState icon={TrendingUp} title="Couldn't load trending places" text={tr.error} action={<Button type="button" variant="outline" onClick={tr.refresh}>Try again</Button>} />
       ) : !shown.length ? (
@@ -244,7 +257,7 @@ export function TrendingSection({ tr, onAdd }: { tr: Trending; onAdd: (p: Prefil
           action={!tr.visible.length ? <Button type="button" variant="outline" onClick={tr.refresh} disabled={tr.loading}>Find new ideas</Button> : undefined} />
       ) : (
         <>
-          <TrendCharts list={shown} />
+          <TrendCharts list={shown} order={order} />
           <ul className="grid gap-3">{shown.map((t) => <Card key={t.name} t={t} onAdd={() => onAdd({ name: t.name, countryCode: t.countryCode })} onDismiss={() => tr.dismiss(t)} />)}</ul>
           <p className="mt-4 text-[11px] text-muted-foreground">Visitor numbers are the AI&apos;s estimates from general tourism knowledge, not official counts. Use them to compare months and places, not as exact figures.</p>
         </>
@@ -264,6 +277,8 @@ export function TrendingPreview({ tr, onAdd, onAll }: { tr: Trending; onAdd: (p:
         <p className="mt-3 text-sm text-muted-foreground">Add a GROQ_API_KEY to see which places travellers want that you do not cover yet.</p>
       ) : !tr.loaded ? (
         <div className="mt-3 space-y-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div>
+      ) : !tr.at && !tr.error ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted-foreground">No ideas yet. Ask the AI when you want some.</p><Button type="button" size="sm" variant="outline" onClick={tr.refresh} disabled={tr.loading}>{tr.loading ? <Loader2 className="animate-spin" /> : <TrendingUp />} Find trending places</Button></div>
       ) : !tr.visible.length ? (
         <p className="mt-3 text-sm text-muted-foreground">{tr.error || `You cover everything that is trending right now${tr.suggested ? ` (${tr.suggested} ideas checked)` : ""}.`}{tr.hidden.length > 0 && <> <button type="button" onClick={onAll} className="font-medium text-primary hover:underline">Review {tr.hidden.length} hidden</button></>}</p>
       ) : (
