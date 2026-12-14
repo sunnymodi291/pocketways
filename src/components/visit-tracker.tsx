@@ -35,6 +35,17 @@ function nameOf(el: Element): string {
   return text.slice(0, 40) || el.tagName.toLowerCase();
 }
 
+/** For a plain container that was clicked: its tag and the named area it sits in ("div in Map of trips"), so a dead click can be found. Only fixed interface names, never typed text. */
+function areaOf(el: Element): string {
+  const tag = el.tagName.toLowerCase();
+  for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
+    const n = p.getAttribute("aria-label") || p.getAttribute("data-track") || (p.id ? p.id : "") || p.querySelector(":scope > h1, :scope > h2, :scope > header h1, :scope > header h2")?.textContent || "";
+    const t = n.replace(/\s+/g, " ").trim().slice(0, 24);
+    if (t && !/\d{4,}|@/.test(t)) return p === el ? tag + " " + t : tag + " in " + t;
+  }
+  return tag;
+}
+
 /**
  * Notes where a visitor goes and what they click, for the admin's User journeys page. Anonymous for everyone: only a temporary
  * id that disappears when the tab closes. Only after the visitor pressed Allow is a device id added and a signed-in visit
@@ -75,7 +86,7 @@ export function VisitTracker() {
         const c = t.closest(CONTROLS);
         if (c) { if (c.closest("[data-no-track]")) return; push({ k: "c", p: location.pathname, l: nameOf(c), s: secs(), ...at(ev) }); }
         else if (getComputedStyle(t).cursor === "pointer") push({ k: "c", p: location.pathname, l: nameOf(t), s: secs(), ...at(ev) }); // a card or row that reacts to clicks
-        else push({ k: "d", p: location.pathname, l: t.childElementCount === 0 ? nameOf(t) : t.tagName.toLowerCase(), s: secs(), ...at(ev) }); // looks plain, does nothing
+        else push({ k: "d", p: location.pathname, l: t.childElementCount === 0 ? nameOf(t) : areaOf(t), s: secs(), ...at(ev) }); // looks plain, does nothing
       } catch { /* never throw */ }
     };
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
