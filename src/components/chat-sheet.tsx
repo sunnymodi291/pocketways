@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Check, Copy, ExternalLink, MessageCircle, Plane, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, Copy, ExternalLink, MapPin, MessageCircle, Plane, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,8 +13,20 @@ import { destOf } from "@/lib/engine";
 import { logClick } from "@/lib/track";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const STARTERS = ["Where can I go for 3 days under ₹10k?", "Is Goa good in July?", "Plan 4 days in Manali", "Best places for a couple in December"];
+/** A small label that appears on hover or keyboard focus. Sits above the chat window, which is itself above the page. */
+function Tip({ label, children }: { label: string; children: React.ReactElement }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent side="top" sideOffset={6} className="z-[100]">{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 const FOLLOW = ["Make it cheaper", "Best month to go?", "Plan it day by day"];
 const dayKey = (t: number) => new Date(t).toDateString();
 /** The day label above a run of messages, like a WhatsApp chat: Today, Yesterday, or the date. */
@@ -132,12 +144,21 @@ export function ChatSheet() {
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true); // follow the newest text only while they are at the bottom; scrolling up to read must not be pulled back down
   const toEnd = useCallback((force = false) => {
     const el = scroller.current;
     if (!el || (!force && !stick.current)) return;
     el.scrollTop = el.scrollHeight;
   }, []);
+  // whenever the conversation grows (typing, buttons appearing under an answer), stay pinned to the bottom if that is where they are
+  useEffect(() => {
+    const el = content.current;
+    if (!open || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => toEnd());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, toEnd]);
   const lastRole = messages[messages.length - 1]?.role;
   useEffect(() => { if (open) { stick.current = true; toEnd(true); } }, [open, toEnd]);
   useEffect(() => { if (lastRole === "user") { stick.current = true; toEnd(true); } else toEnd(); }, [messages, busy, lastRole, toEnd]); // a block body: an effect must not return anything but a cleanup function
@@ -161,11 +182,16 @@ export function ChatSheet() {
     try {
       const S = useTrip.getState().S;
       const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history, trip: { from: S.from, days: S.days, month: S.month, budget: S.budgetMode === "pp" ? S.budget : undefined, travelers: S.travelers } }) });
-      const j = (await r.json().catch(() => ({}))) as { reply?: string; places?: string[]; filters?: Record<string, unknown>; links?: Bubble["links"]; error?: string };
+      const j = (await r.json().catch(() => ({}))) as { reply?: string; places?: string[]; filters?: Record<string, unknown>; links?: Bubble["links"]; error?: string; left?: number };
+      if (typeof j.left === "number") setLeft((c) => ({ left: j.left as number, max: c?.max ?? 15 }));
+      if (r.status === 429) setLeft((c) => ({ left: 0, max: c?.max ?? 15 }));
       if (!r.ok || !j.reply) push({ role: "assistant", text: j.error || "Couldn't get an answer. Please try again.", error: true });
       else push({ role: "assistant", text: j.reply, places: j.places, filters: j.filters, links: (j.links ?? []).filter((l) => /^https:\/\//.test(l.href)), typing: true });
     } catch { push({ role: "assistant", text: "Couldn't reach the assistant. Check your connection and try again.", error: true }); }
-    finally { setBusy(false); input.current?.focus(); }
+    finally {
+      setBusy(false); input.current?.focus();
+      fetch("/api/chat", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { left?: number; max?: number } | null) => { if (j && typeof j.left === "number") setLeft({ left: j.left, max: j.max ?? 15 }); }).catch(() => {});
+    }
   };
 
   /** Drops the last answer (or the error) and asks the question before it again. */
@@ -179,6 +205,11 @@ export function ChatSheet() {
     useChat.getState().drop(last.id);
     void ask(q0.text, true);
   };
+  const [left, setLeft] = useState<{ left: number; max: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    fetch("/api/chat", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { left?: number; max?: number } | null) => { if (j && typeof j.left === "number") setLeft({ left: j.left, max: j.max ?? 15 }); }).catch(() => {});
+  }, [open]);
   const [copied, setCopied] = useState<number | null>(null);
   const copy = (id: number, text: string) => {
     navigator.clipboard?.writeText(text).then(() => { setCopied(id); setTimeout(() => setCopied((c) => (c === id ? null : c)), 1500); }, () => toast("Couldn't copy"));
@@ -200,11 +231,12 @@ export function ChatSheet() {
           <b className="block text-[15px] leading-tight font-semibold">{BOT_NAME}</b>
           <span className="block truncate text-xs text-muted-foreground" aria-live="polite">{status.text}</span>
         </div>
-        {messages.length > 0 && <button type="button" onClick={clear} title="Erase this conversation" className="flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:text-primary"><Trash2 className="size-4" />Clear chat</button>}
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" title="Close" className="grid size-9 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-200 hover:bg-surface-2 hover:text-foreground active:scale-90"><X className="size-5" /></button>
+        {messages.length > 0 && <Tip label="Clear chat"><button type="button" onClick={clear} aria-label="Clear chat" className="grid size-9 place-items-center rounded-full border border-line text-muted-foreground transition-colors hover:border-primary hover:text-primary"><Trash2 className="size-4" /></button></Tip>}
+        <Tip label="Close"><button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="grid size-9 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-200 hover:bg-surface-2 hover:text-foreground active:scale-90"><X className="size-5" /></button></Tip>
       </header>
 
-      <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+        <div ref={content} className="space-y-4">
         <div className="flex items-start gap-2">
           <Avatar />
           <div className="max-w-[82%] rounded-2xl rounded-tl-md bg-surface-2 px-3.5 py-2.5 text-sm leading-relaxed">
@@ -231,8 +263,8 @@ export function ChatSheet() {
               <div className={cn("rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-relaxed", m.error ? "border border-bad/40 bg-bad/10 text-bad" : "bg-surface-2")}>
                 <p className="whitespace-pre-wrap">{m.typing ? <Typed id={m.id} text={m.text} onTick={() => toEnd()} /> : m.text}</p>
                 {!m.typing && !!m.places?.length && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {m.places.map((id) => <button key={id} type="button" onClick={() => openPlace(id)} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary hover:text-primary">{destOf(id)?.name ?? id}</button>)}
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+                    {m.places.map((id) => <button key={id} type="button" onClick={() => openPlace(id)} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary hover:text-primary"><MapPin className="size-3 text-primary" />{destOf(id)?.name ?? id}</button>)}
                   </div>
                 )}
                 {!m.typing && m.filters && Object.keys(m.filters).length > 0 && (
@@ -253,24 +285,24 @@ export function ChatSheet() {
               )}
               {!m.typing && (
                 <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[10px] text-muted-foreground">
-                  <span className="mr-1">{BOT_NAME} · {time(m.at)}</span>
+                  <span className="mr-1 text-[11px]">{BOT_NAME} · {time(m.at)}</span>
                   {m.error ? (
                     i === messages.length - 1 && <button type="button" disabled={busy} onClick={retry} className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground"><RotateCcw className="size-3" /> Try again</button>
                   ) : (
                     <>
-                      <button type="button" onClick={() => copy(m.id, m.text)} title="Copy this answer" aria-label="Copy this answer" className="inline-flex items-center gap-1 rounded-full px-2 py-1 transition-colors hover:bg-surface-2 hover:text-foreground">{copied === m.id ? <Check className="size-3 text-good" /> : <Copy className="size-3" />}{copied === m.id ? "Copied" : "Copy"}</button>
-                      {i === messages.length - 1 && <button type="button" disabled={busy} onClick={retry} title="Ask again for a different answer" className="inline-flex items-center gap-1 rounded-full px-2 py-1 transition-colors hover:bg-surface-2 hover:text-foreground"><RotateCcw className="size-3" /> Retry</button>}
+                      <Tip label={copied === m.id ? "Copied" : "Copy answer"}><button type="button" onClick={() => copy(m.id, m.text)} aria-label="Copy this answer" className="grid size-7 place-items-center rounded-full transition-colors hover:bg-surface-2 hover:text-foreground">{copied === m.id ? <Check className="size-3.5 text-good" /> : <Copy className="size-3.5" />}</button></Tip>
+                      {i === messages.length - 1 && <Tip label="Ask again"><button type="button" disabled={busy} onClick={retry} aria-label="Ask again for a different answer" className="grid size-7 place-items-center rounded-full transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40"><RotateCcw className="size-3.5" /></button></Tip>}
                     </>
                   )}
                 </div>
               )}
-              {!m.typing && !m.error && !busy && i === messages.length - 1 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {FOLLOW.map((x) => <button key={x} type="button" onClick={() => void ask(x)} className="rounded-full border border-primary/40 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/10">{x}</button>)}
-                </div>
-              )}
             </div>
           </div>
+            )}
+            {m.role === "assistant" && !m.typing && !m.error && !busy && i === messages.length - 1 && (
+              <div className="-mt-1 flex flex-wrap gap-1.5 pl-10" aria-label="Quick follow-ups">
+                {FOLLOW.map((x) => <button key={x} type="button" onClick={() => void ask(x)} className="rounded-full border border-line bg-surface-2/50 px-3 py-1.5 text-xs font-medium text-foreground/80 transition-colors hover:border-primary/60 hover:text-primary">{x}</button>)}
+              </div>
             )}
           </Fragment>
         ))}
@@ -278,6 +310,7 @@ export function ChatSheet() {
           <div className="flex items-start gap-2"><Avatar /><div className="rounded-2xl rounded-tl-md bg-surface-2 px-3.5 py-2.5"><Dots /></div></div>
         )}
         <div ref={end} />
+        </div>
       </div>
 
       <div className="border-t border-line bg-surface px-3 pt-3 pb-2">
@@ -285,7 +318,10 @@ export function ChatSheet() {
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} maxLength={400} placeholder={`Message ${BOT_NAME}…`} aria-label={`Message ${BOT_NAME}`} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
           <button type="submit" disabled={busy || q.trim().length < 2} aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-40"><ArrowUp className="size-4" /></button>
         </form>
-        <p className="mt-2 text-center text-[10px] text-muted-foreground">{BOT_NAME} is an AI and can make mistakes. Costs are estimates, so check prices before you book.</p>
+        <p className="mt-2 flex items-center justify-center gap-x-2 text-[11px] text-muted-foreground" aria-live="polite">
+          {left && <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 font-medium tabular-nums", left.left === 0 ? "bg-bad/15 text-bad" : left.left <= 3 ? "bg-primary/15 text-primary" : "bg-surface-2")}>{left.left === 0 ? "None left this hour" : `${left.left}/${left.max} left this hour`}</span>}
+          <span className="truncate">AI can make mistakes. Check prices.</span>
+        </p>
       </div>
     </div>
   );

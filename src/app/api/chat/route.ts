@@ -6,7 +6,7 @@ import { getFare } from "@/lib/fares";
 import { liveForecast } from "@/lib/forecast";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { clientIp, fail, handle, ok, readJson } from "@/lib/http";
-import { allow, TOO_MANY } from "@/lib/rate-limit";
+import { allow, allowLeft, peekLeft, TOO_MANY } from "@/lib/rate-limit";
 import { featureOff } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,12 @@ export const maxDuration = 30;
 const CACHE_MS = 3600_000;
 const cache = new Map<string, { at: number; value: unknown }>();
 const cacheKey = (text: string, t: ChatTrip) => [text.toLowerCase().replace(/\s+/g, " ").trim(), t.from, t.days, t.month, t.budget, t.travelers].join("|");
+
+const HOURLY = 15;
+/** How many questions this person has left this hour, so the chat can show it. Uses none up. */
+export async function GET(req: Request) {
+  return ok({ left: await peekLeft("chat", clientIp(req), HOURLY, 3600), max: HOURLY });
+}
 
 const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : undefined);
 
@@ -38,7 +44,8 @@ export async function POST(req: Request) {
     const trip: ChatTrip = { from: typeof t.from === "string" ? t.from.slice(0, 32) : undefined, days: num(t.days, 1, 15), month: num(t.month, 1, 12), budget: num(t.budget, 1000, 5_000_000), travelers: num(t.travelers, 1, 50) };
 
     // The database checks and the catalog load are independent, so they run side by side instead of one after the other.
-    const [off, hourOk] = await Promise.all([featureOff("chat"), quick ? true : allow("chat", clientIp(req), 15, 3600), ensureCatalog()]);
+    const [off, hour] = await Promise.all([featureOff("chat"), quick ? Promise.resolve({ ok: true, left: -1 }) : allowLeft("chat", clientIp(req), HOURLY, 3600), ensureCatalog()]);
+    const hourOk = hour.ok, left = hour.left < 0 ? undefined : hour.left; // a greeting costs nothing, so it reports nothing
     if (off) return fail(off.status, off.error);
     if (quick) { void logAi({ source: "chat", note: "local", model: "none", ok: true, promptTokens: 0, completionTokens: 0, ms: 0, tried: 0 }); return ok({ reply: quick, places: [], filters: {} }); }
     if (!aiConfigured()) return fail(503, "The trip assistant is not set up yet");
@@ -49,7 +56,7 @@ export async function POST(req: Request) {
     const hit = first ? cache.get(key) : undefined;
     if (hit && Date.now() - hit.at < CACHE_MS) {
       void logAi({ source: "chat", note: "cached", model: "none", ok: true, promptTokens: 0, completionTokens: 0, ms: 0, tried: 0 });
-      return ok(hit.value);
+      return ok({ ...(hit.value as object), left });
     }
 
     // Live facts, fetched only when the question calls for them: this week's forecast, and the cheapest fare for a flight question.
@@ -81,6 +88,6 @@ export async function POST(req: Request) {
       if (cache.size >= 300) cache.delete(cache.keys().next().value as string);
       cache.set(key, { at: Date.now(), value: out });
     }
-    return ok(out);
+    return ok({ ...out, left });
   } catch (e) { return handle(e); }
 }
