@@ -256,7 +256,7 @@ export function Header({ onHome, onFind, transparent }: { onHome?: () => void; /
       </nav>
     </header>
     {askOpen && (
-      <div className="fixed inset-x-3 top-[72px] z-40 rounded-2xl border border-line bg-surface p-3 shadow-lg min-[1100px]:hidden print:hidden">
+      <div data-ask-panel className="fixed inset-x-3 top-[72px] z-40 rounded-2xl border border-line bg-surface p-3 shadow-lg min-[1100px]:hidden print:hidden">
         <AskBarPanel onFind={found} />
       </div>
     )}

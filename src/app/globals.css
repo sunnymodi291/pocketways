@@ -249,3 +249,7 @@ html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   input, textarea, [contenteditable], [role="dialog"], .select-text, .select-text * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   img, a { -webkit-user-drag: none; }
 }
+
+/* the phone's trip search opens across the full width, right where the chat button sits: the button steps aside until it closes */
+body:has([data-ask-panel]) .pw-launcher { opacity: 0; pointer-events: none; transform: scale(0.8); }
+.pw-launcher { transition: opacity 0.2s ease, transform 0.2s ease; }

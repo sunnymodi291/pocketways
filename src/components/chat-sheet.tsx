@@ -335,7 +335,7 @@ function Launcher() {
   return (
     <button type="button" onClick={() => setOpen(true)}
       aria-label={`Chat with ${BOT_NAME}, the trip assistant`}
-      className={cn("group/chat fixed top-[84px] right-4 z-50 grid size-12 place-items-center rounded-full border border-white/20 bg-gradient-to-br from-primary to-primary-2 text-primary-foreground shadow-[0_0_0_4px_rgb(255_255_255/0.05),0_8px_28px_-4px_rgb(217_81_29/0.55)] transition-all duration-300 ease-[var(--ease)] hover:scale-110 hover:shadow-[0_0_0_6px_rgb(255_255_255/0.07),0_10px_34px_-4px_rgb(217_81_29/0.75)] active:scale-95 max-[1100px]:[body:has([data-bottombar])_&]:hidden sm:top-auto sm:right-5 sm:bottom-5 sm:size-14 min-[1101px]:[body:has([data-view=results])_&]:right-[444px] print:hidden")}>
+      className={cn("pw-launcher group/chat fixed top-[84px] right-4 z-50 grid size-12 place-items-center rounded-full border border-white/20 bg-gradient-to-br from-primary to-primary-2 text-primary-foreground shadow-[0_0_0_4px_rgb(255_255_255/0.05),0_8px_28px_-4px_rgb(217_81_29/0.55)] transition-all duration-300 ease-[var(--ease)] hover:scale-110 hover:shadow-[0_0_0_6px_rgb(255_255_255/0.07),0_10px_34px_-4px_rgb(217_81_29/0.75)] active:scale-95 max-[1100px]:[body:has([data-bottombar])_&]:hidden sm:top-auto sm:right-5 sm:bottom-5 sm:size-14 min-[1101px]:[body:has([data-view=results])_&]:right-[444px] print:hidden")}>
       <Orb mood={status.mood} className="size-7 sm:size-8" />
       <i aria-hidden title={status.text} className={cn("absolute top-0.5 right-0.5 size-3 rounded-full border-2 border-primary-2 transition-colors", status.dot)} />
     </button>
