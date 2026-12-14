@@ -6,6 +6,7 @@ import { Providers } from "@/components/providers";
 import { ErrorReporter } from "@/components/error-reporter";
 import { StatusBanner } from "@/components/status-banner";
 import { ConsentBanner } from "@/components/consent-banner";
+import { InstalledApp, SPLASH_SCRIPT } from "@/components/installed-app";
 import { VisitTracker } from "@/components/visit-tracker";
 import { ensureCatalog } from "@/lib/catalog-server";
 import "./globals.css";
@@ -53,9 +54,11 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning className={anuphan.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
       </head>
       <body>
         <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
+        <InstalledApp />
         <DestinationsHydrator catalog={catalog} />
         <Providers>{children}</Providers>
         <StatusBanner />
