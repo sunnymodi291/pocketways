@@ -24,6 +24,7 @@ const send = (ev: Out[]) => {
 };
 
 /** The name of what was clicked: its own label, never what a person typed. */
+const MAP = '[aria-label="Map of trips"], .maplibregl-map, .mapboxgl-map, .leaflet-container';
 function nameOf(el: Element): string {
   const h = el as HTMLElement;
   const own = h.dataset?.track || el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("alt");
@@ -86,6 +87,7 @@ export function VisitTracker() {
         const c = t.closest(CONTROLS);
         if (c) { if (c.closest("[data-no-track]")) return; push({ k: "c", p: location.pathname, l: nameOf(c), s: secs(), ...at(ev) }); }
         else if (getComputedStyle(t).cursor === "pointer") push({ k: "c", p: location.pathname, l: nameOf(t), s: secs(), ...at(ev) }); // a card or row that reacts to clicks
+        else if (t.closest(MAP)) return; // tapping, dragging or zooming the map is how it is used, not a click that fails
         else push({ k: "d", p: location.pathname, l: t.childElementCount === 0 ? nameOf(t) : areaOf(t), s: secs(), ...at(ev) }); // looks plain, does nothing
       } catch { /* never throw */ }
     };
