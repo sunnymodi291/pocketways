@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowUp, ExternalLink, MessageCircle, Plane, Search, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, Copy, ExternalLink, MessageCircle, Plane, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { describe } from "@/lib/assist";
 import { ORIGINS, VIBES } from "@/lib/catalog-store";
@@ -15,6 +15,16 @@ import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const STARTERS = ["Where can I go for 3 days under ₹10k?", "Is Goa good in July?", "Plan 4 days in Manali", "Best places for a couple in December"];
+const FOLLOW = ["Make it cheaper", "Best month to go?", "Plan it day by day"];
+const dayKey = (t: number) => new Date(t).toDateString();
+/** The day label above a run of messages, like a WhatsApp chat: Today, Yesterday, or the date. */
+function dayLabel(t: number): string {
+  const d = new Date(t), now = new Date();
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+}
 const time = (t: number) => new Date(t).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
 /**
@@ -121,8 +131,16 @@ export function ChatSheet() {
   const status = useChatStatus();
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const toEnd = useCallback(() => { end.current?.scrollIntoView({ block: "end" }); }, []);
-  useEffect(() => { toEnd(); }, [messages, busy, open, toEnd]); // a block body: an effect must not return anything but a cleanup function
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true); // follow the newest text only while they are at the bottom; scrolling up to read must not be pulled back down
+  const toEnd = useCallback((force = false) => {
+    const el = scroller.current;
+    if (!el || (!force && !stick.current)) return;
+    el.scrollTop = el.scrollHeight;
+  }, []);
+  const lastRole = messages[messages.length - 1]?.role;
+  useEffect(() => { if (open) { stick.current = true; toEnd(true); } }, [open, toEnd]);
+  useEffect(() => { if (lastRole === "user") { stick.current = true; toEnd(true); } else toEnd(); }, [messages, busy, lastRole, toEnd]); // a block body: an effect must not return anything but a cleanup function
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
@@ -131,12 +149,14 @@ export function ChatSheet() {
     return () => window.removeEventListener("keydown", esc);
   }, [open, setOpen]);
 
-  const ask = async (text: string) => {
+  const ask = async (text: string, again = false) => {
     const t = text.trim();
     if (t.length < 2 || busy) return;
     setQ("");
-    const history = [...useChat.getState().messages.filter((m) => !m.error), { role: "user" as const, text: t }].slice(-8).map((m) => ({ role: m.role, text: m.text }));
-    push({ role: "user", text: t });
+    const kept = useChat.getState().messages.filter((m) => !m.error);
+    // "again" asks the same question once more: the question is already in the chat, so it is not added a second time
+    const history = (again ? kept : [...kept, { role: "user" as const, text: t }]).slice(-8).map((m) => ({ role: m.role, text: m.text }));
+    if (!again) push({ role: "user", text: t });
     setBusy(true);
     try {
       const S = useTrip.getState().S;
@@ -148,6 +168,21 @@ export function ChatSheet() {
     finally { setBusy(false); input.current?.focus(); }
   };
 
+  /** Drops the last answer (or the error) and asks the question before it again. */
+  const retry = () => {
+    if (busy) return;
+    const list = useChat.getState().messages;
+    const last = list[list.length - 1];
+    if (!last || last.role !== "assistant") return;
+    const q0 = [...list].reverse().find((m) => m.role === "user");
+    if (!q0) return;
+    useChat.getState().drop(last.id);
+    void ask(q0.text, true);
+  };
+  const [copied, setCopied] = useState<number | null>(null);
+  const copy = (id: number, text: string) => {
+    navigator.clipboard?.writeText(text).then(() => { setCopied(id); setTimeout(() => setCopied((c) => (c === id ? null : c)), 1500); }, () => toast("Couldn't copy"));
+  };
   const goHome = () => { if (path !== "/") router.push("/"); };
   const openPlace = (id: string) => { const st = useTrip.getState(); st.start(); st.select(id); setOpen(false); goHome(); };
   const search = (f: NonNullable<Bubble["filters"]>) => {
@@ -169,7 +204,7 @@ export function ChatSheet() {
         <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" title="Close" className="grid size-9 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-200 hover:bg-surface-2 hover:text-foreground active:scale-90"><X className="size-5" /></button>
       </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex items-start gap-2">
           <Avatar />
           <div className="max-w-[82%] rounded-2xl rounded-tl-md bg-surface-2 px-3.5 py-2.5 text-sm leading-relaxed">
@@ -181,17 +216,20 @@ export function ChatSheet() {
             {STARTERS.map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="rounded-full border border-primary/40 px-3 py-1.5 text-left text-[13px] text-primary transition-colors hover:bg-primary hover:text-primary-foreground">{s}</button>)}
           </div>
         )}
-        {messages.map((m) => m.role === "user" ? (
-          <div key={m.id} className="flex flex-col items-end gap-1">
+        {messages.map((m, i) => (
+          <Fragment key={m.id}>
+            {(i === 0 || dayKey(m.at) !== dayKey(messages[i - 1].at)) && <div className="flex justify-center"><span className="rounded-full bg-surface-2 px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(m.at)}</span></div>}
+            {m.role === "user" ? (
+          <div className="flex flex-col items-end gap-1">
             <div className="max-w-[82%] rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-sm leading-relaxed text-primary-foreground"><p className="whitespace-pre-wrap">{m.text}</p></div>
             <span className="px-1 text-[10px] text-muted-foreground">{time(m.at)}</span>
           </div>
         ) : (
-          <div key={m.id} className="flex items-start gap-2">
+          <div className="flex items-start gap-2">
             <Avatar />
             <div className="min-w-0 max-w-[82%]">
               <div className={cn("rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-relaxed", m.error ? "border border-bad/40 bg-bad/10 text-bad" : "bg-surface-2")}>
-                <p className="whitespace-pre-wrap">{m.typing ? <Typed id={m.id} text={m.text} onTick={toEnd} /> : m.text}</p>
+                <p className="whitespace-pre-wrap">{m.typing ? <Typed id={m.id} text={m.text} onTick={() => toEnd()} /> : m.text}</p>
                 {!m.typing && !!m.places?.length && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {m.places.map((id) => <button key={id} type="button" onClick={() => openPlace(id)} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary hover:text-primary">{destOf(id)?.name ?? id}</button>)}
@@ -213,9 +251,28 @@ export function ChatSheet() {
                   <p className="mt-1.5 px-1 text-[10px] text-muted-foreground">{m.links.some((l) => l.sponsored) ? "The orange fare link is an affiliate link: we may earn a commission at no extra cost to you. " : ""}Prices change, so check them on the site. <a href="/disclosure" className="underline">Affiliate disclosure</a></p>
                 </div>
               )}
-              {!m.typing && <span className="mt-1 block px-1 text-[10px] text-muted-foreground">{BOT_NAME} · {time(m.at)}</span>}
+              {!m.typing && (
+                <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[10px] text-muted-foreground">
+                  <span className="mr-1">{BOT_NAME} · {time(m.at)}</span>
+                  {m.error ? (
+                    i === messages.length - 1 && <button type="button" disabled={busy} onClick={retry} className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground"><RotateCcw className="size-3" /> Try again</button>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => copy(m.id, m.text)} title="Copy this answer" aria-label="Copy this answer" className="inline-flex items-center gap-1 rounded-full px-2 py-1 transition-colors hover:bg-surface-2 hover:text-foreground">{copied === m.id ? <Check className="size-3 text-good" /> : <Copy className="size-3" />}{copied === m.id ? "Copied" : "Copy"}</button>
+                      {i === messages.length - 1 && <button type="button" disabled={busy} onClick={retry} title="Ask again for a different answer" className="inline-flex items-center gap-1 rounded-full px-2 py-1 transition-colors hover:bg-surface-2 hover:text-foreground"><RotateCcw className="size-3" /> Retry</button>}
+                    </>
+                  )}
+                </div>
+              )}
+              {!m.typing && !m.error && !busy && i === messages.length - 1 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {FOLLOW.map((x) => <button key={x} type="button" onClick={() => void ask(x)} className="rounded-full border border-primary/40 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/10">{x}</button>)}
+                </div>
+              )}
             </div>
           </div>
+            )}
+          </Fragment>
         ))}
         {busy && (
           <div className="flex items-start gap-2"><Avatar /><div className="rounded-2xl rounded-tl-md bg-surface-2 px-3.5 py-2.5"><Dots /></div></div>

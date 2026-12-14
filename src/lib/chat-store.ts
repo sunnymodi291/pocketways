@@ -15,6 +15,8 @@ interface ChatStore {
   setBusy: (v: boolean) => void;
   /** the answer has finished typing, so it shows whole from now on */
   settle: (id: number) => void;
+  /** takes one message out, for "try again" */
+  drop: (id: number) => void;
   clear: () => void;
   /** swaps in a whole conversation (from the account), giving each message a fresh id */
   replaceMessages: (list: Omit<Bubble, "id">[]) => void;
@@ -30,6 +32,7 @@ export const useChat = create<ChatStore>((set) => ({
   push: (b) => set((s) => ({ messages: [...s.messages, { ...b, id: ++n, at: Date.now() }].slice(-40) })),
   setBusy: (busy) => set({ busy }),
   settle: (id) => set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, typing: false } : m)) })),
+  drop: (id) => set((s) => ({ messages: s.messages.filter((m) => m.id !== id) })),
   clear: () => set({ messages: [] }),
   replaceMessages: (list) => set({ messages: list.map((m) => ({ ...m, typing: false, id: ++n })) }),
 }));
