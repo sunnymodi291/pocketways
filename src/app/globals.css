@@ -220,7 +220,7 @@
 .pw-splash-root { display: none; }
 html.pw-splash .pw-splash-root {
   position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center;
-  background: var(--background); overflow: hidden; transition: opacity 0.4s ease;
+  background: #111111; color: #fff; overflow: hidden; transition: opacity 0.4s ease; /* the same colour as the phone's own launch screen (manifest background_color), whatever the theme */
 }
 html.pw-splash-out .pw-splash-root { opacity: 0; pointer-events: none; }
 .pw-splash-glow {
@@ -228,10 +228,10 @@ html.pw-splash-out .pw-splash-root { opacity: 0; pointer-events: none; }
   background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 22%, transparent), transparent 70%);
   animation: pw-glow 2.4s ease-in-out infinite alternate;
 }
-.pw-splash-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.pw-splash-logo { border-radius: 26px; box-shadow: 0 14px 40px -10px color-mix(in oklab, var(--primary) 60%, transparent); animation: pw-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
-.pw-splash-name { margin-top: 10px; font-size: 26px; letter-spacing: -0.01em; animation: pw-rise 0.6s 0.25s ease both; }
-.pw-splash-tag { font-size: 14px; color: var(--muted-foreground); animation: pw-rise 0.6s 0.4s ease both; }
+.pw-splash-logo { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 26px; box-shadow: 0 14px 40px -10px color-mix(in oklab, var(--primary) 60%, transparent); }
+.pw-splash-body { position: absolute; left: 0; right: 0; top: calc(50% + 84px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pw-splash-name { font-size: 26px; letter-spacing: -0.01em; animation: pw-rise 0.6s 0.25s ease both; }
+.pw-splash-tag { font-size: 14px; color: #a8a29e; animation: pw-rise 0.6s 0.4s ease both; }
 .pw-splash-dots { display: flex; gap: 6px; margin-top: 22px; animation: pw-rise 0.6s 0.55s ease both; }
 .pw-splash-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--primary); animation: pw-dot 1s ease-in-out infinite; }
 .pw-splash-dots i:nth-child(2) { animation-delay: 0.15s; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSurprise } from "@/lib/use-surprise";
+import { HomeHints } from "./home-hints";
 import {
   ArrowRight,
   BookOpen,
@@ -129,6 +130,7 @@ export const Hero = forwardRef<
         <br />
         next trip
       </h1>
+      <HomeHints />
       <p
         style={rise(1)}
         className="tw-rise mb-5 hidden [@media(max-height:860px)]:!hidden max-w-[520px] text-[17px] leading-[1.55] font-light text-muted-foreground min-[640px]:block"

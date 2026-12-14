@@ -15,6 +15,7 @@ import { parseShortHash, saveSession, sessionHash, shortHash, parseSavedHash, us
 import type { CardInput } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
 import { SurpriseDialog } from "./surprise-dialog";
+import { WelcomeTour } from "./welcome-tour";
 import { useSurprise } from "@/lib/use-surprise";
 import { CompareDialog, CompareTray, ShareCardDialog } from "./dialogs";
 import { FiltersBody } from "./filters-panel";
@@ -298,6 +299,7 @@ export function AppShell() {
       <PollCreateDialog />
       <ShareCardDialog input={cardInput} onClose={() => setCardInput(null)} />
       <SurpriseDialog onOpen={(id) => (started ? select(id) : openFromHome(id))} />
+      {phase === "intro" && <WelcomeTour />}
     </div>
   );
 }

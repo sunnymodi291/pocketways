@@ -178,7 +178,10 @@ export function HubView({ id }: { id: string }) {
   const lockedDest = hub.locked.dest ? destOf(hub.locked.dest) : undefined;
   const lockedDate = hub.dates.find((d) => d.id === hub.locked.date);
   const p = hub.progress;
-  const share = waUrl(inviteText(hub.title, url, p.done === p.of ? "open" : "vote"));
+  const planned = !!hub.locked.dest && (!hub.dates.length || !!hub.locked.date);
+  const planDest = destOf(hub.locked.dest ?? ""), planDate = hub.dates.find((x) => x.id === hub.locked.date);
+  // once the place and dates are locked, the message announces the plan instead of asking for votes
+  const share = waUrl(planned && planDest ? `We're going to ${planDest.name}${planDate ? ` on ${range(planDate.start, planDate.end)}` : ""}! 🎉 See the plan and what it costs each of us: ${url}` : inviteText(hub.title, url, p.done === p.of ? "open" : "vote"));
   const cD = new Map(hub.dests.map((d) => [d.id, tally("dests", d.id)])), cT = new Map(hub.dates.map((d) => [d.id, tally("dates", d.id)]));
   const maxD = Math.max(1, ...[...cD.values()].map((c) => c.n)), maxT = Math.max(1, ...[...cT.values()].map((c) => c.n));
 
@@ -213,7 +216,7 @@ export function HubView({ id }: { id: string }) {
             </p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <a href={share} onClick={() => trackStep("hubinvite")} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 sm:px-5 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition-opacity hover:opacity-90 sm:flex-none"><WhatsAppIcon className="size-[18px]" /> Invite on WhatsApp</a>
+            <a href={share} onClick={() => trackStep("hubinvite")} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 sm:px-5 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition-opacity hover:opacity-90 sm:flex-none"><WhatsAppIcon className="size-[18px]" /> {planned ? "Share the plan" : "Invite on WhatsApp"}</a>
             <button type="button" onClick={copy} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 sm:px-4 text-sm font-medium whitespace-nowrap transition-colors hover:border-primary/60 hover:text-primary sm:flex-none"><Copy className="size-4" /> Copy link</button>
           </div>
         </div>
@@ -350,6 +353,14 @@ export function HubView({ id }: { id: string }) {
             ) : <p className="text-sm text-muted-foreground">The organiser hasn&apos;t started one yet.</p>}
             <p className="mt-2 text-xs text-muted-foreground">Add who paid what and see who owes whom. Friends sign in with Google to join.</p>
           </Card>
+
+          {!hub.mine && hub.myVote && (
+            <a href="/" className="block rounded-2xl border border-primary/30 bg-primary/[0.07] p-4 transition-colors hover:border-primary/60">
+              <b className="block text-[15px]">Planning your own trip?</b>
+              <span className="mt-0.5 block text-xs text-muted-foreground">Pick your city and budget and Pocketways shows where you can go, what it costs and a day-by-day plan. Free, no sign-in.</span>
+              <span className="mt-2 inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground">Plan a trip</span>
+            </a>
+          )}
 
           {hub.mine && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
