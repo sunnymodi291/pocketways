@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pocketways</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon-192.png" alt="" width="30" height="30">
+    <div><b>Pocketways</b><small>Budget trips across India</small></div>
+  </header>
+  <nav role="tablist">
+    <button type="button" role="tab" id="t-trips" aria-selected="true">Find trips</button>
+    <button type="button" role="tab" id="t-chat" aria-selected="false">Ask Waymate</button>
+  </nav>
+
+  <section id="p-trips">
+    <div id="formView" class="scroll">
+      <form id="tf" autocomplete="off">
+        <div class="card">
+          <div class="row">
+            <div class="f grow"><span class="l">From</span>
+              <span class="dd"><button type="button" id="from" aria-haspopup="listbox" aria-expanded="false"><span id="fromName">Mumbai</span><i>▾</i></button><ul id="fromList" role="listbox" hidden></ul></span>
+            </div>
+            <label class="f"><span class="l">Days</span>
+              <span class="step"><button type="button" id="dm" aria-label="Fewer days">−</button><input id="days" type="number" inputmode="numeric" min="1" max="15" value="4"><button type="button" id="dp" aria-label="More days">+</button></span>
+            </label>
+          </div>
+          <label class="f"><span class="l">Budget per person</span>
+            <span class="money"><b>₹</b><input id="budget" type="number" inputmode="numeric" min="1000" max="1000000" step="500" value="15000"></span>
+          </label>
+          <div class="quick" id="quick"></div>
+        </div>
+        <div class="card">
+          <div class="l">Month</div>
+          <div class="pills" id="months"></div>
+          <div class="l gap">Mood <small>optional</small></div>
+          <div class="pills" id="vibes"></div>
+        </div>
+        <div id="err" role="alert" hidden></div>
+      </form>
+    </div>
+    <div class="bar" id="goBar"><button type="submit" form="tf" id="go">Find trips</button></div>
+
+    <div id="resView" hidden class="scroll">
+      <div id="sumbar"><span id="sumtxt"></span><button type="button" id="edit">Change</button></div>
+      <div id="out"></div>
+    </div>
+  </section>
+
+  <section id="p-chat" hidden>
+    <div class="chead">
+      <span class="who"><span class="av big" data-av></span><i class="dot" id="dot"></i></span>
+      <div><b>Waymate</b><small id="status">Online · trip assistant</small></div>
+      <button id="clear" type="button" title="Clear chat" aria-label="Clear chat" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg></button>
+    </div>
+    <main id="log" aria-live="polite"></main>
+    <div class="cfoot">
+      <form id="form" autocomplete="off">
+        <input id="q" type="text" maxlength="300" placeholder="Message Waymate…" aria-label="Message Waymate">
+        <button type="submit" id="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </form>
+      <p><span id="left" class="pill">15 questions an hour</span><span>AI can make mistakes. Check prices.</span></p>
+    </div>
+  </section>
+
+  <footer>
+    <span id="left"></span>
+    <a id="site" href="https://pocketways.vercel.app" target="_blank" rel="noopener">Open full site <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

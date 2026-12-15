@@ -57,6 +57,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 - **Admin: Analytics.** Admins only (`/admin/analytics`). Pick the last 7, 30 or 90 days and every number says whether it is up or down against the period before. Charts (Recharts) cover sign-ups, what people made (shared links, split sheets, polls, reminders, bookings), a sign-up-to-use funnel, the busiest days of the week, the most popular places and home cities, and emails sent against the daily cap. A Revenue card (Indian rupees first) sits at the top. Answers are cached for a short time so the page loads fast.
 - **Ask bar** (in the top header on every page; a sparkle button opens it on small screens). Type the trip in plain words, like `4 days, ₹25k, October, beaches` or `weekend from Mumbai under 12 hours by train`, and the planner fills itself in and shows results. It reads budget, days, month, who is going, moods, transport, travel time and starting city on the device, free and instantly (`lib/assist.ts`). Only a sentence it could not read is sent to `/api/assist`, which asks Groq (free tier, needs `GROQ_API_KEY`); that is limited to 20 a person per hour and 400 a day in total, every answer is checked before use, and without a key or past the limit the app simply uses its own reading.
 - **Trip assistant (chat).** A floating **Ask Waymate** button (bottom-right, top-right on phones) opens a chat window (`/api/chat`). It answers questions like "Is Goa good in July?" or "Where can I go for 3 days under ₹10k?" from Pocketways' own data only: every place with its best months, plus full facts and an estimated cost from the person's city for the places being discussed. Answers can include place buttons and a **Show these trips** button that fills the planner. Uses Groq (free tier, `GROQ_API_KEY`); only the last 8 messages and the trip settings are sent, limited to 15 questions per person per hour and 300 a day in total, and it can be switched off in Admin, Settings (Trip chat).
+- **Firefox add-on** (`extension/`). A toolbar popup with a **Find trips** tab (the same trip engine, through `GET /api/plan`: city, budget, days, month and mood, ranked results with cost and travel time) and an **Ask Waymate** tab styled like the website chat, with the same 15-questions-an-hour limit and a "left this hour" counter. It needs no site permissions and keeps its settings and chat on the device. Only `/api/chat` and `/api/plan` allow other origins. Free to build and publish on addons.mozilla.org; see `extension/README.md`.
 - **Waymate & AI (admin).** Every Groq call (Waymate chat, the Ask bar, and the admin AI tools: finding trending places and filling in a destination's details) is logged as counts and labels only: when, from where, model, tokens sent and written, time taken, and whether it worked. The admin **Waymate & AI** page shows tokens per day, success rate, speed, usage by model and feature, what Groq says is left of the free allowance, and the latest calls. What people ask and what Waymate answers is never saved there. Rows older than 90 days are dropped.
 - **Weekly emails** (sent Mondays, India time, by the daily job; each is safe to run twice). A **weekly digest** goes to people with a fare alert or trip reminder, only when there is something to show (fare now, trend, lowest, trips coming up); it has the usual one-click unsubscribe and its own switch in Settings. Owners get a **weekly summary** (new people, alerts set, devices, shares, open errors).
 - **Team page.** Owners can invite someone as an **Admin** or an **Editor** by email; they are emailed and get access when they sign in with that Google account.
@@ -161,7 +162,7 @@ Sign-in uses Auth.js, so it works on any domain, including `*.vercel.app`, with 
 ```
 src/
   app/                 routes: planner, guides, multi-city, account, polls, legal, API
-    api/               fare, photo, weather, calendar, poll, split, holidays, trips/share, me/data, me/reminders, admin (data, settings), cron, unsubscribe
+    api/               fare, photo, weather, calendar, poll, split, holidays, trips/share, plan (add-on trip search), chat, me/data, me/reminders, admin (data, settings), cron, unsubscribe
   components/          UI (kit.tsx has the shared controls; ui/ has primitives)
   db/                  Drizzle schema and Neon connection
   proxy.ts             front door: maintenance page, and the sign-in redirect for poll and split links
@@ -179,6 +180,7 @@ src/
     export.ts, print.ts calendar, .ics and PDF output
 tests/                 unit tests (engine, itinerary, multi-city, exports)
 public/                icons, manifest, borders
+extension/             Firefox add-on (popup, manifest, README); zip it to publish
 ```
 
 ## How the numbers work

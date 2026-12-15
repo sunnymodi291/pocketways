@@ -21,6 +21,8 @@ const cache = new Map<string, { at: number; value: unknown }>();
 const cacheKey = (text: string, t: ChatTrip) => [text.toLowerCase().replace(/\s+/g, " ").trim(), t.from, t.days, t.month, t.budget, t.travelers].join("|");
 
 const HOURLY = 15;
+/** The browser add-on's pre-flight check. The CORS headers themselves come from next.config. */
+export function OPTIONS() { return new Response(null, { status: 204 }); }
 /** How many questions this person has left this hour, so the chat can show it. Uses none up. */
 export async function GET(req: Request) {
   return ok({ left: await peekLeft("chat", clientIp(req), HOURLY, 3600), max: HOURLY });

@@ -11,6 +11,8 @@ const config: NextConfig = {
       { source: "/api/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
       // the service worker file must never be cached, or updates would not reach people
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+      // the Firefox add-on calls the public chat from its own origin, so this one endpoint (no cookies involved) allows other origins
+      { source: "/api/:name(chat|plan)", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "Content-Type" }] },
       {
         source: "/:path*",
         headers: [
