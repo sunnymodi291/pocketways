@@ -6,7 +6,7 @@ export const LEGAL = {
   /** Shown as the contact and grievance address. Set NEXT_PUBLIC_CONTACT_EMAIL in the environment. */
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "",
   /** When these documents last changed in substance. */
-  updated: "27 November 2026",
+  updated: "15 December 2026",
   effective: "27 November 2026",
   jurisdiction: "India",
   /** How long poll data is kept (see src/lib/poll.ts). */

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 const TOC = [
   ["who", "Who we are"], ["collect", "What we collect"], ["use", "How we use it"], ["google", "Google user data"],
-  ["sharing", "Who we share it with"], ["choices", "Your choice about recording"], ["storage", "Cookies and local storage"], ["retention", "How long we keep it"],
+  ["sharing", "Who we share it with"], ["choices", "Your choice about recording"], ["storage", "Cookies and local storage"], ["addon", "Browser add-on"], ["retention", "How long we keep it"],
   ["rights", "Your rights and choices"], ["security", "Security"], ["children", "Children"],
   ["transfers", "International transfers"], ["changes", "Changes"], ["contact", "Contact"],
 ] as const;
@@ -32,7 +32,7 @@ export default function Page() {
       }
     >
       <Section id="who" n={1} title="Who we are">
-        <p>{LEGAL.product} is a trip-planning service run by {LEGAL.operator} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). We decide how and why your personal data is used, which makes us the data controller (&ldquo;data fiduciary&rdquo; under India&apos;s Digital Personal Data Protection Act, 2023). Contact details are in section 13.</p>
+        <p>{LEGAL.product} is a trip-planning service run by {LEGAL.operator} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). We decide how and why your personal data is used, which makes us the data controller (&ldquo;data fiduciary&rdquo; under India&apos;s Digital Personal Data Protection Act, 2023). Contact details are in section 15.</p>
       </Section>
 
       <Section id="collect" n={2} title="What we collect">
@@ -64,7 +64,7 @@ export default function Page() {
           <li><b>To keep it safe:</b> limit abuse, find and fix faults, and protect accounts.</li>
           <li><b>To improve it:</b> understand errors and general usage from server logs. We do not build advertising profiles.</li>
         </ul>
-        <p>Where the law requires a legal basis (for example GDPR), we rely on performing the service you asked for, our legitimate interest in keeping it secure, and your consent for optional things such as calendar access. Under India&apos;s DPDP Act we process your data with your consent or for the limited purposes the Act allows. You can withdraw consent at any time (see section 8).</p>
+        <p>Where the law requires a legal basis (for example GDPR), we rely on performing the service you asked for, our legitimate interest in keeping it secure, and your consent for optional things such as calendar access. Under India&apos;s DPDP Act we process your data with your consent or for the limited purposes the Act allows. You can withdraw consent at any time (see section 10).</p>
       </Section>
 
       <Section id="google" n={4} title="Google user data">
@@ -119,7 +119,14 @@ export default function Page() {
         <p>You can clear these at any time in your browser settings. Clearing local storage removes saved trips that are not synced to an account.</p>
       </Section>
 
-      <Section id="retention" n={8} title="How long we keep it">
+      <Section id="addon" n={8} title="Browser add-on">
+        <p>The Pocketways Trip Planner add-on for Firefox shows the trip search and the Waymate assistant in a small popup. It needs no account and asks for no access to the sites you visit or your browsing history.</p>
+        <p><b>What it sends.</b> Only what you type into it: the trip settings you search with (city, budget, days, month, mood) and the questions you ask Waymate, together with the last few messages of that chat so it can answer in context. They go to Pocketways and are handled exactly as the same actions on the website (see sections 2 and 3), including the hourly limit on Waymate questions. As on the website, your internet address is used briefly to apply that limit.</p>
+        <p><b>What it keeps on your device.</b> Your last search settings and results and your chat with Waymate are saved in the add-on's own storage in your browser so they are there when you reopen it. We cannot see them. Use the Clear button in the chat to remove the chat, or remove the add-on to delete everything it stored.</p>
+        <p><b>What it does not do.</b> It does not read the pages you open, does not use advertising or analytics trackers, and does not sell or share your data. Links in it open the Pocketways website, where the rest of this policy applies.</p>
+      </Section>
+
+      <Section id="retention" n={9} title="How long we keep it">
         <ul>
           <li><b>Account, saved trips and edits:</b> until you delete your account.</li>
           <li><b>Sessions:</b> until they expire or you sign out.</li>
@@ -132,7 +139,7 @@ export default function Page() {
         </ul>
       </Section>
 
-      <Section id="rights" n={9} title="Your rights and choices">
+      <Section id="rights" n={10} title="Your rights and choices">
         <p>Depending on where you live (including under India&apos;s DPDP Act and the GDPR) you can ask us to access, correct, export or erase your personal data, object to or restrict some processing, withdraw consent, and complain to a data protection authority.</p>
         <ul>
           <li><b>Export:</b> use <i>Export my data</i> on the <Link href="/account">account page</Link>.</li>
@@ -143,26 +150,26 @@ export default function Page() {
           <li><b>Withdraw calendar consent:</b> use <i>Disconnect</i> next to Google Calendar on the account page.</li>
           <li><b>Polls:</b> to remove a poll before it expires, contact us with its link.</li>
         </ul>
-        <p>For anything else, or if you are unhappy with how we handled a request, write to us (section 13). We reply within 30 days.</p>
+        <p>For anything else, or if you are unhappy with how we handled a request, write to us (section 15). We reply within 30 days.</p>
       </Section>
 
-      <Section id="security" n={10} title="Security">
+      <Section id="security" n={11} title="Security">
         <p>The site is served over HTTPS. Data is stored in a managed database, session cookies are protected, and access to production systems is limited to the person running the service. No method of transmission or storage is completely secure, so we cannot guarantee absolute security. If a breach affects your data we will tell you and the authorities as the law requires.</p>
       </Section>
 
-      <Section id="children" n={11} title="Children">
+      <Section id="children" n={12} title="Children">
         <p>Pocketways is not directed at children. If you are under 18, please use it with a parent or guardian. We do not knowingly collect personal data from children. If you think a child has given us data, contact us and we will delete it.</p>
       </Section>
 
-      <Section id="transfers" n={12} title="International transfers">
+      <Section id="transfers" n={13} title="International transfers">
         <p>Our providers may process data in other countries, including the United States and the region where our database is hosted. Where the law requires it, we rely on the safeguards those providers offer, such as standard contractual clauses.</p>
       </Section>
 
-      <Section id="changes" n={13} title="Changes to this policy">
+      <Section id="changes" n={14} title="Changes to this policy">
         <p>We will update this page when our practices change and show the new date at the top. If a change is significant we will tell signed-in users before it takes effect.</p>
       </Section>
 
-      <Section id="contact" n={14} title="Contact">
+      <Section id="contact" n={15} title="Contact">
         <p>Questions, requests and complaints about privacy: write to <Contact />. This is also our grievance contact under the DPDP Act, 2023.</p>
       </Section>
     </LegalPage>
