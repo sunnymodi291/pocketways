@@ -26,7 +26,9 @@ const setLeft = (n, m) => {
   p.className = "pill" + (n === 0 ? " none" : n <= 3 ? " low" : "");
 };
 const AV = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5.6V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="2.5" r="1.4" fill="currentColor"/><rect x="1.4" y="10.6" width="2.2" height="4.6" rx="1.1" fill="currentColor"/><rect x="20.4" y="10.6" width="2.2" height="4.6" rx="1.1" fill="currentColor"/><rect x="4.2" y="5.6" width="15.6" height="14" rx="5" fill="currentColor"/><rect x="7.6" y="9.6" width="2.8" height="3.8" rx="1.4" fill="#d9511d"/><rect x="13.6" y="9.6" width="2.8" height="3.8" rx="1.4" fill="#d9511d"/><path d="M9.4 16.4c.8.6 1.6.9 2.6.9s1.8-.3 2.6-.9" stroke="#d9511d" stroke-width="1.5" stroke-linecap="round"/></svg>';
-const avatar = () => { const a = el("span", "av"); a.innerHTML = AV; return a; };
+/** Builds an inline icon from our own fixed SVG strings, by parsing, never by setting markup text on the page. */
+const svgNode = (markup) => document.importNode(new DOMParser().parseFromString(markup.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '), "image/svg+xml").documentElement, true);
+const avatar = () => { const a = el("span", "av"); a.append(svgNode(AV)); return a; };
 const ICON = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
@@ -132,7 +134,7 @@ const scroll = () => { const l = $("log"); l.scrollTop = l.scrollHeight; };
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const dayKey = (t) => new Date(t).toDateString();
 const dayLabel = (t) => { const d = new Date(t), n = new Date(); if (dayKey(t) === n.toDateString()) return "Today"; n.setDate(n.getDate() - 1); return dayKey(t) === n.toDateString() ? "Yesterday" : d.toLocaleDateString([], { day: "numeric", month: "short" }); };
-const iconBtn = (svg, label, fn) => { const b = el("button"); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.innerHTML = svg; b.onclick = () => fn(b); return b; };
+const iconBtn = (svg, label, fn) => { const b = el("button"); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.append(svgNode(svg)); b.onclick = () => fn(b); return b; };
 
 function row(m, i) {
   if (m.role === "user") {
@@ -148,7 +150,7 @@ function row(m, i) {
   col.append(b);
   if (!m.error) {
     const acts = el("div", "acts");
-    acts.append(iconBtn(ICON.copy, "Copy answer", async (btn) => { try { await navigator.clipboard.writeText(m.text); btn.innerHTML = ICON.check; setTimeout(() => { btn.innerHTML = ICON.copy; }, 1400); } catch { /* clipboard blocked */ } }));
+    acts.append(iconBtn(ICON.copy, "Copy answer", async (btn) => { try { await navigator.clipboard.writeText(m.text); btn.replaceChildren(svgNode(ICON.check)); setTimeout(() => { btn.replaceChildren(svgNode(ICON.copy)); }, 1400); } catch { /* clipboard blocked */ } }));
     if (i === msgs.length - 1) acts.append(iconBtn(ICON.retry, "Ask again", () => retry()));
     col.append(acts);
   } else {
@@ -213,7 +215,7 @@ function retry() {
 }
 
 async function init() {
-  document.querySelectorAll("[data-av]").forEach((a) => { a.innerHTML = AV; });
+  document.querySelectorAll("[data-av]").forEach((a) => { a.replaceChildren(svgNode(AV)); });
   $("form").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
   $("q").oninput = () => { $("send").disabled = busy || $("q").value.trim().length < 2; };
   $("clear").onclick = () => { msgs = []; save(); render(); $("q").focus(); };

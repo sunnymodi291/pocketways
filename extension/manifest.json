@@ -2,20 +2,35 @@
   "manifest_version": 3,
   "name": "Pocketways Trip Planner",
   "short_name": "Pocketways",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Find trips across India that fit your budget, days and month, and ask Waymate, the trip assistant. From any tab.",
-  "icons": { "48": "icons/icon-192.png", "96": "icons/icon-192.png", "128": "icons/icon-192.png" },
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
   "action": {
     "default_title": "Pocketways",
     "default_popup": "popup.html",
-    "default_icon": { "48": "icons/icon-192.png" }
+    "default_icon": {
+      "48": "icons/icon-48.png"
+    }
   },
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "trips@pocketways.app",
-      "strict_min_version": "128.0",
-      "data_collection_permissions": { "required": ["searchTerms"] }
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "searchTerms"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   }
 }
