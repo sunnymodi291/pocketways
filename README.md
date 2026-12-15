@@ -20,7 +20,7 @@ Pick a city, a budget and the days you have. Get destinations you can actually a
 
 **Plan**
 - A tabbed trip page (Overview, Plan, Travel, Stay, Share) that updates itself when you change the left panel.
-- Budget-first search from 22 Indian cities to 41 destinations in India and abroad, ranked by match, price, distance or rating.
+- Budget-first search from 22 Indian cities to 43 destinations in India and abroad, ranked by match, price, distance or rating.
 - Honest cost breakdown per person and per group: travel, stay, food, local transport, activities, buffer and visa.
 - Travel options by flight, train, bus or car, with live flight fares when a [Travelpayouts](https://www.travelpayouts.com) token is set.
 - Live 16-day weather forecast (Open-Meteo) and typical weather by month for every destination.
