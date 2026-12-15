@@ -3,13 +3,20 @@
 const SITE = "https://pocketways.vercel.app";
 // Opened from a local web server (development) it uses the local app; inside the extension it uses the live site.
 const API = location.protocol.startsWith("http") ? "http://localhost:3100" : SITE;
-const KEY = "waymate.chat", PREF = "pw.prefs";
+const KEY = "waymate.chat", PREF = "pw.prefs", LAST = "pw.last";
 const $ = (id) => document.getElementById(id);
 const store = typeof browser !== "undefined" && browser.storage ? browser.storage.local : null;
 const get = async (k) => { try { return store ? (await store.get(k))[k] : JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
 const put = (k, v) => { if (store) store.set({ [k]: v }); else localStorage.setItem(k, JSON.stringify(v)); };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const pretty = (id) => id.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+/** The website's own link for these settings: it opens the results with every filter applied, and a place's page when one is given. */
+const siteUrl = (trip) => {
+  const p = new URLSearchParams({ from: prefs.from, budget: String(prefs.budget), days: String(prefs.days), month: String(prefs.month), travelers: "1" });
+  if (prefs.vibes.length) p.set("vibes", prefs.vibes.join(","));
+  if (trip) p.set("trip", trip);
+  return SITE + "/#" + p.toString();
+};
 const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 let max = 15;
 const setLeft = (n, m) => {
@@ -48,7 +55,7 @@ const drawQuick = () => { const q = $("quick"); q.replaceChildren(); for (const 
 $("budget").oninput = drawQuick;
 const bump = (d) => { $("days").value = Math.max(1, Math.min(15, (Number($("days").value) || 4) + d)); };
 $("dm").onclick = () => bump(-1); $("dp").onclick = () => bump(1);
-const view = (v) => { $("formView").hidden = v !== "form"; $("goBar").hidden = v !== "form"; $("resView").hidden = v !== "res"; };
+const view = (v) => { prefs.view = v; put(PREF, prefs); $("formView").hidden = v !== "form"; $("goBar").hidden = v !== "form"; $("resView").hidden = v !== "res"; };
 $("edit").onclick = () => view("form");
 const showErr = (m) => { const e = $("err"); e.textContent = m || ""; e.hidden = !m; };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -77,6 +84,25 @@ const closeFrom = () => { $("fromList").hidden = true; $("from").setAttribute("a
 $("from").onclick = (e) => { e.stopPropagation(); const open = $("fromList").hidden; $("fromList").hidden = !open; $("from").setAttribute("aria-expanded", String(open)); };
 document.addEventListener("click", closeFrom);
 
+/** Draws the result list for the settings in `prefs`; used after a search and when the popup is opened again. */
+function showResults(j) {
+    const city = (meta.origins.find((o) => o.id === prefs.from) || { name: pretty(prefs.from) }).name;
+    const vibes = prefs.vibes.map((v) => (meta.vibes.find((x) => x.id === v) || { label: v }).label);
+    $("sumtxt").replaceChildren(document.createTextNode(`${city} · ${inr(prefs.budget)} · ${prefs.days} days · ${MON[prefs.month - 1]}`), el("small", "", vibes.length ? vibes.join(", ") : "Any mood"));
+    const out = $("out"); out.replaceChildren();
+    if (!j.trips.length) out.append(el("div", "note", `Nothing fits ${inr(prefs.budget)} for ${prefs.days} days in ${MON[prefs.month - 1]}. Try a higher budget, more days or another month, or ask Waymate.`));
+    else {
+      j.trips.forEach((t, i) => {
+        const a = el("a", "trip"); a.href = siteUrl(t.id); a.target = "_blank"; a.rel = "noopener";
+        const tag = el("span", "tag " + (t.season === "peak" ? "pk" : t.season === "off" ? "off" : ""), t.season === "peak" ? "Best time" : t.season === "off" ? "Off-season" : "Good time");
+        a.append(el("span", "n", String(i + 1)), el("b", "", t.name), el("span", "tot", inr(t.total)), el("small", "", `${t.state} · ${t.travel}`), tag);
+        out.append(a);
+      });
+      const more = el("a", "more", `See all ${j.count} places, maps and full costs ↗`); more.href = siteUrl(); more.target = "_blank"; more.rel = "noopener"; out.append(more);
+    }
+    $("site").href = siteUrl();
+}
+
 $("tf").onsubmit = async (e) => {
   e.preventDefault();
   prefs.budget = Math.max(1000, Math.min(1000000, Number($("budget").value) || 15000));
@@ -90,20 +116,7 @@ $("tf").onsubmit = async (e) => {
     const j = await r.json().catch(() => ({}));
     if (r.status === 404) return showErr("The trip search isn't live on Pocketways yet. Please try again after the next site update, or use Ask Waymate.");
     if (!r.ok || !Array.isArray(j.trips)) return showErr(j.error || "The search didn't work this time. Please try again.");
-    const city = (meta.origins.find((o) => o.id === prefs.from) || { name: pretty(prefs.from) }).name;
-    const vibes = prefs.vibes.map((v) => (meta.vibes.find((x) => x.id === v) || { label: v }).label);
-    $("sumtxt").replaceChildren(document.createTextNode(`${city} · ${inr(prefs.budget)} · ${prefs.days} days · ${MON[prefs.month - 1]}`), el("small", "", vibes.length ? vibes.join(", ") : "Any mood"));
-    const out = $("out"); out.replaceChildren();
-    if (!j.trips.length) out.append(el("div", "note", `Nothing fits ${inr(prefs.budget)} for ${prefs.days} days in ${MON[prefs.month - 1]}. Try a higher budget, more days or another month, or ask Waymate.`));
-    else {
-      j.trips.forEach((t, i) => {
-        const a = el("a", "trip"); a.href = SITE; a.target = "_blank"; a.rel = "noopener";
-        const tag = el("span", "tag " + (t.season === "peak" ? "pk" : t.season === "off" ? "off" : ""), t.season === "peak" ? "Best time" : t.season === "off" ? "Off-season" : "Good time");
-        a.append(el("span", "n", String(i + 1)), el("b", "", t.name), el("span", "tot", inr(t.total)), el("small", "", `${t.state} · ${t.travel}`), tag);
-        out.append(a);
-      });
-      const more = el("a", "more", `See all ${j.count} places, maps and full costs ↗`); more.href = SITE; more.target = "_blank"; more.rel = "noopener"; out.append(more);
-    }
+    showResults(j); put(LAST, { j, p: { from: prefs.from, budget: prefs.budget, days: prefs.days, month: prefs.month, vibes: prefs.vibes } });
     view("res"); $("resView").scrollTop = 0;
   } catch { showErr("No connection. Check your internet and try again."); }
   finally { go.disabled = false; go.textContent = "Find trips"; }
@@ -129,7 +142,7 @@ function row(m, i) {
   if ((m.places && m.places.length) || (m.links && m.links.length)) {
     const c = el("div", "chips");
     for (const l of m.links || []) { const a = el("a", l.sponsored ? "fare" : "", l.label); a.href = l.href; a.target = "_blank"; a.rel = l.sponsored ? "noopener sponsored" : "noopener"; c.append(a); }
-    for (const id of m.places || []) { const a = el("a", "", "📍 " + pretty(id)); a.href = SITE; a.target = "_blank"; a.rel = "noopener"; c.append(a); }
+    for (const id of m.places || []) { const a = el("a", "", "📍 " + pretty(id)); a.href = siteUrl(id); a.target = "_blank"; a.rel = "noopener"; c.append(a); }
     b.append(c);
   }
   col.append(b);
@@ -204,11 +217,17 @@ async function init() {
   $("form").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
   $("q").oninput = () => { $("send").disabled = busy || $("q").value.trim().length < 2; };
   $("clear").onclick = () => { msgs = []; save(); render(); $("q").focus(); };
-  const [saved, chat] = await Promise.all([get(PREF), get(KEY)]);
+  const [saved, chat, last] = await Promise.all([get(PREF), get(KEY), get(LAST)]);
   if (saved && typeof saved === "object") prefs = { ...prefs, ...saved };
   if (Array.isArray(chat)) msgs = chat;
   $("budget").value = prefs.budget; $("days").value = prefs.days;
   drawMonths(); drawFrom(); drawVibes(); drawQuick();
+  // reopening the popup brings back the results you were looking at, for the settings that produced them
+  if (prefs.view === "res" && last && last.j && Array.isArray(last.j.trips) && last.p) {
+    prefs = { ...prefs, ...last.p };
+    $("budget").value = prefs.budget; $("days").value = prefs.days; drawMonths(); drawFrom(); drawVibes(); drawQuick();
+    showResults(last.j); view("res");
+  }
   tab(prefs.tab === "chat" ? "chat" : "trips");
   try { const m = await (await fetch(`${API}/api/plan?meta=1`)).json(); if (Array.isArray(m.origins) && Array.isArray(m.vibes)) { meta = m; drawFrom(); drawVibes(); } } catch { /* the form still works with the defaults */ }
 }

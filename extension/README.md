@@ -2,7 +2,7 @@
 
 A toolbar popup with two tabs, both using the public Pocketways API (so the same limits as the website apply):
 
-- **Find trips** — the same trip engine as the site. Pick a city, budget per person, days, month and (optionally) a mood. It lists the best matches with the cost, travel time and whether it is a good month. Choices are remembered. *Calls `GET /api/plan`.*
+- **Find trips** — the same trip engine as the site. Pick a city, budget per person, days, month and (optionally) a mood. It lists the best matches with the cost, travel time and whether it is a good month. Choices are remembered. Clicking a result (or "See all") opens the website with the same settings already applied (the site's own `#from=…&budget=…&days=…&month=…&vibes=…&trip=…` links), so the full results, or that place's page, show the same prices. *Calls `GET /api/plan`.*
 - **Ask Waymate** — the trip assistant, styled like the chat on the website: avatar, day dividers, times, copy and ask-again buttons, starter and follow-up questions, and a "N/15 left this hour" counter (15 questions an hour per person). Chat history is kept in the add-on. *Calls `GET`/`POST /api/chat`.*
 
 ## Files
