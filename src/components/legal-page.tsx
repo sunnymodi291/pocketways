@@ -55,7 +55,7 @@ export function Section({ id, n, title, children }: { id: string; n: number; tit
   return (
     <section id={id} className="scroll-mt-28 border-b border-line py-6 first:pt-0 last:border-b-0">
       <h2 className="text-lg font-semibold tracking-tight"><span className="mr-2 text-muted-foreground">{n}.</span>{title}</h2>
-      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-muted-foreground [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline [&_b]:font-semibold [&_b]:text-foreground [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-1.5">
+      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-muted-foreground [&_a]:text-primary [&_a]:underline-offset-2 [&_a:hover]:underline [&_b]:font-semibold [&_b]:text-foreground [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-1.5">
         {children}
       </div>
     </section>
