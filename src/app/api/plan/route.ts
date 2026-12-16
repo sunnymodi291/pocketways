@@ -43,7 +43,7 @@ export async function GET(req: Request) {
       from: st.from, budget: st.budget, days: st.days, month: st.month,
       travelers: st.travelers,
       trips: results.slice(0, int(u.get("limit"), 1, 24, 8)).map((r) => ({
-        id: r.d.id, name: r.d.name, state: r.d.state, total: Math.round(r.cost.total), pp: Math.round(r.cost.total / st.travelers), score: r.score, season: r.season,
+        id: r.d.id, name: r.d.name, state: r.d.state, total: Math.round(r.cost.total * st.travelers), pp: Math.round(r.cost.total), // the engine's cost is already per person; total is for the whole group score: r.score, season: r.season,
         icon: destIconName(r.d),
         hrs: r.mode ? Math.round(r.mode.hrs * 10) / 10 : 0,
         travel: r.mode ? `${hrsLabel(r.mode.hrs)} by ${r.mode.mode}` : "",

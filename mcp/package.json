@@ -1,0 +1,36 @@
+{
+  "name": "pocketways-mcp",
+  "version": "1.0.0",
+  "description": "Stdio bridge to the Pocketways MCP server (budget trip planning for India). For AI apps that cannot connect to a server URL.",
+  "type": "module",
+  "bin": {
+    "pocketways-mcp": "pocketways-mcp.mjs"
+  },
+  "files": [
+    "pocketways-mcp.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "travel",
+    "india",
+    "trip-planner"
+  ],
+  "homepage": "https://pocketways.vercel.app/mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sunnymodi291/pocketways.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/sunnymodi291/pocketways/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
