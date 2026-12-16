@@ -65,6 +65,7 @@ export default function Page() {
 
             <Section id="connect" n={2} title="Connect your app">
               <p>The address is the same everywhere; only where you paste it changes. App menus move around between versions, so if a name differs, look for “MCP”, “connectors” or “tools” in its settings.</p>
+              <p><b>Can’t add a server address?</b> Some apps keep custom connectors for paid plans, or only read a settings file. In that case use the last snippet below (<code>pocketways-mcp</code>). It works in any app that has an MCP settings file, on any plan. You need <a href="https://nodejs.org" className="text-primary">Node.js</a> installed. If the file already has other settings, add the <code>"mcpServers"</code> block next to them (separated by a comma) instead of replacing the file. Then save, fully quit the app and open it again.</p>
               <div className="space-y-5">
                 {CLIENTS.map((c) => (
                   <div key={c.name}>
