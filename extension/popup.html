@@ -8,29 +8,50 @@
 </head>
 <body>
   <header>
-    <img src="icons/icon-192.png" alt="" width="30" height="30">
+    <img src="icons/icon-192.png" alt="" width="40" height="40">
     <div><b>Pocketways</b><small>Budget trips across India</small></div>
   </header>
   <nav role="tablist">
+    <span id="ind" aria-hidden="true"></span>
     <button type="button" role="tab" id="t-trips" aria-selected="true">Find trips</button>
+    <button type="button" role="tab" id="t-saved" aria-selected="false">Saved<i id="savedN" hidden></i></button>
     <button type="button" role="tab" id="t-chat" aria-selected="false">Ask Waymate</button>
   </nav>
 
   <section id="p-trips">
     <div id="formView" class="scroll">
+      <div class="qs">
+        <label class="qsin" for="qs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="qs" type="text" maxlength="80" autocomplete="off" placeholder="Type it: 25k 4 days beaches" aria-label="Describe your trip in a few words">
+          <button type="button" id="qsGo" aria-label="Find trips for this"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </label>
+        <p id="qsPrev" class="qsprev" hidden></p>
+        <div class="qsex" id="qsEx"></div>
+      </div>
+      <div id="wk" class="wk" hidden>
+        <span class="wkic" aria-hidden="true">🗓</span>
+        <div><b id="wkT"></b><small id="wkS"></small></div>
+        <button type="button" id="wkGo">Plan trip</button>
+      </div>
       <form id="tf" autocomplete="off">
         <div class="card">
           <div class="row">
             <div class="f grow"><span class="l">From</span>
               <span class="dd"><button type="button" id="from" aria-haspopup="listbox" aria-expanded="false"><span id="fromName">Mumbai</span><i>▾</i></button><ul id="fromList" role="listbox" hidden></ul></span>
             </div>
-            <label class="f"><span class="l">Days</span>
-              <span class="step"><button type="button" id="dm" aria-label="Fewer days">−</button><input id="days" type="number" inputmode="numeric" min="1" max="15" value="4"><button type="button" id="dp" aria-label="More days">+</button></span>
-            </label>
+            <div class="f"><span class="l">Days</span>
+              <span class="step"><button type="button" id="dm" aria-label="Fewer days">−</button><input id="days" aria-label="Days" type="number" inputmode="numeric" min="1" max="15" value="4"><button type="button" id="dp" aria-label="More days">+</button></span>
+            </div>
           </div>
-          <label class="f"><span class="l">Budget per person</span>
-            <span class="money"><b>₹</b><input id="budget" type="number" inputmode="numeric" min="1000" max="1000000" step="500" value="15000"></span>
-          </label>
+          <div class="row">
+            <label class="f grow"><span class="l">Budget per person</span>
+              <span class="money"><b>₹</b><input id="budget" type="number" inputmode="numeric" min="1000" max="1000000" step="500" value="15000"></span>
+            </label>
+            <div class="f"><span class="l">Travellers</span>
+              <span class="step tall"><button type="button" id="tm" aria-label="Fewer travellers">−</button><input id="tr" aria-label="Travellers" type="number" inputmode="numeric" min="1" max="10" value="1"><button type="button" id="tp" aria-label="More travellers">+</button></span>
+            </div>
+          </div>
           <div class="quick" id="quick"></div>
         </div>
         <div class="card">
@@ -45,9 +66,17 @@
     <div class="bar" id="goBar"><button type="submit" form="tf" id="go">Find trips</button></div>
 
     <div id="resView" hidden class="scroll">
-      <div id="sumbar"><span id="sumtxt"></span><button type="button" id="edit">Change</button></div>
+      <div id="sumbar"><span id="sumtxt"></span><button type="button" id="edit" aria-label="Change search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-4l11-11 4 4L8 21zM13 8l4 4"/></svg>Edit</button></div>
+      <div id="tools">
+        <div class="seg" id="sort" role="group" aria-label="Sort by"></div>
+        <div class="seg" id="maxh" role="group" aria-label="Longest travel time"></div>
+      </div>
       <div id="out"></div>
     </div>
+  </section>
+
+  <section id="p-saved" hidden>
+    <div class="scroll"><div id="savedOut"></div></div>
   </section>
 
   <section id="p-chat" hidden>
@@ -70,6 +99,8 @@
     <span id="left"></span>
     <a id="site" href="https://pocketways.vercel.app" target="_blank" rel="noopener">Open full site <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
   </footer>
+  <script src="shared.js"></script>
+  <script src="place-icons.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

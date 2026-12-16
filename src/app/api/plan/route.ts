@@ -1,6 +1,9 @@
 import { ensureCatalog } from "@/lib/catalog-server";
 import { ORIGINS, VIBES } from "@/lib/catalog-store";
 import { computeResults, defaultState, hrsLabel, MONTHS } from "@/lib/engine";
+import { fetchHolidayFeed } from "@/lib/holiday-feed";
+import { breakName, upcomingBreaks, ymd } from "@/lib/holidays";
+import { destIconName } from "@/lib/icons";
 import { clientIp, fail, handle, ok } from "@/lib/http";
 import { allow, TOO_MANY } from "@/lib/rate-limit";
 
@@ -17,6 +20,13 @@ export async function GET(req: Request) {
     await ensureCatalog();
     const u = new URL(req.url).searchParams;
     if (u.get("meta")) return ok({ origins: ORIGINS.map((o) => ({ id: o.id, name: o.name })), vibes: VIBES.map((v) => ({ id: v.id, label: v.label })), months: MONTHS });
+    if (u.get("weekend")) {
+      // the next long weekend, counted in India's time whatever the server's clock says
+      const ist = new Date(Date.now() + 19_800_000);
+      const today = new Date(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+      const b = upcomingBreaks(today, 12, await fetchHolidayFeed())[0];
+      return ok({ weekend: b ? { name: breakName(b), start: ymd(b.start), end: ymd(b.end), days: b.days, leave: b.leave.map(ymd) } : null });
+    }
     if (!(await allow("plan", clientIp(req), 120, 3600))) return fail(429, TOO_MANY);
     const st = defaultState();
     const from = u.get("from") ?? "";
@@ -24,15 +34,18 @@ export async function GET(req: Request) {
     st.budget = int(u.get("budget"), 1000, 1_000_000, st.budget);
     st.days = int(u.get("days"), 1, 15, st.days);
     st.month = int(u.get("month"), 1, 12, st.month);
-    st.travelers = 1; // the budget is per person
+    st.travelers = int(u.get("travelers"), 1, 10, 1); // the budget is per person
     const ids = new Set(VIBES.map((v) => v.id));
     st.vibes = (u.get("vibes") ?? "").split(",").filter((v) => ids.has(v)).slice(0, 4);
     const { results } = computeResults(st);
     return ok({
       count: results.length,
       from: st.from, budget: st.budget, days: st.days, month: st.month,
-      trips: results.slice(0, 8).map((r) => ({
-        id: r.d.id, name: r.d.name, state: r.d.state, total: Math.round(r.cost.total), score: r.score, season: r.season,
+      travelers: st.travelers,
+      trips: results.slice(0, int(u.get("limit"), 1, 24, 8)).map((r) => ({
+        id: r.d.id, name: r.d.name, state: r.d.state, total: Math.round(r.cost.total), pp: Math.round(r.cost.total / st.travelers), score: r.score, season: r.season,
+        icon: destIconName(r.d),
+        hrs: r.mode ? Math.round(r.mode.hrs * 10) / 10 : 0,
         travel: r.mode ? `${hrsLabel(r.mode.hrs)} by ${r.mode.mode}` : "",
       })),
     });

@@ -192,10 +192,10 @@ const DEST_IC: Record<string, string> = {
   maldives: "droplets",
   singapore: "utensils",
 };
-export const dest = (d: Destination): LucideIcon =>
-  iconByName(
-    DEST_IC[d.id] ?? (d.intl ? "globe" : (VIBE_IC[d.tags[0]] ?? "map-pin")),
-  );
+/** The name of a destination's icon (also sent to the browser add-on, which draws the same icon). */
+export const destIconName = (d: Destination): string =>
+  DEST_IC[d.id] ?? (d.intl ? "globe" : (VIBE_IC[d.tags[0]] ?? "map-pin"));
+export const dest = (d: Destination): LucideIcon => iconByName(destIconName(d));
 
 /** Renders "@icon-name text" tokens (icon followed by text) or plain text. */
 export function Lbl({ text, className }: { text: string; className?: string }) {
