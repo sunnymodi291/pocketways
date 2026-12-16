@@ -41,7 +41,7 @@ export default function Page() {
     <>
       <Header />
       <main id="main" className="mx-auto w-full max-w-[960px] px-4 pt-[92px]">
-        <p className="mb-4 text-[13px] text-muted-foreground"><Link href="/" className="hover:text-primary">Home</Link> › MCP for AI apps</p>
+        <p className="mb-4 text-[13px] text-muted-foreground"><Link href="/" className="hover:text-primary">Home</Link> › MCP</p>
         <h1 className="text-[clamp(1.8rem,4vw,2.4rem)] font-semibold tracking-tight">Plan trips from your AI app</h1>
         <p className="mt-2 max-w-[640px] text-[15px] leading-relaxed text-muted-foreground">
           Pocketways has an open MCP server, so any AI app that supports the Model Context Protocol can search budget trips across India, cost them line by line, compare places and plan long weekends, using the same engine as this website. It is free, needs no account and works with one web address.
