@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CodeBlock as Code } from "@/components/code-block";
 import { Header } from "@/components/header";
 import { Section } from "@/components/legal-page";
 import { SectionNav } from "@/components/section-nav";
@@ -17,16 +18,13 @@ const URL_ = `${SITE}/api/mcp`;
 
 const TOC = [["what", "What you get"], ["connect", "Connect your app"], ["tools", "Tools"], ["more", "Resources and prompts"], ["try", "Try it and test it"], ["notes", "Good to know"]] as const;
 
-const Code = ({ children }: { children: string }) => (
-  <pre className="overflow-x-auto rounded-xl border border-line bg-surface-2 p-3.5 text-[12.5px] leading-relaxed text-foreground"><code>{children}</code></pre>
-);
 
 const JSON_URL = (key: string, field: string, extra = "") => `{\n  "${key}": {\n    "pocketways": {\n${extra}      "${field}": "${URL_}"\n    }\n  }\n}`;
 
-const CLIENTS: { name: string; where: string; body: string }[] = [
+const CLIENTS: { name: string; where: string; steps?: string[]; note?: string; body: string }[] = [
   { name: "Claude (claude.ai and Claude Desktop)", where: "Settings → Connectors → Add custom connector. Paste the address below and save. No sign-in is needed.", body: URL_ },
   { name: "Claude Code", where: "Run in a terminal:", body: `claude mcp add --transport http pocketways ${URL_}` },
-  { name: "ChatGPT", where: "Settings → Connectors → Advanced → Developer mode, then add a custom connector with this address (availability depends on your plan).", body: URL_ },
+  { name: "ChatGPT (paid plans only)", where: "Custom connectors are not available on the free ChatGPT plan. On a paid plan:", steps: ["Open Settings, then Connectors, then Advanced, and turn on Developer mode.", "Go back to Connectors and choose Create.", "Name it Pocketways and paste the address below as the server URL.", "Set Authentication to None, then save.", "In a new chat, switch Pocketways on from the tools menu."], note: "On the free plan, use the website, the Firefox add-on or one of the other apps below.", body: URL_ },
   { name: "Cursor", where: "Add to ~/.cursor/mcp.json (or the project's .cursor/mcp.json):", body: JSON_URL("mcpServers", "url") },
   { name: "VS Code (Copilot)", where: "Add to .vscode/mcp.json, or run “MCP: Add Server” and choose HTTP:", body: JSON_URL("servers", "url", '      "type": "http",\n') },
   { name: "Windsurf", where: "Add to ~/.codeium/windsurf/mcp_config.json:", body: JSON_URL("mcpServers", "serverUrl") },
@@ -71,7 +69,9 @@ export default function Page() {
                   <div key={c.name}>
                     <h3 className="text-[15px] font-semibold text-foreground">{c.name}</h3>
                     <p className="mt-1">{c.where}</p>
+                    {c.steps && <ol className="mt-2 list-decimal space-y-1 pl-5">{c.steps.map((t) => <li key={t}>{t}</li>)}</ol>}
                     <div className="mt-2"><Code>{c.body}</Code></div>
+                    {c.note && <p className="mt-2 text-[13px]">{c.note}</p>}
                   </div>
                 ))}
               </div>
