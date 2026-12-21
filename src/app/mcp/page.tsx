@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock as Code } from "@/components/code-block";
+import { PromptList, TestConnection } from "@/components/mcp-extras";
 import { Header } from "@/components/header";
 import { Section } from "@/components/legal-page";
 import { SectionNav } from "@/components/section-nav";
@@ -16,17 +17,30 @@ export const metadata: Metadata = {
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, "");
 const URL_ = `${SITE}/api/mcp`;
 
-const TOC = [["what", "What you get"], ["connect", "Connect your app"], ["tools", "Tools"], ["more", "Resources and prompts"], ["try", "Try it and test it"], ["notes", "Good to know"]] as const;
+const TOC = [["what", "What you get"], ["connect", "Connect your app"], ["tools", "Tools"], ["more", "Resources and prompts"], ["try", "Try it and test it"], ["fix", "Troubleshooting"], ["notes", "Good to know"]] as const;
 
+
+const CURSOR_LINK = `cursor://anysphere.cursor-deeplink/mcp/install?name=pocketways&config=${Buffer.from(JSON.stringify({ url: URL_ })).toString("base64")}`;
+const VSCODE_LINK = `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "pocketways", type: "http", url: URL_ }))}`;
+
+const PROMPTS = [
+  "What can Pocketways do?",
+  "Find me a beach trip from Mumbai under ₹15,000 for 4 days in December.",
+  "Compare Goa and Gokarna in December for 2 people from Bengaluru.",
+  "What long weekends are coming up, and where could I go from Delhi?",
+  "Plan a 5-day Kerala route from Bengaluru with a budget of ₹25,000.",
+  "We are three friends starting from Delhi, Mumbai and Pune. Where should we meet for a weekend?",
+  "What should I pack for Leh-Ladakh in June?",
+];
 
 const JSON_URL = (key: string, field: string, extra = "") => `{\n  "${key}": {\n    "pocketways": {\n${extra}      "${field}": "${URL_}"\n    }\n  }\n}`;
 
-const CLIENTS: { name: string; where: string; steps?: string[]; note?: string; body: string }[] = [
+const CLIENTS: { name: string; where: string; steps?: string[]; note?: string; install?: { label: string; href: string }; body: string }[] = [
   { name: "Claude (claude.ai and Claude Desktop)", where: "Settings → Connectors → Add custom connector. Paste the address below and save. No sign-in is needed.", body: URL_ },
   { name: "Claude Code", where: "Run in a terminal:", body: `claude mcp add --transport http pocketways ${URL_}` },
   { name: "ChatGPT (paid plans only)", where: "Custom connectors are not available on the free ChatGPT plan. On a paid plan:", steps: ["Open Settings, then Connectors, then Advanced, and turn on Developer mode.", "Go back to Connectors and choose Create.", "Name it Pocketways and paste the address below as the server URL.", "Set Authentication to None, then save.", "In a new chat, switch Pocketways on from the tools menu."], note: "On the free plan, use the website, the Firefox add-on or one of the other apps below.", body: URL_ },
-  { name: "Cursor", where: "Add to ~/.cursor/mcp.json (or the project's .cursor/mcp.json):", body: JSON_URL("mcpServers", "url") },
-  { name: "VS Code (Copilot)", where: "Add to .vscode/mcp.json, or run “MCP: Add Server” and choose HTTP:", body: JSON_URL("servers", "url", '      "type": "http",\n') },
+  { name: "Cursor", where: "One click, or add to ~/.cursor/mcp.json (or the project's .cursor/mcp.json):", install: { label: "Add to Cursor", href: CURSOR_LINK }, body: JSON_URL("mcpServers", "url") },
+  { name: "VS Code (Copilot)", where: "One click, or add to .vscode/mcp.json, or run “MCP: Add Server” and choose HTTP:", install: { label: "Add to VS Code", href: VSCODE_LINK }, body: JSON_URL("servers", "url", '      "type": "http",\n') },
   { name: "Windsurf", where: "Add to ~/.codeium/windsurf/mcp_config.json:", body: JSON_URL("mcpServers", "serverUrl") },
   { name: "Gemini CLI", where: "Add to ~/.gemini/settings.json:", body: JSON_URL("mcpServers", "httpUrl") },
   { name: "Cline", where: "Open the MCP Servers panel → Configure, and add:", body: JSON_URL("mcpServers", "url", '      "type": "streamableHttp",\n') },
@@ -69,6 +83,7 @@ export default function Page() {
                   <div key={c.name}>
                     <h3 className="text-[15px] font-semibold text-foreground">{c.name}</h3>
                     <p className="mt-1">{c.where}</p>
+                    {c.install && <a href={c.install.href} className="mt-2 inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-[13px] font-semibold !text-primary-foreground !no-underline transition-opacity duration-200 hover:opacity-90">{c.install.label}</a>}
                     {c.steps && <ol className="mt-2 list-decimal space-y-1 pl-5">{c.steps.map((t) => <li key={t}>{t}</li>)}</ol>}
                     <div className="mt-2"><Code>{c.body}</Code></div>
                     {c.note && <p className="mt-2 text-[13px]">{c.note}</p>}
@@ -92,18 +107,37 @@ export default function Page() {
             </Section>
 
             <Section id="try" n={5} title="Try it and test it">
-              <p>Once connected, ask “What can Pocketways do?” or “Find me a beach trip from Mumbai under ₹15,000 in December”. To check the connection without an AI app, use the MCP Inspector (<code>npx @modelcontextprotocol/inspector</code>, choose “Streamable HTTP” and paste the address), or send a request yourself:</p>
+              <TestConnection />
+              <p>Once connected, paste one of these into your assistant:</p>
+              <PromptList prompts={PROMPTS} />
+              <p>To check the connection without an AI app, use the button above, the MCP Inspector (<code>npx @modelcontextprotocol/inspector</code>, choose “Streamable HTTP” and paste the address), or send a request yourself:</p>
               <Code>{`curl -s ${URL_} \\
   -H "Content-Type: application/json" \\
   -H "Accept: application/json, text/event-stream" \\
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_trips","arguments":{"from":"Mumbai","budget_per_person":15000,"days":4,"month":"December","moods":["beach"]}}}'`}</Code>
             </Section>
 
-            <Section id="notes" n={6} title="Good to know">
+            <Section id="fix" n={6} title="Troubleshooting">
+              <ul>
+                <li><b>Pocketways does not appear, or says “Starting” for a long time.</b> Fully quit the app (from the system tray, not just the window) and open it again. Then start a new chat, because tools only appear in new chats.</li>
+                <li><b>The assistant searches the web instead of using Pocketways.</b> It cannot see the tools in that chat, so the connection did not load. Check the app’s MCP or connectors list for “pocketways”. You can also say “use the Pocketways tools”.</li>
+                <li><b>The settings file will not load.</b> One missing comma or brace breaks the whole file. If it already has other settings, add the <code>"mcpServers"</code> block next to them with a comma, and do not replace the file.</li>
+                <li><b>The <code>npx</code> setup fails with a network or ETIMEDOUT error.</b> Your network (a VPN, proxy or company firewall) is blocking npm. Use the server address instead, which needs no npm, or download the one-file bridge from <a href="https://github.com/sunnymodi291/pocketways/blob/main/mcp/pocketways-mcp.mjs" className="text-primary">GitHub</a> and run it with Node:</li>
+              </ul>
+              <Code>{`{\n  "mcpServers": {\n    "pocketways": {\n      "command": "node",\n      "args": ["C:\\\\path\\\\to\\\\pocketways-mcp.mjs"]\n    }\n  }\n}`}</Code>
+              <ul>
+                <li><b>“Command not found” for <code>npx</code> or <code>node</code>.</b> Install <a href="https://nodejs.org" className="text-primary">Node.js</a>, then restart the app.</li>
+                <li><b>“Too many requests”.</b> The limit is 600 requests an hour per address. Wait a minute and try again.</li>
+                <li><b>“Unknown place”.</b> The answer lists the closest names. Your assistant can retry with one of them, or call <code>list_catalog</code>.</li>
+                <li><b>Still stuck?</b> Press “Test the connection” above. If it says Connected, the server is fine and the problem is in the app’s settings.</li>
+              </ul>
+            </Section>
+
+            <Section id="notes" n={7} title="Good to know">
               <ul>
                 <li><b>Estimates, not quotes.</b> Prices are planning estimates from our own cost model, not live fares or hotel rates. Confirm before booking.</li>
                 <li><b>Fair use.</b> Up to 600 requests an hour per address. Over that you get a polite “try again” answer.</li>
-                <li><b>Privacy.</b> The server sees what the assistant sends it (cities, budgets, dates) and your internet address, briefly, to apply the limit. See the <Link href="/privacy">privacy policy</Link>.</li>
+                <li><b>Privacy.</b> The server sees what the assistant sends it (cities, budgets, dates) and your internet address, briefly, to apply the limit. We keep daily counts of which tool was called and which app connected, with no address, question or trip details. See the <Link href="/privacy">privacy policy</Link>.</li>
                 <li><b>Machine-readable description:</b> <a href="/.well-known/mcp.json">/.well-known/mcp.json</a>. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05 are supported.</li>
               </ul>
             </Section>

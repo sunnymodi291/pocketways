@@ -20,6 +20,7 @@ import {
   Link2,
   MapPin,
   Menu,
+  Plug,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -48,10 +49,12 @@ import { RetentionSection } from "./retention-section";
 import { ChangesSection, useChanges } from "./changes-section";
 import { ErrorsSection } from "./errors-section";
 import { WaymateSection } from "./waymate-section";
+import { McpSection } from "./mcp-section";
 import { ContentSection } from "./content-section";
 import { DataSectionView, type DataSection } from "./data-section";
 import type { Item } from "./fields";
 import { OverviewSection, type Overview } from "./overview";
+import { RefreshButton } from "./ui";
 import { canOpen, hrefOf, keyOfHash, keyOfPath, type Key } from "./sections";
 import { SettingsSection } from "./settings-section";
 import { TeamSection } from "./team-section";
@@ -209,6 +212,12 @@ const NAV: {
         icon: Bot,
       },
       {
+        key: "mcp",
+        label: "MCP for AI apps",
+        blurb: "How often AI apps such as Claude and Cursor use the Pocketways server: calls, tools, apps and failures. Counts only.",
+        icon: Plug,
+      },
+      {
         key: "notifications",
         label: "Notifications",
         blurb: "Who has notifications on, which ones are sent, and send one by hand.",
@@ -238,6 +247,8 @@ const GROUPS: typeof NAV = [
   ...NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.key !== "overview" && !INSIGHTS.includes(i.key)) })).filter((g) => g.items.length),
 ];
 const ALL = flat;
+/** Pages that show data read from the database. They get a Refresh button that loads the page's numbers again. */
+const REFRESHABLE: Key[] = ["overview", "analytics", "journeys", "retention", "heatmaps", "funnels", "activity", "users", "polls", "shares", "reminders", "splits", "hubs", "errors", "waymate", "mcp", "notifications", "audit", "team"];
 
 /** The admin dashboard: everything in the database, in one place, without opening the database. */
 export function AdminDashboard({
@@ -327,6 +338,16 @@ export function AdminDashboard({
     window.scrollTo({ top: 0 });
   };
   const current = ALL.find((i) => i.key === key)!;
+  // Refresh: show the page again from scratch, which reads its numbers anew
+  const [stamp, setStamp] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(() => {
+    if (key === "overview") loadOverview(); // its numbers live up here, so reading them again is enough
+    loadErrors();
+    setStamp((n) => n + 1);
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 700);
+  }, [key, loadOverview, loadErrors]);
   const count = (k: Key): number | undefined => {
     if (k === "destinations") return catalog.destinations.length;
     if (k === "origins") return catalog.origins.length;
@@ -507,14 +528,17 @@ const groupOf = (k: Key) => GROUPS.find((g) => g.items.some((i) => i.key === k))
           </div>
         </aside>
         <main id="main" className="mx-auto w-full min-w-0 max-w-[1480px] px-4 py-7 md:px-10">
-          <div className="mb-5">
-            <h1 className="text-2xl font-semibold">{current.label}</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {current.blurb}
-            </p>
+          <div className="mb-5 flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold">{current.label}</h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {current.blurb}
+              </p>
+            </div>
+            {admin && REFRESHABLE.includes(key) && <RefreshButton busy={refreshing} onClick={refresh} className="mt-1" />}
           </div>
           <div
-            key={key}
+            key={`${key}:${stamp}`}
             className="tw-slide"
             style={{ "--dx": "0px" } as React.CSSProperties}
           >
@@ -540,6 +564,7 @@ const groupOf = (k: Key) => GROUPS.find((g) => g.items.some((i) => i.key === k))
             {key === "audit" && admin && <AuditSection />}
             {key === "errors" && admin && <ErrorsSection onChange={loadErrors} />}
             {key === "waymate" && admin && <WaymateSection />}
+            {key === "mcp" && admin && <McpSection />}
           {key === "activity" && admin && <ActivitySection />}
             {key === "overview" && admin && (
               <OverviewSection

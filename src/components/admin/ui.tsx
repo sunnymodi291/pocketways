@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { Dropdown } from "@/components/kit";
 import { ColumnChart } from "@/components/charts";
 import { useGlide } from "@/lib/use-glide";
@@ -30,6 +30,15 @@ export function StatCard({ icon: Icon, label, value, note, onClick }: { icon: Re
   );
   const cls = "rounded-xl border border-line bg-surface p-4 text-left";
   return onClick ? <button type="button" onClick={onClick} className={cn(cls, "transition-colors hover:border-primary")}>{body}</button> : <div className={cls}>{body}</div>;
+}
+
+/** The Refresh button used across the admin pages: an outlined button whose icon spins while it works. */
+export function RefreshButton({ onClick, busy, className }: { onClick: () => void; busy?: boolean; className?: string }) {
+  return (
+    <button type="button" onClick={onClick} disabled={busy} aria-label="Refresh this page" className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-200 hover:border-primary hover:text-primary disabled:opacity-60", className)}>
+      <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />Refresh
+    </button>
+  );
 }
 
 export function EmptyState({ icon: Icon, title, text, action }: { icon: React.ElementType; title: string; text?: string; action?: React.ReactNode }) {

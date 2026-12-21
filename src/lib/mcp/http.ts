@@ -1,3 +1,4 @@
+import { eventsOf, type McpEvent } from "./usage";
 import { E, handleBody, PROTOCOL_VERSIONS, type Ctx, type Registry, type RpcResponse } from "./protocol";
 
 /**
@@ -23,6 +24,8 @@ export interface Deps {
   ready: () => Promise<void>;
   /** false when this caller has used too many requests this hour */
   allow: (req: Request) => Promise<boolean>;
+  /** told what happened (tool calls, failures, which app connected) once the answer is ready; optional */
+  record?: (events: McpEvent[]) => void;
 }
 
 const reply = (status: number, body?: unknown, extra: Record<string, string> = {}) =>
@@ -57,6 +60,7 @@ export async function post(req: Request, deps: Deps): Promise<Response> {
   try { await deps.ready(); } catch (e) { console.error("mcp catalog not ready", e); return rpcError(503, E.internal, "The trip catalog is not available right now. Try again shortly."); }
 
   const out = await handleBody(deps.registry, body, deps.ctx);
+  if (deps.record) { try { deps.record(eventsOf(body, out, deps.registry.tools.map((t) => t.name))); } catch { /* counting never breaks an answer */ } }
   if (out === null) return new Response(null, { status: 202, headers: CORS }); // notifications and responses: accepted, nothing to say
   const accept = req.headers.get("accept") ?? "";
   if (accept.includes("text/event-stream") && !accept.includes("application/json")) return sse(out);

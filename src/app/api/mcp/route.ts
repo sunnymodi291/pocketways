@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { ensureCatalog } from "@/lib/catalog-server";
 import { fetchHolidayFeed } from "@/lib/holiday-feed";
 import { clientIp } from "@/lib/http";
 import { allow } from "@/lib/rate-limit";
 import { del, get, options, post, type Deps } from "@/lib/mcp/http";
 import { REGISTRY } from "@/lib/mcp/server";
+import { recordMcp } from "@/lib/mcp/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ const deps: Deps = {
   ctx: { site: SITE, now: () => new Date(), holidays: fetchHolidayFeed },
   ready: async () => { await ensureCatalog(); },
   allow: (req) => allow("mcp", clientIp(req), 600, 3600),
+  record: (events) => after(() => recordMcp(events)),
 };
 
 export const POST = (req: Request) => post(req, deps);

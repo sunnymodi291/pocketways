@@ -253,3 +253,44 @@ describe("http transport", () => {
     expect(o.headers.get("access-control-allow-headers")).toContain("Mcp-Protocol-Version");
   });
 });
+
+describe("usage counting", () => {
+  const names = REGISTRY.tools.map((t) => t.name);
+  it("groups apps into a fixed set of names", async () => {
+    const { appGroup } = await import("@/lib/mcp/usage");
+    expect(appGroup("claude-ai")).toBe("Claude");
+    expect(appGroup("Visual Studio Code")).toBe("VS Code");
+    expect(appGroup("cursor-vscode")).toBe("Cursor");
+    expect(appGroup("some-random-thing")).toBe("Other");
+    expect(appGroup(undefined)).toBe("Other");
+  });
+  it("counts calls, failures and the connecting app, and ignores unknown tools", async () => {
+    const { eventsOf } = await import("@/lib/mcp/usage");
+    const body = [
+      { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "Cursor" } } },
+      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "search_trips", arguments: {} } },
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "search_trips", arguments: {} } },
+      { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "made_up_tool", arguments: {} } },
+    ];
+    const out = [
+      { jsonrpc: "2.0", id: 2, result: { content: [] } },
+      { jsonrpc: "2.0", id: 3, result: { isError: true, content: [] } },
+      { jsonrpc: "2.0", id: 4, error: { code: -32602, message: "x" } },
+    ];
+    expect(eventsOf(body, out, names)).toEqual([
+      { kind: "app", name: "Cursor" },
+      { kind: "call", name: "search_trips" },
+      { kind: "call", name: "search_trips" },
+      { kind: "fail", name: "search_trips" },
+    ]);
+  });
+  it("tells the recorder what happened, and an error in it never breaks the answer", async () => {
+    const seen: unknown[] = [];
+    const call = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_catalog", arguments: {} } });
+    const mk = () => new Request("http://x/api/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: call });
+    const base: Deps = { registry: REGISTRY, ctx, ready: async () => {}, allow: async () => true };
+    expect((await post(mk(), { ...base, record: (e) => seen.push(e) })).status).toBe(200);
+    expect(seen).toEqual([[{ kind: "call", name: "list_catalog" }]]);
+    expect((await post(mk(), { ...base, record: () => { throw new Error("db down"); } })).status).toBe(200);
+  });
+});
