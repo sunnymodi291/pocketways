@@ -23,15 +23,17 @@ The address is the same everywhere:
 |---|---|
 | Claude (web, Desktop) | Settings → Connectors → Add custom connector → paste the address |
 | Claude Code | `claude mcp add --transport http pocketways https://pocketways.vercel.app/api/mcp` |
-| ChatGPT | Settings → Connectors → Developer mode → add the address |
-| Cursor | `~/.cursor/mcp.json`: `{"mcpServers":{"pocketways":{"url":"<address>"}}}` |
-| VS Code | `.vscode/mcp.json`: `{"servers":{"pocketways":{"type":"http","url":"<address>"}}}` |
+| ChatGPT (paid plans only) | Settings → Connectors → Advanced → Developer mode → Create, paste the address, Authentication: None. Free accounts do not get custom connectors |
+| Cursor | one-click Add to Cursor button on `/mcp`, or `~/.cursor/mcp.json`: `{"mcpServers":{"pocketways":{"url":"<address>"}}}` |
+| VS Code | one-click Add to VS Code button on `/mcp`, or `.vscode/mcp.json`: `{"servers":{"pocketways":{"type":"http","url":"<address>"}}}` |
 | Windsurf | `mcp_config.json`: `{"mcpServers":{"pocketways":{"serverUrl":"<address>"}}}` |
 | Gemini CLI | `settings.json`: `{"mcpServers":{"pocketways":{"httpUrl":"<address>"}}}` |
 | Cline | `{"mcpServers":{"pocketways":{"type":"streamableHttp","url":"<address>"}}}` |
 | Anything stdio-only (Zed, older apps) | `{"command":"npx","args":["-y","pocketways-mcp"]}` (or `["-y","mcp-remote","<address>"]`) |
 
-Menus change between app versions; the page at `/mcp` on the site has the same list with copy-ready snippets.
+Menus change between app versions; the page at `/mcp` on the site has the same list with copy buttons, sample prompts, a Test the connection button and a troubleshooting section.
+
+If an app only reads a settings file, or your network blocks npm (`ETIMEDOUT` from `npx`), run the bridge file directly: `{"command":"node","args":["C:\\path\\to\\pocketways-mcp.mjs"]}`. If the settings file already has other content, add the `mcpServers` block beside it with a comma instead of replacing the file, then fully quit and reopen the app.
 
 ## Test it
 ```
@@ -45,10 +47,10 @@ curl -s https://pocketways.vercel.app/api/mcp -H "Content-Type: application/json
 Against a local copy: run `npm run dev -- -p 3100` and use `http://localhost:3100/api/mcp`; the bridge takes `--url` or `POCKETWAYS_MCP_URL`, for example `npx -y pocketways-mcp --url http://localhost:3100/api/mcp`.
 
 ## Limits and privacy
-600 requests an hour per address (a polite 429 after that), request bodies up to 64 KB, at most 20 messages in a batch. Nothing is stored: the server sees what the assistant sends (cities, budgets, months) and the caller's address, briefly, to apply the limit. Prices are estimates from the cost model, not live fares.
+600 requests an hour per address (a polite 429 after that), request bodies up to 64 KB, at most 20 messages in a batch. The server sees what the assistant sends (cities, budgets, months) and the caller's address, briefly, to apply the limit. It keeps only daily counts of which tool was called, failed calls and which kind of app connected (grouped into a fixed list such as Claude, Cursor or Other), with no address, question or trip details; admins see them under Admin → MCP for AI apps. Prices are estimates from the cost model, not live fares.
 
 ## Code
-`src/lib/mcp/` (no dependencies): `protocol.ts` (JSON-RPC and the MCP methods), `schema.ts` (input checking with friendly errors), `resolve.ts` (names to ids), `tools.ts`, `server.ts` (resources, prompts, the registry), `http.ts` (the transport). `src/app/api/mcp/route.ts` wires it to Next.js. Tests: `tests/mcp.test.ts`. To add a tool, add it to `TOOLS` in `tools.ts`; it appears in `tools/list`, on `/mcp` and in `.well-known/mcp.json` by itself.
+`src/lib/mcp/` (no dependencies): `protocol.ts` (JSON-RPC and the MCP methods), `schema.ts` (input checking with friendly errors), `resolve.ts` (names to ids), `tools.ts`, `server.ts` (resources, prompts, the registry), `http.ts` (the transport), `usage.ts` (the daily counters). `src/app/api/mcp/route.ts` wires it to Next.js. Tests: `tests/mcp.test.ts`. To add a tool, add it to `TOOLS` in `tools.ts`; it appears in `tools/list`, on `/mcp` and in `.well-known/mcp.json` by itself.
 
 ## The npm package (for the maintainer)
 `pocketways-mcp` 1.0.0 is published on npm (https://www.npmjs.com/package/pocketways-mcp). It is `mcp/package.json`, public, MIT. To publish a new version, from a terminal that is signed in to npm:
