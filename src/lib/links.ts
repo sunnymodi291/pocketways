@@ -161,3 +161,14 @@ export function planText(st: TripState, r: Result, href: string, plan?: DayPlan[
   ];
   return lines.filter((l, i) => l !== "" || lines[i - 1] !== "").join("\n");
 }
+
+/** Where the Firefox add-on is listed on addons.mozilla.org (no language in the address, so each visitor gets their own). */
+export const FIREFOX_ADDON_URL = "https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/";
+
+/**
+ * The add-on address tagged with where the click came from. addons.mozilla.org counts visits by utm_source, utm_medium,
+ * utm_campaign and utm_content in the developer dashboard (Statistics), so each placement can be compared there.
+ */
+export function addonLink(placement: "footer" | "help" | "about" | "home") {
+  return `${FIREFOX_ADDON_URL}?utm_source=pocketways.vercel.app&utm_medium=referral&utm_campaign=website&utm_content=${placement}`;
+}

@@ -23,7 +23,7 @@ import {
   type Stats,
 } from "@/lib/engine";
 import { iconByName } from "@/lib/icons";
-import { waUrl } from "@/lib/links";
+import { addonLink, waUrl } from "@/lib/links";
 import { useTrip } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Chip, DestIcon, Dropdown, Num, Tag, VibeIcon } from "./kit";
@@ -282,6 +282,7 @@ export const Hero = forwardRef<
           >
             <WhatsAppIcon /> Share on WhatsApp
           </button>,
+          <FirefoxChip key="f" />,
         ].map((el) => (
           <span
             key={el.key}
@@ -292,6 +293,20 @@ export const Hero = forwardRef<
         ))}
         <InstallButton />
       </div>
+
+      <nav
+        aria-label="Footer"
+        style={rise(6)}
+        className="tw-rise mt-3 flex flex-wrap gap-x-4 gap-y-1 pr-14 text-[12px] whitespace-nowrap text-muted-foreground sm:mt-4 sm:pr-0 min-[1101px]:fixed min-[1101px]:bottom-3 min-[1101px]:left-5 min-[1101px]:mt-0 min-[1101px]:rounded-lg min-[1101px]:border min-[1101px]:border-line min-[1101px]:bg-background/80 min-[1101px]:!pr-4 min-[1101px]:!pl-4 min-[1101px]:py-2 min-[1101px]:backdrop-blur-md [@media(max-height:700px)]:hidden"
+      >
+        <span className="basis-full sm:basis-auto">© {new Date().getFullYear()} Pocketways</span>
+        <Link target="_blank" rel="noopener noreferrer" href="/privacy" className="transition-colors duration-200 hover:text-primary">Privacy</Link>
+        <Link target="_blank" rel="noopener noreferrer" href="/terms" className="transition-colors duration-200 hover:text-primary">Terms</Link>
+        <Link target="_blank" rel="noopener noreferrer" href="/disclosure" className="transition-colors duration-200 hover:text-primary">Affiliate disclosure</Link>
+        <Link target="_blank" rel="noopener noreferrer" href="/help" className="hidden transition-colors duration-200 hover:text-primary sm:inline">Help</Link>
+        <Link target="_blank" rel="noopener noreferrer" href="/about" className="hidden transition-colors duration-200 hover:text-primary sm:inline">About</Link>
+        <Link target="_blank" rel="noopener noreferrer" href="/mcp" className="hidden transition-colors duration-200 hover:text-primary sm:inline">MCP</Link>
+      </nav>
     </section>
   );
 });
@@ -398,4 +413,14 @@ export function useSpotlight(list: Result[], active: boolean) {
     return () => clearInterval(t);
   }, [active, list.length]);
   return { index, setIndex, setPaused: (p: boolean) => (paused.current = p) };
+}
+
+/** Offers the Firefox add-on to everyone: visitors on other browsers can still get Firefox and install it from the listing. */
+function FirefoxChip() {
+  return (
+    <a href={addonLink("home")} target="_blank" rel="noopener noreferrer">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/firefox.svg" alt="" width={16} height={16} className="!size-4" /> Get the Firefox add-on
+    </a>
+  );
 }
