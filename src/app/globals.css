@@ -253,3 +253,40 @@ html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* the phone's trip search opens across the full width, right where the chat button sits: the button steps aside until it closes */
 body:has([data-ask-panel]) .pw-launcher { opacity: 0; pointer-events: none; transform: scale(0.8); }
 .pw-launcher { transition: opacity 0.2s ease, transform 0.2s ease; }
+/* a small speech bubble pops out beside the button while it is hopping, then tucks away */
+@keyframes pw-launcher-bubble {
+  0%, 25% { opacity: 0; transform: translateY(-50%) translateX(10px) scale(0.6); }
+  33% { opacity: 1; transform: translateY(-50%) translateX(0) scale(1.06); }
+  38%, 88% { opacity: 1; transform: translateY(-50%) scale(1); }
+  100% { opacity: 0; transform: translateY(-50%) translateX(6px) scale(0.9); }
+}
+/* Saturn ring around the chat button. The ring is an ellipse tilted by --tilt; icons travel along it with --t as their angle.
+   Depth comes from z-index: the half where sin(t) < 0 is behind the button (below its disc), the other half in front. */
+@property --t { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.pw-launcher { --tilt: -22deg; }
+.pw-saturn-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--A) * 2); height: calc(var(--B) * 2); translate: -50% -50%; rotate: var(--tilt); border-radius: 50%; border: 1.5px solid rgb(255 200 170 / 0.75); pointer-events: none; }
+.pw-saturn-back { z-index: -1; clip-path: inset(0 0 50% 0); border-color: rgb(255 150 100 / 0.45); }
+.pw-saturn-front { z-index: 2; clip-path: inset(50% 0 0 0); }
+.pw-disc { z-index: 0; }
+.pw-saturn-item {
+  --x: calc(var(--A) * cos(var(--t)));
+  --y: calc(var(--B) * sin(var(--t)));
+  /* moved with transforms, not left/top: transforms are drawn at sub-pixel positions, so the motion stays smooth */
+  left: 50%;
+  top: 50%;
+  translate: calc(-50% + var(--x) * cos(var(--tilt)) - var(--y) * sin(var(--tilt))) calc(-50% + var(--x) * sin(var(--tilt)) + var(--y) * cos(var(--tilt)));
+  will-change: translate, scale;
+  scale: calc(0.88 + 0.14 * sin(var(--t)));
+  z-index: 3;
+}
+@keyframes pw-saturn-spin { from { --t: 0deg; } to { --t: 360deg; } }
+@keyframes pw-saturn-depth { 0%, 49.9% { z-index: 3; } 50%, 100% { z-index: -1; } }
+.pw-launcher-bubble { opacity: 0; transform-origin: right center; }
+@keyframes pw-launcher-twinkle { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-10deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(0); } }
+.pw-launcher-twinkle { transform-origin: 60% 85%; }
+@media (prefers-reduced-motion: no-preference) {
+  .pw-saturn-item { animation: pw-saturn-spin 24s linear infinite, pw-saturn-depth 24s step-end infinite; }
+  .pw-launcher-bubble { animation: pw-launcher-bubble 3.5s ease-out infinite; }
+  .pw-launcher-twinkle { animation: pw-launcher-twinkle 1.1s ease-in-out infinite; }
+  .pw-launcher:hover .pw-saturn-item, .pw-launcher:hover .pw-launcher-bubble { animation-play-state: paused; }
+}

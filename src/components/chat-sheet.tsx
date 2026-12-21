@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Check, Copy, ExternalLink, MapPin, MessageCircle, Plane, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, Copy, ExternalLink, MapPin, Mountain, MessageCircle, Plane, RotateCcw, Search, TreePalm, Trash2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -331,12 +331,39 @@ export function ChatSheet() {
 function Launcher() {
   const { open, setOpen } = useChat();
   const status = useChatStatus();
+  // Once someone has talked to the assistant they know it is there, so the greeting bubble stops for good on this device.
+  const [used, setUsed] = useState(true);
+  const sent = useChat((x) => x.messages.some((m) => m.role === "user"));
+  useEffect(() => {
+    try {
+      if (sent) localStorage.setItem("pw.chat.used", "1");
+      setUsed(sent || localStorage.getItem("pw.chat.used") === "1");
+    } catch { setUsed(sent); }
+  }, [sent]);
   if (open) return null;
   return (
     <button type="button" onClick={() => setOpen(true)}
       aria-label={`Chat with ${BOT_NAME}, the trip assistant`}
-      className={cn("pw-launcher group/chat fixed top-[84px] right-4 z-50 grid size-12 place-items-center rounded-full border border-white/20 bg-gradient-to-br from-primary to-primary-2 text-primary-foreground shadow-[0_0_0_4px_rgb(255_255_255/0.05),0_8px_28px_-4px_rgb(217_81_29/0.55)] transition-all duration-300 ease-[var(--ease)] hover:scale-110 hover:shadow-[0_0_0_6px_rgb(255_255_255/0.07),0_10px_34px_-4px_rgb(217_81_29/0.75)] active:scale-95 max-[1100px]:[body:has([data-bottombar])_&]:hidden sm:top-auto sm:right-5 sm:bottom-5 sm:size-14 min-[1101px]:[body:has([data-view=results])_&]:right-[444px] print:hidden")}>
-      <Orb mood={status.mood} className="size-7 sm:size-8" />
+      className={cn("pw-launcher group/chat fixed top-[84px] right-6 z-50 grid size-12 place-items-center rounded-full text-primary-foreground [--A:31px] [--B:10px] transition-transform duration-300 ease-[var(--ease)] active:scale-95 sm:[--A:36px] sm:[--B:11px] max-[1100px]:[body:has([data-bottombar])_&]:hidden sm:top-auto sm:right-7 sm:bottom-5 sm:size-14 min-[1101px]:[body:has([data-view=results])_&]:right-[444px] print:hidden")}>
+      {/* a Saturn-style ring: the button is the planet, the ring is tilted, and trip icons travel along it, passing behind the button and in front of it */}
+      <span aria-hidden className="pw-disc pointer-events-none absolute inset-0 rounded-full border border-white/20 bg-gradient-to-br from-primary to-primary-2 shadow-[0_0_0_4px_rgb(255_255_255/0.05),0_8px_28px_-4px_rgb(217_81_29/0.55)] transition-shadow duration-300 group-hover/chat:shadow-[0_0_0_6px_rgb(255_255_255/0.07),0_10px_34px_-4px_rgb(217_81_29/0.75)]" />
+      <span aria-hidden className="pw-saturn-ring pw-saturn-back" />
+      <span aria-hidden className="pw-saturn-ring pw-saturn-front" />
+      {[[Plane, 0], [TreePalm, 90], [MapPin, 180], [Mountain, 270]].map(([Icon, deg]) => {
+        const I = Icon as typeof Plane;
+        return (
+          <span key={deg as number} aria-hidden className="pw-saturn-item pointer-events-none absolute grid size-[18px] place-items-center rounded-full bg-white text-primary shadow-[0_2px_8px_rgb(0_0_0/0.45)]" style={{ "--t": `${deg}deg`, animationDelay: `${-(deg as number) / 15}s` } as React.CSSProperties}>
+            <I className="size-[11px]" strokeWidth={2.4} />
+          </span>
+        );
+      })}
+      {!used && <span aria-hidden className="pw-launcher-bubble pointer-events-none absolute top-1/2 right-full mr-[20px] -translate-y-1/2 rounded-2xl rounded-br-[3px] bg-primary-2 bg-gradient-to-r from-primary to-primary-2 px-4 py-2.5 text-[13px] font-bold whitespace-nowrap text-primary-foreground shadow-[0_8px_24px_-4px_rgb(217_81_29/0.6)]">
+        <span className="inline-flex items-center gap-2">
+          Hi! Need a trip idea? <span className="pw-launcher-twinkle inline-block text-[19px] leading-none">👋</span>
+        </span>
+        <svg aria-hidden viewBox="0 0 8 12" className="absolute right-[-7px] bottom-0 h-3 w-2 text-primary-2" fill="currentColor"><path d="M0 0H1C1 6 3.5 10 8 12H0Z" /></svg>
+      </span>}
+      <span className="pw-launcher-orb relative z-[1] grid place-items-center"><Orb mood={status.mood} className="size-7 sm:size-8" /></span>
       <i aria-hidden title={status.text} className={cn("absolute top-0.5 right-0.5 size-3 rounded-full border-2 border-primary-2 transition-colors", status.dot)} />
     </button>
   );
