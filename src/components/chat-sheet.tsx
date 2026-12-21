@@ -352,8 +352,8 @@ function Launcher() {
       {[[Plane, 0], [TreePalm, 90], [MapPin, 180], [Mountain, 270]].map(([Icon, deg]) => {
         const I = Icon as typeof Plane;
         return (
-          <span key={deg as number} aria-hidden className="pw-saturn-item pointer-events-none absolute grid size-[18px] place-items-center rounded-full bg-white text-primary shadow-[0_2px_8px_rgb(0_0_0/0.45)]" style={{ "--t": `${deg}deg`, animationDelay: `${-(deg as number) / 15}s` } as React.CSSProperties}>
-            <I className="size-[11px]" strokeWidth={2.4} />
+          <span key={deg as number} aria-hidden className={`pw-saturn-item pointer-events-none absolute grid size-[18px] place-items-center rounded-full bg-[#fff8f1] text-primary shadow-[0_3px_8px_rgb(0_0_0/0.4),0_1px_2px_rgb(0_0_0/0.25)]`} style={{ "--t": `${deg}deg`, animationDelay: `${-(deg as number) / 15}s` } as React.CSSProperties}>
+            <I className="size-3" strokeWidth={2.8} />
           </span>
         );
       })}
