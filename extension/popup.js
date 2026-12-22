@@ -277,6 +277,39 @@ $("qs").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); qsRun(
 $("qsGo").onclick = () => qsRun();
 for (const x of EXAMPLES) { const b = el("button", "", x); b.type = "button"; b.onclick = () => qsRun(x); $("qsEx").append(b); }
 
+// ---------- rating prompt ----------
+// Shown once, over the popup, after a few searches that found something. The count stays on this device.
+const RATE = "pw.rate", RATE_AFTER = 3, RATE_WAIT = 2500; // the wait lets the results be seen first
+let rateT = 0;
+async function countForRating() {
+  const r = (await get(RATE)) || {};
+  if (r.asked) return;
+  const n = (r.n || 0) + 1;
+  put(RATE, { n });
+  if (n < RATE_AFTER) return;
+  clearTimeout(rateT);
+  rateT = setTimeout(() => { $("rate").showModal(); confetti(); put(RATE, { n, asked: true }); }, RATE_WAIT);
+}
+/** One burst of paper from behind the stars; the pieces remove themselves. */
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colours = ["#f3652f", "#ffb53e", "#5fd08a", "#4aa8ff", "#ff6fa8", "#fff3ec"];
+  for (let i = 0; i < 70; i++) {
+    const bit = el("i"), turn = Math.random() * Math.PI * 2, far = 70 + Math.random() * 190;
+    bit.style.background = colours[i % colours.length];
+    bit.style.setProperty("--x", Math.cos(turn) * far + "px");
+    bit.style.setProperty("--y", Math.sin(turn) * far - 60 + "px");
+    bit.style.setProperty("--r", Math.random() * 720 - 360 + "deg");
+    bit.style.animationDelay = 0.15 + Math.random() * 0.15 + "s";
+    bit.onanimationend = () => bit.remove();
+    $("confetti").append(bit);
+  }
+}
+for (const id of ["rateYes", "rateNo"]) $(id).addEventListener("click", () => $("rate").close());
+
+// someone who goes to rate from the footer is not asked again
+$("rateLink").addEventListener("click", () => { clearTimeout(rateT); put(RATE, { asked: true }); });
+
 $("tf").onsubmit = async (e) => {
   e.preventDefault();
   prefs.budget = Math.max(1000, Math.min(1000000, Number($("budget").value) || 15000));
@@ -292,6 +325,7 @@ $("tf").onsubmit = async (e) => {
     if (r.status === 404) return showErr("The trip search isn't live on Pocketways yet. Please try again after the next site update, or use Ask Waymate.");
     if (!r.ok || !Array.isArray(j.trips)) return showErr(j.error || "The search didn't work this time. Please try again.");
     showResults(j); put(LAST, { j, p: pOf(prefs) });
+    if (j.trips.length) countForRating();
     view("res"); $("resView").scrollTop = 0;
   } catch { showErr("No connection. Check your internet and try again."); }
   finally { go.disabled = false; go.textContent = "Find trips"; }
@@ -388,6 +422,7 @@ function retry() {
 }
 
 async function init() {
+  document.querySelectorAll("#rate [data-ic]").forEach((e) => { e.append(placeIcon(e.dataset.ic)); });
   document.querySelectorAll("[data-av]").forEach((a) => { a.replaceChildren(svgNode(AV)); });
   $("form").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
   $("q").oninput = () => { $("send").disabled = busy || $("q").value.trim().length < 2; };

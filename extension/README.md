@@ -1,6 +1,6 @@
 # Pocketways Trip Planner: Firefox add-on
 
-Version 1.1.0, [on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/). A toolbar popup with three tabs, all using the public Pocketways API (so the same limits as the website apply). The list below is everything the add-on does:
+Version 1.2.0, [on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/). A toolbar popup with three tabs, all using the public Pocketways API (so the same limits as the website apply). The list below is everything the add-on does:
 
 - **Find trips** — the same trip engine as the site. Type the trip in a few words in the quick search box, or pick a city, budget per person, days, month and (optionally) a mood. It lists the best matches with the cost, travel time and whether it is a good month. Choices are remembered. Clicking a result (or "See all") opens the website with the same settings already applied (the site's own `#from=…&budget=…&days=…&month=…&vibes=…&trip=…` links), so the full results, or that place's page, show the same prices. *Calls `GET /api/plan`.*
   - **Sort and filters:** sort by best match, cheapest or closest; limit the travel time (6, 12 or 24 hours); set the number of travellers (the budget stays per person). Up to 24 places are fetched, shown 8 at a time.
@@ -14,6 +14,8 @@ Version 1.1.0, [on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/poc
 - **Watch a trip:** the bell on a result adds it to a watch list. Once a day the background script runs the same search and shows a notification when that place gets at least ₹100 (or 2%) cheaper, or when new places start to fit the budget. Clicking it opens the site with the filters applied.
 - **Quick search box:** at the top of Find trips, type the trip in a few words ("25k 4 days beaches", "Delhi 10k mountains dec", "2 people 50k wildlife"). A live line shows how it was understood, and Enter fills the form and runs the search. Example chips show what to type. The same reader (`parseQuery` in `shared.js`) powers the address bar.
 - **Address-bar search:** type `pw 25k 4 days beaches` (budget, days, month, city, mood, "2 people") and press Enter to open the results on the site. Anything not typed comes from the last search.
+- **Rate us:** a button in the footer of Find trips and Saved opens the listing page; using it also stops the prompt below.
+- **Rating prompt:** after the third search that finds something, an animated card opens over the popup (a few seconds after the results, so they are seen first) with a link to the listing page, where the rating stars are, and "No thanks". It is shown once; the count (`pw.rate`) stays on the device. It offers nothing in return and sends every rating to the same place, as Mozilla's rules require.
 - **Shortcut:** `Ctrl+Alt+P` opens the popup (Ctrl+Shift+P is Firefox's private window, and Alt+Shift is Windows' language switch). The user can change it at `about:addons`, gear menu, Manage Extension Shortcuts.
 
 ## Look and feel

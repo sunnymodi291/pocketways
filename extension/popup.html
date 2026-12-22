@@ -8,7 +8,10 @@
 </head>
 <body>
   <header>
-    <img src="icons/icon-192.png" alt="" width="40" height="40">
+    <span class="logo" aria-hidden="true">
+      <svg class="lp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></svg>
+      <svg class="lpin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+    </span>
     <div><b>Pocketways</b><small>Budget trips across India</small></div>
   </header>
   <nav role="tablist">
@@ -96,9 +99,26 @@
   </section>
 
   <footer>
-    <span id="left"></span>
+    <a id="rateLink" href="https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/" target="_blank" rel="noopener"><b>Rate us</b><span class="five" aria-hidden="true"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></span></a>
     <a id="site" href="https://pocketways.vercel.app" target="_blank" rel="noopener">Open full site <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
   </footer>
+  <dialog id="rate" aria-labelledby="rateT">
+    <div class="box">
+      <div class="hero" aria-hidden="true">
+        <span class="fly" data-ic="umbrella"></span><span class="fly" data-ic="mountain-snow"></span><span class="fly" data-ic="tree-palm"></span><span class="fly" data-ic="castle"></span><span class="fly" data-ic="backpack"></span><span class="fly" data-ic="sailboat"></span>
+        <span class="logo">
+          <svg class="lp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></svg>
+          <svg class="lpin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+        </span>
+      </div>
+      <p class="stars" aria-hidden="true"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></p>
+      <h2 id="rateT">You're on a roll, explorer!</h2>
+      <p class="say">Enjoying your trip ideas? Your rating helps other travellers discover Pocketways.</p>
+      <a id="rateYes" href="https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg> Rate Pocketways</a>
+      <button type="button" id="rateNo">No thanks</button>
+    </div>
+    <div id="confetti" aria-hidden="true"></div>
+  </dialog>
   <script src="shared.js"></script>
   <script src="place-icons.js"></script>
   <script src="popup.js"></script>

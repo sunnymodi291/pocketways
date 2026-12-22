@@ -6,7 +6,27 @@ html, body { margin: 0; }
 body { width: 380px; height: 580px; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 13.5px/1.45 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
 button { font-family: inherit; }
 header { display: flex; align-items: center; gap: 11px; padding: 16px 14px 14px; }
-header img { border-radius: 12px; flex: none; }
+/* the website's logo: a plane that flies off and a map pin that drops in, one at a time. --t is the tile's size. */
+.logo { --t: 40px; position: relative; display: grid; place-items: center; flex: none; width: var(--t); height: var(--t); overflow: hidden; border-radius: 12px; background: var(--p); color: #fff; }
+.logo svg { grid-area: 1 / 1; width: 21px; height: 21px; }
+.logo .lpin { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .logo .lp { animation: logo-plane 2.6s cubic-bezier(.2, .8, .2, 1) infinite; }
+  .logo .lpin { animation: logo-pin 2.6s cubic-bezier(.2, .8, .2, 1) infinite; }
+}
+/* same timings as tw-logo-plane and tw-logo-pin in the website's globals.css */
+@keyframes logo-plane {
+  0%, 18% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.8, 0, .8, .2); }
+  34% { transform: translate(var(--t), calc(var(--t) * -1)); opacity: 0; }
+  34.1%, 84% { transform: translate(calc(var(--t) * -1), var(--t)); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes logo-pin {
+  0%, 34% { transform: translateY(calc(var(--t) * -1)); opacity: 0; }
+  50% { transform: translateY(0); opacity: 1; }
+  68% { transform: translateY(0); opacity: 1; animation-timing-function: cubic-bezier(.8, 0, .8, .2); }
+  84%, 100% { transform: translateY(var(--t)); opacity: 0; }
+}
 header div { flex: 1; display: grid; line-height: 1.25; }
 header b { font-size: 16px; }
 header small { color: var(--muted); font-size: 11.5px; }
@@ -102,6 +122,25 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 footer a { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--fg); font-weight: 600; font-size: 12px; text-decoration: none; transition: border-color .12s, color .12s; }
 footer a svg { width: 12px; height: 12px; color: var(--p); }
 footer a:hover { border-color: var(--p); color: var(--p); }
+/* footer "Rate us": five stars that fill one after another, as if a rating is being given */
+footer #rateLink { margin: 0 auto 0 0; gap: 9px; padding: 7px 14px; border-color: rgb(243 101 47 / .6); background: rgb(243 101 47 / .12); color: var(--fg); font-weight: 700; }
+footer #rateLink:hover { color: var(--fg); border-color: var(--p); background: rgb(243 101 47 / .2); }
+#rateLink .five { display: inline-flex; gap: 2px; }
+#rateLink .five i { font-style: normal; font-size: 14px; line-height: 1; color: #f5a800; }
+@media (prefers-reduced-motion: no-preference) {
+  #rateLink .five i { animation: rate-fill 3.6s ease-in-out infinite backwards; }
+  #rateLink .five i:nth-child(2) { animation-delay: .2s; } #rateLink .five i:nth-child(3) { animation-delay: .4s; }
+  #rateLink .five i:nth-child(4) { animation-delay: .6s; } #rateLink .five i:nth-child(5) { animation-delay: .8s; }
+  #rateLink:hover .five i { animation: none; }
+  #rateYes svg { animation: rate-star-turn 3s ease-in-out infinite; }
+}
+@keyframes rate-fill {
+  0% { color: rgb(245 168 0 / .25); transform: none; }
+  8% { color: #f5a800; transform: scale(1.45); }
+  16%, 72% { color: #f5a800; transform: none; }
+  86%, 100% { color: rgb(245 168 0 / .25); transform: none; }
+}
+@keyframes rate-star-turn { 0%, 60%, 100% { transform: none; } 80% { transform: rotate(144deg) scale(1.35); } }
 .again { margin-top: 6px; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 99px; padding: 4px 12px; font-size: 12px; cursor: pointer; } .again:hover { border-color: var(--p); color: var(--p); }
 #clear { width: 34px; height: 34px; padding: 0; outline: none; transition: color .12s, border-color .12s, background .12s; }
 #clear svg { width: 16px; height: 16px; stroke-width: 1.8; }
@@ -250,3 +289,42 @@ section.in-r { animation: inR .26s cubic-bezier(.2, .7, .3, 1); } section.in-l {
 .hint { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; line-height: 1.45; }
 .hint::before { content: "i"; flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: rgb(243 101 47 / .16); color: var(--p); font: italic 700 12px/1 Georgia, serif; padding: 0 1px 1px 0; }
 .hint, .hint.on { background: rgb(243 101 47 / .08); border-color: rgb(243 101 47 / .3); color: var(--fg); }
+/* rating prompt: a card over the whole popup */
+#rate { width: 316px; max-width: calc(100% - 28px); padding: 0; border: 1px solid var(--line); border-radius: 18px; overflow: visible; color: var(--fg); text-align: center; background: var(--card); box-shadow: 0 18px 44px rgb(0 0 0 / .45); }
+#rate::backdrop { background: rgb(8 6 5 / .72); backdrop-filter: blur(5px); }
+#rate .box { padding: 0 20px 14px; border-radius: 17px; overflow: hidden; }
+#rate .hero { isolation: isolate; position: relative; height: 136px; margin: 0 -20px; display: grid; place-items: center; }
+#rate .logo { z-index: 0; --t: 76px; border-radius: 18px; box-shadow: 0 6px 16px -6px rgb(0 0 0 / .4); }
+#rate .logo svg { width: 40px; height: 40px; }
+/* the icons circle the logo on a tilted ring: behind it (smaller, fainter) along the top, in front along the bottom */
+#rate .fly { --a: calc(var(--spin) + var(--i) * 60deg); position: absolute; left: calc(50% - 16px); top: calc(50% - 16px); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); color: var(--p);
+  translate: calc(cos(var(--a)) * 118px) calc(sin(var(--a)) * 46px); scale: calc(.95 + sin(var(--a)) * .17); opacity: calc(.82 + sin(var(--a)) * .18); z-index: calc(sin(var(--a)) * 100); }
+#rate .fly svg { width: 17px; height: 17px; }
+#rate .fly:nth-child(1) { --i: 0; } #rate .fly:nth-child(2) { --i: 1; } #rate .fly:nth-child(3) { --i: 2; }
+#rate .fly:nth-child(4) { --i: 3; } #rate .fly:nth-child(5) { --i: 4; } #rate .fly:nth-child(6) { --i: 5; }
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+#rate .stars { display: flex; justify-content: center; gap: 4px; margin: 4px 0 0; }
+#rate .stars i { font-style: normal; font-size: 34px; line-height: 1.1; color: #ffc53d; }
+#rate .stars i:nth-child(3) { font-size: 42px; margin-top: -5px; }
+#rate h2 { margin: 6px 0 6px; font-size: 19px; letter-spacing: -.01em; }
+#rate .say { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+#rate a { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 10px; background: var(--p); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+#rate a:hover { filter: brightness(1.08); }
+#rate a svg { width: 17px; height: 17px; color: #ffe27a; }
+#rate button { margin-top: 6px; padding: 7px 12px; background: none; border: 0; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+#rate button:hover { color: var(--fg); }
+#confetti { position: absolute; left: 50%; top: 150px; pointer-events: none; }
+#confetti i { position: absolute; width: 7px; height: 11px; border-radius: 2px; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #rate[open] { animation: rate-in .55s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+  #rate .fly { animation: rate-orbit 12s linear infinite; }
+  #rate .stars i { animation: rate-star .4s ease-out backwards; }
+  #rate .stars i:nth-child(1) { animation-delay: .25s; } #rate .stars i:nth-child(2) { animation-delay: .33s; }
+  #rate .stars i:nth-child(3) { animation-delay: .41s; } #rate .stars i:nth-child(4) { animation-delay: .49s; }
+  #rate .stars i:nth-child(5) { animation-delay: .57s; }
+  #confetti i { animation: rate-pop 1.3s cubic-bezier(.15, .7, .3, 1) forwards; }
+}
+@keyframes rate-in { from { opacity: 0; transform: translateY(30px) scale(.8); } }
+@keyframes rate-orbit { to { --spin: 360deg; } }
+@keyframes rate-star { from { opacity: 0; transform: scale(0) rotate(-120deg); } }
+@keyframes rate-pop { 0% { opacity: 1; transform: translate(0, 0); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 120px)) rotate(var(--r)); } }
