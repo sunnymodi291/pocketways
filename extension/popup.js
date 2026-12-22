@@ -372,6 +372,9 @@ function suggestions(kind, list) {
   return d;
 }
 
+/** Send only works with something worth sending, and not while an answer is on its way. */
+const syncSend = () => { $("send").disabled = busy || $("q").value.trim().length < 2; };
+
 function render() {
   const log = $("log"); log.replaceChildren();
   const hi = el("div", "r bot"), hc = el("div", "col");
@@ -386,7 +389,7 @@ function render() {
   if (busy) { const d = el("div", "r bot"), c = el("div", "col"), m = el("div", "m"), dots = el("span", "dots"); dots.append(el("i"), el("i"), el("i")); m.append(dots); c.append(m); d.append(avatar(), c); log.append(d); }
   else if (last && last.role === "assistant" && !last.error) log.append(suggestions("follow", FOLLOW));
   $("clear").hidden = msgs.length === 0;
-  $("send").disabled = busy;
+  syncSend();
   $("status").textContent = busy ? "typing…" : "Online · trip assistant";
   $("dot").className = "dot" + (busy ? " busy" : "");
   scroll();
@@ -425,7 +428,7 @@ async function init() {
   document.querySelectorAll("#rate [data-ic]").forEach((e) => { e.append(placeIcon(e.dataset.ic)); });
   document.querySelectorAll("[data-av]").forEach((a) => { a.replaceChildren(svgNode(AV)); });
   $("form").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
-  $("q").oninput = () => { $("send").disabled = busy || $("q").value.trim().length < 2; };
+  $("q").oninput = syncSend;
   $("clear").onclick = () => { msgs = []; save(); render(); $("q").focus(); };
   const [pf, chat, last, sv, wt, wk] = await Promise.all([get(PREF), get(KEY), get(LAST), get(SAVED), get(WATCH), get(WEEKEND)]);
   if (pf && typeof pf === "object") prefs = { ...prefs, ...pf };
