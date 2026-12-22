@@ -122,17 +122,16 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 footer a { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--fg); font-weight: 600; font-size: 12px; text-decoration: none; transition: border-color .12s, color .12s; }
 footer a svg { width: 12px; height: 12px; color: var(--p); }
 footer a:hover { border-color: var(--p); color: var(--p); }
-/* footer "Rate us": five stars that fill one after another, as if a rating is being given */
+/* both rate buttons: five stars that fill one after another, as if a rating is being given */
 footer #rateLink { margin: 0 auto 0 0; gap: 9px; padding: 7px 14px; border-color: rgb(243 101 47 / .6); background: rgb(243 101 47 / .12); color: var(--fg); font-weight: 700; }
 footer #rateLink:hover { color: var(--fg); border-color: var(--p); background: rgb(243 101 47 / .2); }
-#rateLink .five { display: inline-flex; gap: 2px; }
-#rateLink .five i { font-style: normal; font-size: 14px; line-height: 1; color: #f5a800; }
+:is(#rateLink, #rateYes) .five { display: inline-flex; gap: 2px; }
+:is(#rateLink, #rateYes) .five i { font-style: normal; font-size: 14px; line-height: 1; color: #f5a800; }
 @media (prefers-reduced-motion: no-preference) {
-  #rateLink .five i { animation: rate-fill 3.6s ease-in-out infinite backwards; }
-  #rateLink .five i:nth-child(2) { animation-delay: .2s; } #rateLink .five i:nth-child(3) { animation-delay: .4s; }
-  #rateLink .five i:nth-child(4) { animation-delay: .6s; } #rateLink .five i:nth-child(5) { animation-delay: .8s; }
-  #rateLink:hover .five i { animation: none; }
-  #rateYes svg { animation: rate-star-turn 3s ease-in-out infinite; }
+  :is(#rateLink, #rateYes) .five i { animation: rate-fill 3.6s ease-in-out infinite backwards; }
+  :is(#rateLink, #rateYes) .five i:nth-child(2) { animation-delay: .2s; } :is(#rateLink, #rateYes) .five i:nth-child(3) { animation-delay: .4s; }
+  :is(#rateLink, #rateYes) .five i:nth-child(4) { animation-delay: .6s; } :is(#rateLink, #rateYes) .five i:nth-child(5) { animation-delay: .8s; }
+  :is(#rateLink, #rateYes):hover .five i { animation: none; }
 }
 @keyframes rate-fill {
   0% { color: rgb(245 168 0 / .25); transform: none; }
@@ -140,7 +139,6 @@ footer #rateLink:hover { color: var(--fg); border-color: var(--p); background: r
   16%, 72% { color: #f5a800; transform: none; }
   86%, 100% { color: rgb(245 168 0 / .25); transform: none; }
 }
-@keyframes rate-star-turn { 0%, 60%, 100% { transform: none; } 80% { transform: rotate(144deg) scale(1.35); } }
 .again { margin-top: 6px; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 99px; padding: 4px 12px; font-size: 12px; cursor: pointer; } .again:hover { border-color: var(--p); color: var(--p); }
 #clear { width: 34px; height: 34px; padding: 0; outline: none; transition: color .12s, border-color .12s, background .12s; }
 #clear svg { width: 16px; height: 16px; stroke-width: 1.8; }
@@ -308,9 +306,9 @@ section.in-r { animation: inR .26s cubic-bezier(.2, .7, .3, 1); } section.in-l {
 #rate .stars i:nth-child(3) { font-size: 42px; margin-top: -5px; }
 #rate h2 { margin: 6px 0 6px; font-size: 19px; letter-spacing: -.01em; }
 #rate .say { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
-#rate a { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 10px; background: var(--p); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
-#rate a:hover { filter: brightness(1.08); }
-#rate a svg { width: 17px; height: 17px; color: #ffe27a; }
+#rate a { display: flex; align-items: center; justify-content: center; gap: 11px; padding: 11px; border-radius: 99px; border: 1px solid rgb(243 101 47 / .6); background: rgb(243 101 47 / .12); color: var(--fg); font-size: 14px; text-decoration: none; }
+#rate a:hover { border-color: var(--p); background: rgb(243 101 47 / .2); }
+#rate a .five i { font-size: 16px; }
 #rate button { margin-top: 6px; padding: 7px 12px; background: none; border: 0; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 #rate button:hover { color: var(--fg); }
 #confetti { position: absolute; left: 50%; top: 150px; pointer-events: none; }
