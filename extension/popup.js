@@ -20,6 +20,10 @@ const AV = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12
 const svgNode = (markup) => document.importNode(new DOMParser().parseFromString(markup.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '), "image/svg+xml").documentElement, true);
 const avatar = () => { const a = el("span", "av"); a.append(svgNode(AV)); return a; };
 const ICON = {
+  // arrows are drawn, never typed: typed ones sit off-centre and differ from system to system
+  out: '<svg class="ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+  left: '<svg class="ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  right: '<svg class="ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
@@ -46,6 +50,7 @@ function tab(name) {
   if (from != null && from !== name) { const p = $("p-" + name); void p.offsetWidth; p.classList.add(dir > 0 ? "in-r" : "in-l"); }
   tabNow = name;
   document.body.classList.toggle("chat", name === "chat");
+  if (name === "trips") placeInds(false); // results that arrived while another tab was open could not be measured then
   if (name === "saved") drawSaved();
   if (name === "chat") { left(); render(); $("q").focus(); }
   put(PREF, { ...prefs, tab: name }); prefs.tab = name;
@@ -97,11 +102,19 @@ $("from").onclick = (e) => { e.stopPropagation(); const open = $("fromList").hid
 document.addEventListener("click", closeFrom);
 
 // ---------- saved places and watched trips ----------
-let saved = [], watched = [], cur = null, shown = 8;
+let saved = [], watched = [], cur = null, shown = 8, weekend = null;
 const pOf = (p) => ({ from: p.from, budget: p.budget, days: p.days, month: p.month, travelers: p.travelers || 1, vibes: p.vibes || [] });
 const isSaved = (id) => saved.some((x) => x.id === id), isWatched = (id) => watched.some((x) => x.id === id);
 let toastT = 0;
-const toast = (m) => { let t = $("toast"); if (!t) { t = el("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); };
+/** A short message at the bottom. With a button (Undo), a line runs down to show how long it stays. */
+const toast = (m, label, fn) => {
+  let t = $("toast"); if (!t) { t = el("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  const ic = el("span", "ti"); ic.append(svgNode(ICON.check));
+  t.replaceChildren(ic, el("span", "tm", m));
+  if (label) { const b = el("button", "", label); b.type = "button"; b.prepend(svgNode(ICON.retry)); b.onclick = () => { t.hidden = true; fn(); }; t.append(b, el("i", "time-left")); }
+  t.className = label ? "undo" : ""; t.hidden = true; void t.offsetWidth; t.hidden = false; // restart the entrance
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, label ? 6000 : 2600); // longer when there is something to press
+};
 const countSaved = () => { const n = $("savedN"); n.textContent = String(saved.length); n.hidden = !saved.length; };
 function toggleSave(t, p) {
   if (isSaved(t.id)) saved = saved.filter((x) => x.id !== t.id);
@@ -151,7 +164,7 @@ function tripCard(t, p, i, onChange) {
   wt.append(el("span", "", isWatched(t.id) ? "Watching" : "Watch"));
   const wa = tbtn(ICON.chat, "Share on WhatsApp", null, () => { window.open("https://wa.me/?text=" + encodeURIComponent(shareText(t, p)), "_blank", "noopener"); }); wa.classList.add("ic", "wa");
   const cp = tbtn(ICON.link, "Copy link to share", null, async (b) => { try { await navigator.clipboard.writeText(shareText(t, p)); b.replaceChildren(svgNode(ICON.check)); toast("Link copied"); setTimeout(() => b.replaceChildren(svgNode(ICON.link)), 1400); } catch { toast("Copy was blocked. Open the place and copy its address."); } }); cp.classList.add("ic");
-  acts.append(sv, wt, el("span", "gap"), wa, cp);
+  acts.append(sv, wt, goingButton(t, p), el("span", "gap"), wa, cp);
   c.append(av, main, price, chips, acts);
   return c;
 }
@@ -197,7 +210,7 @@ function drawList(animate) {
   else {
     list.slice(0, shown).forEach((t, i) => out.append(tripCard(t, p, i + 1)));
     if (list.length > shown) { const m = el("button", "more", `Show ${Math.min(8, list.length - shown)} more`); m.type = "button"; m.onclick = () => { shown += 8; drawList(); }; out.append(m); }
-    const more = el("a", "more", `See all ${j.count} places, maps and full costs ↗`); more.href = link(null, p); more.target = "_blank"; more.rel = "noopener"; out.append(more);
+    const more = el("a", "more", `See all ${j.count} places, maps and full costs`); more.append(svgNode(ICON.out)); more.href = link(null, p); more.target = "_blank"; more.rel = "noopener"; out.append(more);
   }
 }
 /** Draws the result list for the settings in `prefs`; used after a search and when the popup is opened again. */
@@ -234,8 +247,8 @@ function drawSaved() {
 const dparse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const dshort = (d) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 function drawWeekend(w) {
-  const box = $("wk");
-  if (!w) { box.hidden = true; return; }
+  const box = $("wk"); weekend = w;
+  if (!w || trip) { box.hidden = true; return; } // a planned trip has that spot
   const a = dparse(w.start), b = dparse(w.end), n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   const d = Math.round((a - t0) / 864e5);
   if (Math.round((b - t0) / 864e5) < 0) { box.hidden = true; return; }
@@ -288,7 +301,7 @@ async function countForRating() {
   put(RATE, { n });
   if (n < RATE_AFTER) return;
   clearTimeout(rateT);
-  rateT = setTimeout(() => { $("rate").showModal(); confetti(); put(RATE, { n, asked: true }); }, RATE_WAIT);
+  rateT = setTimeout(() => { $("rate").showModal(); $("rate").tabIndex = -1; $("rate").focus(); confetti(); put(RATE, { n, asked: true }); }, RATE_WAIT);
 }
 /** One burst of paper from behind the stars; the pieces remove themselves. */
 function confetti() {
@@ -310,13 +323,17 @@ for (const id of ["rateYes", "rateNo"]) $(id).addEventListener("click", () => $(
 // someone who goes to rate from the footer is not asked again
 $("rateLink").addEventListener("click", () => { clearTimeout(rateT); put(RATE, { asked: true }); });
 
-$("tf").onsubmit = async (e) => {
-  e.preventDefault();
+/** Takes the typed numbers into the settings, kept within what the search accepts. */
+function readForm() {
   prefs.budget = Math.max(1000, Math.min(1000000, Number($("budget").value) || 15000));
   prefs.days = Math.max(1, Math.min(15, Math.round(Number($("days").value)) || 4));
   prefs.travelers = Math.max(1, Math.min(10, Math.round(Number($("tr").value)) || 1));
   $("budget").value = prefs.budget; $("days").value = prefs.days; $("tr").value = prefs.travelers; drawQuick();
-  put(PREF, prefs); showErr("");
+}
+
+$("tf").onsubmit = async (e) => {
+  e.preventDefault();
+  readForm(); put(PREF, prefs); showErr("");
   const go = $("go"); go.disabled = true; go.textContent = "Searching…";
   try {
     const q = planQuery(prefs, { limit: 24 });
@@ -430,12 +447,12 @@ async function init() {
   $("form").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
   $("q").oninput = syncSend;
   $("clear").onclick = () => { msgs = []; save(); render(); $("q").focus(); };
-  const [pf, chat, last, sv, wt, wk] = await Promise.all([get(PREF), get(KEY), get(LAST), get(SAVED), get(WATCH), get(WEEKEND)]);
+  const [pf, chat, last, sv, wt, wk, tr] = await Promise.all([get(PREF), get(KEY), get(LAST), get(SAVED), get(WATCH), get(WEEKEND), get(TRIP)]);
   if (pf && typeof pf === "object") prefs = { ...prefs, ...pf };
   if (Array.isArray(sv)) saved = sv; if (Array.isArray(wt)) watched = wt; countSaved();
   if (Array.isArray(chat)) msgs = chat;
   $("budget").value = prefs.budget; $("days").value = prefs.days; $("tr").value = prefs.travelers || 1;
-  drawMonths(); drawFrom(); drawVibes(); drawQuick(); drawWeekend(wk);
+  drawMonths(); drawFrom(); drawVibes(); drawQuick(); weekend = wk; initTrip(tr);
   // reopening the popup brings back the results you were looking at, for the settings that produced them
   if (prefs.view === "res" && last && last.j && Array.isArray(last.j.trips) && last.p) {
     prefs = { ...prefs, ...last.p };

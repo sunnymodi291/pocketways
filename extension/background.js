@@ -2,12 +2,18 @@
 const PREF = "pw.prefs", WEEKEND = "pw.weekend", WATCH = "pw.watch";
 const read = async (k) => { try { return (await browser.storage.local.get(k))[k]; } catch { return undefined; } };
 const write = (k, v) => browser.storage.local.set({ [k]: v });
-const day = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-const startOfToday = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
-const daysUntil = (s) => Math.round((day(s) - startOfToday()) / 864e5);
 
-// ---------- long-weekend badge ----------
+// ---------- toolbar badge: a planned trip if there is one, else the next long weekend ----------
+const plannedTrip = async () => { const t = await read(TRIP); return t && t.date && t.p && daysUntil(t.date) > -t.p.days ? t : null; };
+const badge = (text, title) => {
+  browser.action.setBadgeBackgroundColor({ color: "#f3652f" });
+  if (browser.action.setBadgeTextColor) browser.action.setBadgeTextColor({ color: "#ffffff" });
+  browser.action.setBadgeText({ text }); browser.action.setTitle({ title });
+};
+
 async function drawBadge() {
+  const trip = await plannedTrip();
+  if (trip) { const d = daysUntil(trip.date); return badge(d <= 0 ? "now" : d <= 999 ? String(d) : "", d <= 0 ? `Pocketways: enjoy ${trip.name}` : `Pocketways: ${trip.name} in ${d} ${d === 1 ? "day" : "days"}`); }
   let w = await read(WEEKEND);
   if (w && daysUntil(w.end) < 0) w = null; // that one is over; fetch the next
   if (!w) {
@@ -15,10 +21,7 @@ async function drawBadge() {
   }
   if (!w) { browser.action.setBadgeText({ text: "" }); browser.action.setTitle({ title: "Pocketways" }); return; }
   const d = daysUntil(w.start);
-  browser.action.setBadgeBackgroundColor({ color: "#f3652f" });
-  if (browser.action.setBadgeTextColor) browser.action.setBadgeTextColor({ color: "#ffffff" });
-  browser.action.setBadgeText({ text: d <= 0 ? "now" : d <= 99 ? String(d) : "" });
-  browser.action.setTitle({ title: d <= 0 ? `Pocketways: ${w.name} is on now` : `Pocketways: ${w.name} in ${d} ${d === 1 ? "day" : "days"}` });
+  badge(d <= 0 ? "now" : d <= 99 ? String(d) : "", d <= 0 ? `Pocketways: ${w.name} is on now` : `Pocketways: ${w.name} in ${d} ${d === 1 ? "day" : "days"}`);
 }
 
 // ---------- watched trips ----------
@@ -49,16 +52,29 @@ async function checkWatches() {
   if (changed) await write(WATCH, list);
 }
 
-async function tick() { await drawBadge(); await checkWatches(); }
+// ---------- reminders for the planned trip: a week before, the day before and on the day ----------
+async function remindTrip() {
+  const trip = await plannedTrip();
+  if (!trip) return;
+  const d = daysUntil(trip.date);
+  const step = d === 0 ? 0 : d === 1 ? 1 : d > 1 && d <= 7 ? 7 : null;
+  if (step === null || (trip.told || []).includes(step)) return;
+  const text = step === 0 ? ["Have a great trip!", `${trip.name} starts today.`] : step === 1 ? [`${trip.name} is tomorrow`, "Open Pocketways and finish your packing list."] : [`${d} days to ${trip.name}`, "A good time to check tickets and start packing."];
+  note(`${trip.id}-trip`, text[0], text[1], siteUrl(trip.p, trip.id));
+  await write(TRIP, { ...trip, told: [...(trip.told || []), step] });
+}
+
+async function tick() { await drawBadge(); await remindTrip(); await checkWatches(); }
 async function schedule() {
   if (!(await browser.alarms.get("daily"))) browser.alarms.create("daily", { delayInMinutes: 1, periodInMinutes: 1440 });
+  if (!(await browser.alarms.get("badge"))) browser.alarms.create("badge", { periodInMinutes: 60 }); // so the day count turns over soon after midnight
   drawBadge();
 }
-browser.alarms.onAlarm.addListener((a) => { if (a.name === "daily") tick(); });
+browser.alarms.onAlarm.addListener((a) => { if (a.name === "daily") tick(); else if (a.name === "badge") drawBadge(); });
 browser.runtime.onInstalled.addListener(schedule);
 browser.runtime.onStartup.addListener(schedule);
 // the popup changes the watch list or opens: keep the badge right
-browser.storage.onChanged.addListener((c) => { if (c[WEEKEND]) drawBadge(); });
+browser.storage.onChanged.addListener((c) => { if (c[WEEKEND] || c[TRIP]) drawBadge(); });
 
 // ---------- address-bar search ----------
 /** Fills what the text does not say from the last search in the popup. */

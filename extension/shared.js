@@ -3,6 +3,10 @@ const SITE = "https://pocketways.vercel.app";
 // Opened from a local web server (development) it uses the local app; inside the extension it uses the live site.
 const API = location.protocol.startsWith("http") && location.hostname === "localhost" ? "http://localhost:3100" : SITE;
 const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+/** The trip being counted down to, and calendar days as "2027-01-14" in local time. */
+const TRIP = "pw.trip";
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const daysUntil = (s) => { const [y, m, d] = s.split("-").map(Number), n = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5); };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pretty = (id) => id.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 /** The settings that make a search, with anything missing filled in. */
