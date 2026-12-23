@@ -1,6 +1,6 @@
 # Pocketways Trip Planner: Firefox add-on
 
-Version 1.3.0, [on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/). A toolbar popup with three tabs, all using the public Pocketways API (so the same limits as the website apply). The list below is everything the add-on does:
+Version 1.3.1, [on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pocketways-trip-planner/). A toolbar popup with three tabs, all using the public Pocketways API (so the same limits as the website apply). The list below is everything the add-on does:
 
 - **Find trips** — the same trip engine as the site. Type the trip in a few words in the quick search box, or pick a city, budget per person, days, month and (optionally) a mood. It lists the best matches with the cost, travel time and whether it is a good month. Choices are remembered. Clicking a result (or "See all") opens the website with the same settings already applied (the site's own `#from=…&budget=…&days=…&month=…&vibes=…&trip=…` links), so the full results, or that place's page, show the same prices. *Calls `GET /api/plan`.*
   - **Sort and filters:** sort by best match, cheapest or closest; limit the travel time (6, 12 or 24 hours); set the number of travellers (the budget stays per person). Up to 24 places are fetched, shown 8 at a time.
