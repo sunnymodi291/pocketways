@@ -253,7 +253,8 @@ function drawWeekend(w) {
   const d = Math.round((a - t0) / 864e5);
   if (Math.round((b - t0) / 864e5) < 0) { box.hidden = true; return; }
   const dm = (x) => `${x.getDate()} ${MON[x.getMonth()]}`;
-  $("wkT").textContent = (d <= 0 ? `${w.name} is on now` : `${w.name} in ${d} ${d === 1 ? "day" : "days"}`);
+  const name = w.name.replace(" long weekend", " weekend"); // the longer form is cut off beside the button
+  $("wkT").textContent = (d <= 0 ? `${name} is on now` : `${name} in ${d} ${d === 1 ? "day" : "days"}`);
   $("wkS").textContent = `${dm(a)} to ${dm(b)} · ${w.days} days · ${w.leave.length ? `${w.leave.length} leave ${w.leave.length === 1 ? "day" : "days"}` : "no leave"}`;
   box.title = `${w.name}: ${dshort(a)} to ${dshort(b)}`;
   box.hidden = false;

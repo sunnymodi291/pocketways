@@ -5,11 +5,21 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { reportError } from "@/components/error-reporter";
 
+// the page asked for code from a different deploy than the one it is running; a full load fixes it
+const STALE = /module factory is not available|ChunkLoadError|Loading chunk|Failed to load chunk/i;
+
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
     const e = error as { name?: string; message?: string; stack?: string } | null;
     reportError(`${e?.name ?? "Error"}: ${e?.message ?? String(error)}`, e?.stack ?? "");
+    if (!STALE.test(`${e?.name} ${e?.message}`)) return;
+    try {
+      // at most once in 30 seconds, so a fault that a reload does not fix cannot loop
+      if (Date.now() - Number(sessionStorage.getItem("pw.reloaded")) < 30_000) return;
+      sessionStorage.setItem("pw.reloaded", String(Date.now()));
+      location.reload();
+    } catch { /* storage is blocked: leave the buttons to the visitor */ }
   }, [error]);
   return (
     <main id="main" className="mx-auto grid min-h-dvh max-w-[560px] place-items-center px-4 text-center">

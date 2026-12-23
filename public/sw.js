@@ -1,10 +1,12 @@
 /* Pocketways service worker: lets the app open without a connection.
  *  - Pages: network first, falling back to the last copy, then to /offline.html (your saved trips).
  *  - Static files (/_next/static, icons): cache first, they never change under the same URL.
+ *  - Next's page data for in-app navigation: network only. A saved copy from an older deploy points at code that
+ *    no longer exists and crashes the page; without a connection Next loads the whole page instead.
  *  - Everything else on this site: stale while revalidate.
  *  - Never cached: /api, sign-in, account, admin and poll pages (private or always fresh).
  */
-const VERSION = "pw-v4";
+const VERSION = "pw-v5";
 // On a developer machine the app files change all the time under the same names, so never serve them from a cache there.
 const DEV = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 const OFFLINE_URL = "/offline.html";
@@ -35,6 +37,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (SKIP.some((re) => re.test(url.pathname))) return;
+  if (req.headers.get("RSC") || url.searchParams.has("_rsc")) return;
 
   // page loads
   if (req.mode === "navigate") {

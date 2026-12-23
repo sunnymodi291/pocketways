@@ -36,7 +36,7 @@ Version 1.3.0, [on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/poc
 | `background.js` | Badge, daily watch check and address-bar search. |
 | `icons/icon-48.png`, `icon-96.png`, `icon-128.png` | The sizes the manifest declares (a mismatch makes the store validator warn). |
 | `icons/icon-192.png` | The logo shown in the popup header. |
-| `store/01…10-*.png` | Ten 1280×800 screenshots for the store listing, numbered in upload order: results, quick search, long weekend, filters, group and share, saved, watch alerts, address bar, Waymate, light theme. The badge, the notification card and the address bar in screenshots 3, 7 and 8 are drawn illustrations. Not part of the zip. |
+| `store/01…12-*.png` | Twelve 1280×800 screenshots for the store listing, numbered in upload order: results, surprise me, trip countdown, quick search, long weekend, filters, group and share, saved, watch alerts, address bar, Waymate, light theme. The badge, the notification card and the address bar in screenshots 3, 5, 9 and 10 are drawn illustrations. Not part of the zip. |
 
 ## Try it in Firefox (free, no account)
 1. Open `about:debugging#/runtime/this-firefox`.
