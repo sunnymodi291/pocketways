@@ -6,7 +6,7 @@ const write = (k, v) => browser.storage.local.set({ [k]: v });
 // ---------- toolbar badge: a planned trip if there is one, else the next long weekend ----------
 const plannedTrip = async () => { const t = await read(TRIP); return t && t.date && t.p && daysUntil(t.date) > -t.p.days ? t : null; };
 const badge = (text, title) => {
-  browser.action.setBadgeBackgroundColor({ color: "#f3652f" });
+  browser.action.setBadgeBackgroundColor({ color: "#1f1f1f" });
   if (browser.action.setBadgeTextColor) browser.action.setBadgeTextColor({ color: "#ffffff" });
   browser.action.setBadgeText({ text }); browser.action.setTitle({ title });
 };
